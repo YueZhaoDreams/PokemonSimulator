@@ -5738,6 +5738,55 @@ _IGGLYBUFF_SLEEPY = _pkm(
     image="https://assets.tcgdex.net/en/sm/sm12/168/low.webp",
 )
 FALLBACK_BY_NAME["igglybuff sleepy"] = _IGGLYBUFF_SLEEPY
+# Platinum 97. Sing is one Colorless and does not flip. Retreat is 0.
+_SWABLU_SING = "The Defending Pokémon is now Asleep."
+_SWABLU = _pkm(
+    "Swablu",
+    "Basic",
+    ["Colorless"],
+    40,
+    [
+        _atk("Sing", ["Colorless"], 0, _SWABLU_SING),
+        _atk(
+            "Run Around",
+            ["Colorless"],
+            10,
+            "You may switch Swablu with 1 of your Benched Pokémon.",
+        ),
+    ],
+    retreat=0,
+    catalog_id="pl1-97",
+    set_name="Platinum",
+    resistances=[{"type": "Fighting", "value": "-20"}],
+    image="https://assets.tcgdex.net/en/pl/pl1/97/low.webp",
+)
+_SWABLU.weaknesses = [{"type": "Lightning", "value": "+10"}]
+_register(_SWABLU)
+# Triumphant 2. Evolves from Swablu. Midnight Eyes is one Colorless, 20 damage, no coin.
+_ALTARIA_EYES = "The Defending Pokémon is now Asleep."
+_ALTARIA = _pkm(
+    "Altaria",
+    "Stage1",
+    ["Colorless"],
+    90,
+    [
+        _atk("Midnight Eyes", ["Colorless"], 20, _ALTARIA_EYES),
+        _atk(
+            "Stadium Power",
+            ["Colorless", "Colorless", "Colorless"],
+            "40+",
+            "If there is any Stadium card in play, this attack does 40 damage plus 30 more damage.",
+        ),
+    ],
+    evolves_from="Swablu",
+    retreat=0,
+    catalog_id="hgss4-2",
+    weakness="Colorless",
+    resistances=[{"type": "Fighting", "value": "-20"}],
+    set_name="Triumphant",
+    image="https://assets.tcgdex.net/en/hgss/hgss4/2/low.webp",
+)
+_register(_ALTARIA)
 # Guardians Rising 11. fallback_named("Litwick") stays Lost Origin Kindling Panic.
 _FLICKERING_FLAMES = "Your opponent's Active Pokémon is now Asleep."
 _LITWICK_FLICKER = _pkm(

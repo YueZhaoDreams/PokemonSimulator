@@ -9,6 +9,12 @@ their own text. One Supporter is played each turn. Arven finds an Item and a
 Pokémon Tool. Petrel finds one Trainer. The other Supporter stays in hand.
 Eeeeeeek stays a shuffle-and-draw. When the doll supply is about to run out,
 Cleffa is sent Active to use it, and Life Dew goes on that Cleffa.
+Swablu (Platinum 97) Sing and Altaria (Triumphant 2) Midnight Eyes each say
+"The Defending Pokémon is now Asleep." Neither flips a coin. Against a deck
+that can replace Asleep, ignore effects on the Active, or mill, that attack
+comes ahead of Sleepy Voice. The one Darkness Energy is attached to that line
+while the attack is still unpaid. Midnight Eyes is held when its damage would
+Knock Out the Defending Pokémon.
 Lillie's Determination shuffles the hand and draws 6, or 8 when exactly 6
 Prize cards remain. It is played when the doll supply is about to run out.
 Items, Stadiums, Arven, and Petrel outrank it. Handiwork yields on that turn.
@@ -21,7 +27,7 @@ Junk Hunt stay. A turn with no attack still flips when their hit would land.
 
 from __future__ import annotations
 
-from app.engine.effects import can_pay_energy, parse_ability_effects
+from app.engine.effects import can_pay_energy, parse_ability_effects, parse_trainer_effects
 
 SPREAD = {"phantom", "starmie", "nuzzle"}
 KEEPERS = {
@@ -66,6 +72,143 @@ def _face_cap(game, player) -> int:
     if _spread(game, player):
         return 1
     return 2
+
+
+_MILL_KINDS = {
+    "mill_opponent",
+    "coin_mill_opponent",
+    "mill_on_play_from_hand",
+    "mill_top_on_attack_ko",
+    "coin_mill_top",
+}
+_BREAK_STATUS = {"paralyzed", "confused"}
+
+
+def _sleep_attack_for(name: str) -> str | None:
+    if name == "altaria":
+        return "Midnight Eyes"
+    if name == "swablu":
+        return "Sing"
+    return None
+
+
+def _owns_line(me) -> bool:
+    return any(card.name.lower() in {"swablu", "altaria"} for card in me.cards)
+
+
+def _effect_breaks_or_mills(eff: dict) -> tuple[bool, bool]:
+    kind = eff.get("kind")
+    breaks = kind == "ignore_active_effects" or (
+        kind == "status" and eff.get("status") in _BREAK_STATUS
+    )
+    return breaks, kind in _MILL_KINDS
+
+
+def _foe_sleep_profile(game, me) -> tuple[bool, bool]:
+    """(can replace or ignore Sweet Sleeping Face, mills the opponent's deck)."""
+    cache = getattr(game, "_doll_sleep_profile", None)
+    if cache is None:
+        cache = {}
+        game._doll_sleep_profile = cache
+    if me.name in cache:
+        return cache[me.name]
+    breaks = False
+    mills = False
+    for card in game._foe_card_list(me):
+        blobs = [list(atk.effects or []) for atk in card.attacks]
+        blobs += [parse_ability_effects(abi.text or "") for abi in card.abilities]
+        if card.is_trainer:
+            blobs.append(parse_trainer_effects(card.text or ""))
+        for effects in blobs:
+            for eff in effects:
+                face, mill = _effect_breaks_or_mills(eff)
+                breaks = breaks or face
+                mills = mills or mill
+        if breaks and mills:
+            break
+    cache[me.name] = (breaks, mills)
+    return breaks, mills
+
+
+def _sleep_first(game, me) -> bool:
+    """100% sleep ahead of the coin, only when this list has the line and the foe breaks the wall or mills."""
+    if not _owns_line(me):
+        return False
+    breaks, mills = _foe_sleep_profile(game, me)
+    return breaks or mills
+
+
+def _foe_player(game, me):
+    return game.players["b" if me.name == "A" else "a"]
+
+
+def _note_darkness(game, me) -> None:
+    if not _owns_line(me):
+        return
+    seen = getattr(game, "_doll_prized_noted", None)
+    if seen is None:
+        seen = set()
+        game._doll_prized_noted = seen
+    if me.name in seen:
+        return
+    seen.add(me.name)
+    has = any(card.name.lower() == "darkness energy" for card in me.cards)
+    if not has:
+        game._bump("no_darkness")
+        return
+    if any(me.card(i).name.lower() == "darkness energy" for i in me.prizes):
+        game._bump("darkness_prized")
+
+
+def _line_in_play(game, me) -> bool:
+    return any(_sleep_attack_for(me.card(mon.card_i).name.lower()) for mon in me.in_play())
+
+
+def _line_can_pay(game, me) -> bool:
+    for mon in me.in_play():
+        attack = _sleep_attack_for(me.card(mon.card_i).name.lower())
+        if attack and _can_pay(game, me, mon, attack) and not _asleep(mon):
+            return True
+    return False
+
+
+def _mark_line_unpaid(game, me, foe) -> None:
+    if not _sleep_first(game, me) or not foe.active or _asleep(foe.active):
+        return
+    if not _line_in_play(game, me) or _line_can_pay(game, me):
+        return
+    seen = getattr(game, "_line_unpaid_turns", None)
+    if seen is None:
+        seen = set()
+        game._line_unpaid_turns = seen
+    key = (me.name, game.turn)
+    if key in seen:
+        return
+    seen.add(key)
+    game._bump("line_unpaid")
+
+
+def _payable_sleeper_idx(game, me):
+    """Bench index of an awake Swablu or Altaria that can pay its sleep attack. Altaria first."""
+    best = None
+    for idx, mon in enumerate(me.bench):
+        if _asleep(mon):
+            continue
+        name = me.card(mon.card_i).name.lower()
+        attack = _sleep_attack_for(name)
+        if not attack or not _can_pay(game, me, mon, attack):
+            continue
+        rank = 0 if name == "altaria" else 1
+        if best is None or rank < best[0]:
+            best = (rank, idx)
+    return None if best is None else best[1]
+
+
+def _active_can_sing(game, me) -> bool:
+    if not me.active or _asleep(me.active):
+        return False
+    attack = _sleep_attack_for(me.card(me.active.card_i).name.lower())
+    return bool(attack) and _can_pay(game, me, me.active, attack)
 
 
 def _face_count(game, player, extra_hand: bool = True) -> int:
@@ -266,7 +409,12 @@ def benefit_sleepy_voice(game, me, foe, plan_attack: bool) -> bool:
 
 
 def wants_sleepy_voice(game, me, foe) -> bool:
-    """Doll spends the coin on Demolish. Eeeeeeek, Energy Antics, Sleepy Lost, and Junk Hunt stay ahead."""
+    """Doll spends the coin on Demolish. Eeeeeeek, Energy Antics, Sleepy Lost, and Junk Hunt stay ahead.
+
+    Sing and Midnight Eyes are not coins. When one of them can be paid, the coin waits.
+    """
+    if _sleep_first(game, me) and _active_can_sing(game, me):
+        return False
     return benefit_sleepy_voice(game, me, foe, choose_attack(game, me, foe) is not None)
 
 
@@ -275,6 +423,8 @@ def wants_pokemon(game, player, card) -> bool:
     copies = game._count_named_in_play(player, card.name)
     if _sleepy_voice(card):
         return copies < 1
+    if name == "swablu":
+        return _sleep_first(game, player) and copies < 1
     if name == "manaphy":
         if _hard(game, player):
             return False
@@ -305,6 +455,8 @@ def starter_score(game, card) -> float:
         return 10
     if _sleepy_voice(card):
         return 15
+    if card.name.lower() == "swablu":
+        return 5
     return 0
 
 
@@ -314,6 +466,8 @@ def bench_prio(game, card) -> tuple:
         return (0, 0)
     if _sleepy_voice(card):
         return (0, 1)
+    if name == "swablu":
+        return (0, 2)
     if game._sweet_face(card):
         return (1, 0)
     if name == "sableye":
@@ -327,6 +481,11 @@ def search_prefer(game, me) -> list[str]:
     names = {me.card(mon.card_i).name.lower() for mon in me.in_play()}
     names |= {me.card(i).name.lower() for i in me.hand}
     prefer = []
+    if _sleep_first(game, me):
+        if "swablu" not in names:
+            prefer.append("Swablu")
+        if "swablu" in names and "altaria" not in names:
+            prefer.append("Altaria")
     if _dolls_running_out(game, me) and "cleffa" not in names:
         prefer.append("Cleffa")
     if "igglybuff" not in names:
@@ -357,6 +516,16 @@ def level_ball_name(game, me) -> str | None:
     """
     in_play = {me.card(mon.card_i).name.lower() for mon in me.in_play()}
     in_hand = {me.card(i).name.lower() for i in me.hand}
+    if _sleep_first(game, me):
+        if "swablu" not in in_play and "swablu" not in in_hand and _in_deck(me, "Swablu"):
+            return "Swablu"
+        if (
+            "swablu" in in_play
+            and "altaria" not in in_play
+            and "altaria" not in in_hand
+            and _in_deck(me, "Altaria")
+        ):
+            return "Altaria"
     if "igglybuff" not in in_play and "igglybuff" not in in_hand:
         if any(me.card(i).name.lower() == "igglybuff" for i in me.deck):
             return "Igglybuff"
@@ -370,21 +539,48 @@ def level_ball_name(game, me) -> str | None:
 
 
 def energy_target(game, me):
+    _note_darkness(game, me)
+    if _sleep_first(game, me):
+        for want in ("altaria", "swablu"):
+            for mon in me.in_play():
+                if me.card(mon.card_i).name.lower() != want:
+                    continue
+                attack = _sleep_attack_for(want)
+                if attack and not _can_pay(game, me, mon, attack):
+                    return mon
     for mon in me.in_play():
         if me.card(mon.card_i).name.lower() == "sableye" and not _can_pay(game, me, mon, "Junk Hunt"):
             return mon
     return me.active
 
 
-def energy_card(game, me, target):
-    if me.card(target.card_i).name.lower() != "sableye":
-        return None
-    if _can_pay(game, me, target, "Junk Hunt"):
-        return None
+def _darkness_in_hand(me):
     for i in me.hand:
         if me.card(i).name.lower() == "darkness energy":
             return i
     return None
+
+
+def energy_card(game, me, target):
+    name = me.card(target.card_i).name.lower()
+    attack = _sleep_attack_for(name)
+    if attack:
+        if not _sleep_first(game, me) or _can_pay(game, me, target, attack):
+            return None
+        found = _darkness_in_hand(me)
+        if found is None:
+            return None
+        game._bump("darkness_on_line")
+        return found
+    if name != "sableye":
+        return None
+    if _can_pay(game, me, target, "Junk Hunt"):
+        return None
+    found = _darkness_in_hand(me)
+    if found is None:
+        return None
+    game._bump("darkness_on_sableye")
+    return found
 
 
 def _awake_face_idx(game, me):
@@ -424,6 +620,13 @@ def _doll_bench_idx(game, me):
 def switch_idx(game, me):
     if not me.active or not me.bench:
         return None
+    foe = _foe_player(game, me)
+    if _sleep_first(game, me) and foe.active and not _asleep(foe.active):
+        if _active_can_sing(game, me):
+            return None
+        sleeper = _payable_sleeper_idx(game, me)
+        if sleeper is not None:
+            return sleeper
     card = me.card(me.active.card_i)
     name = card.name.lower()
     asleep = _asleep(me.active)
@@ -473,7 +676,15 @@ def _awake_cleffa_idx(game, me):
 
 
 def retreat(game, me) -> None:
-    if any(me.card(i).name.lower() == "switch" for i in me.hand):
+    foe = _foe_player(game, me)
+    bring_sleeper = (
+        _sleep_first(game, me)
+        and foe.active is not None
+        and not _asleep(foe.active)
+        and not _active_can_sing(game, me)
+        and _payable_sleeper_idx(game, me) is not None
+    )
+    if not bring_sleeper and any(me.card(i).name.lower() == "switch" for i in me.hand):
         return
     idx = switch_idx(game, me)
     if idx is None or not me.active:
@@ -482,6 +693,9 @@ def retreat(game, me) -> None:
     if game._retreat_cost(me, me.active) == 0 and not game._proxy_cant_retreat(active):
         if game._do_retreat_into(me, idx):
             return
+    if bring_sleeper and game._no_prize_proxy(active) and len(me.bench) >= 1:
+        game._remove_proxy(me, me.active)
+        return
     # Printed item dolls can't retreat. Lillie's own sentence puts it on the
     # bottom of the deck; Robo Substitute and Snorlax Doll discard themselves.
     # Another Pokémon has to stay benched so the Eeeeeeek hand is still playable.
@@ -855,12 +1069,34 @@ def choose_attack(game, me, foe):
             return by_name["eeeeeeek"]
     if name == "sableye" and "junk hunt" in by_name and _discard_items(game, me) >= 2 and _hunt_worth(game, me):
         return by_name["junk hunt"]
+    if _sleep_first(game, me) and foe.active and not _asleep(foe.active):
+        _mark_line_unpaid(game, me, foe)
+        attack_name = _sleep_attack_for(name)
+        if attack_name and attack_name.lower() in by_name:
+            atk = by_name[attack_name.lower()]
+            remain = game._max_hp(foe, foe.active) - foe.active.damage
+            damage = int(atk.damage or 0)
+            if damage == 0 or damage < remain:
+                return atk
+            seen = getattr(game, "_midnight_hold_turns", None)
+            if seen is None:
+                seen = set()
+                game._midnight_hold_turns = seen
+            key = (me.name, game.turn)
+            if key not in seen:
+                seen.add(key)
+                game._bump("midnight_hold_ko")
     return None
 
 
 def promote_rank(game, player, index: int) -> tuple:
     mon = player.bench[index]
     card = player.card(mon.card_i)
+    foe = _foe_player(game, player)
+    if _sleep_first(game, player) and foe.active and not _asleep(foe.active):
+        attack = _sleep_attack_for(card.name.lower())
+        if attack and not _asleep(mon) and _can_pay(game, player, mon, attack):
+            return (-3, 0 if card.name.lower() == "altaria" else 1)
     if (
         card.name.lower() == "sableye"
         and _can_pay(game, player, mon, "Junk Hunt")
