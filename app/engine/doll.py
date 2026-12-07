@@ -9,12 +9,13 @@ their own text. One Supporter is played each turn. Arven finds an Item and a
 Pokémon Tool. Petrel finds one Trainer. The other Supporter stays in hand.
 Eeeeeeek stays a shuffle-and-draw. When the doll supply is about to run out,
 Cleffa is sent Active to use it, and Life Dew goes on that Cleffa.
-Swablu (Platinum 97) Sing and Altaria (Triumphant 2) Midnight Eyes each say
-"The Defending Pokémon is now Asleep." Neither flips a coin. Against a deck
-that can replace Asleep, ignore effects on the Active, or mill, that attack
-comes ahead of Sleepy Voice. The one Darkness Energy is attached to that line
-while the attack is still unpaid. Midnight Eyes is held when its damage would
-Knock Out the Defending Pokémon.
+Swablu (Platinum 97) Sing says "The Defending Pokémon is now Asleep." It does
+not flip a coin and it does no damage. Against a deck that can replace Asleep,
+ignore effects on the Active, or mill, Sing comes ahead of Sleepy Voice. One
+Swablu is in play at a time. The one Darkness Energy is attached to that
+Swablu while Sing is still unpaid. If Altaria is in the list, it evolves from
+that Swablu and Midnight Eyes uses the same sentence. Midnight Eyes is held
+when its 20 damage would Knock Out the Defending Pokémon.
 Lillie's Determination shuffles the hand and draws 6, or 8 when exactly 6
 Prize cards remain. It is played when the doll supply is about to run out.
 Items, Stadiums, Arven, and Petrel outrank it. Handiwork yields on that turn.
@@ -424,6 +425,7 @@ def wants_pokemon(game, player, card) -> bool:
     if _sleepy_voice(card):
         return copies < 1
     if name == "swablu":
+        # One singer. A second copy stays in the deck until this one leaves play.
         return _sleep_first(game, player) and copies < 1
     if name == "manaphy":
         if _hard(game, player):
@@ -484,7 +486,11 @@ def search_prefer(game, me) -> list[str]:
     if _sleep_first(game, me):
         if "swablu" not in names:
             prefer.append("Swablu")
-        if "swablu" in names and "altaria" not in names:
+        if (
+            "swablu" in names
+            and "altaria" not in names
+            and any(me.card(i).name.lower() == "altaria" for i in me.deck)
+        ):
             prefer.append("Altaria")
     if _dolls_running_out(game, me) and "cleffa" not in names:
         prefer.append("Cleffa")
