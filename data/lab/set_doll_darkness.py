@@ -5,8 +5,9 @@ The lock already has one Darkness Energy. Each later step adds one more and
 tries every other card as that cut. One copy leaves, one Darkness Energy comes
 in, and the list stays 60. The script records the sample. It does not edit the lock.
 
-Basic Darkness Energy has no 4-of cap. This search still stops at 4 copies of
-the name, the cap the greedy loop uses. A fifth copy is legal and is not measured.
+Basic Darkness Energy has no 4-of cap. This search records every count from
+the lock's 1 through 6. A seventh copy is legal and is not measured. Counts 5
+and 6 were added after count 4's step was still up, on the same seed.
 
 Seed 20261207. 400 games a seat. Both seats. Each cell starts at
 random.Random(20261207). Weights are the lock's loss rates, before any extra
@@ -76,7 +77,7 @@ SEED = 20261207
 GAMES = 400
 WORKERS = int(os.environ.get("DOLL_DARKNESS_WORKERS", str(os.cpu_count() or 2)))
 INCOMING = "Darkness Energy"
-COPY_CAP = 4
+COPY_CAP = 6
 SUBJECT = "doll"
 
 HERE = Path(__file__).resolve().parent
@@ -700,8 +701,8 @@ def _markdown(state: dict) -> str:
         "# Doll Darkness Energy greedy",
         "",
         "Each step removes one copy and appends one basic Darkness Energy. Every other name still in the list is tried as that cut. "
-        "The lock starts with one. The search records counts 2, 3, and 4. "
-        "Basic Energy has no 4-of cap, so a fifth Darkness Energy would still be a legal list. This sample does not play it.",
+        "The lock starts with one. The search records counts 2 through 6. "
+        "Basic Energy has no 4-of cap. A seventh Darkness Energy would still be a legal list. This sample does not play it.",
         "",
         "Darkness Energy is a basic Darkness Energy. It has no effect sentence. "
         "Sableye's Junk Hunt costs one Darkness: Put 2 Item cards from your discard pile into your hand. "
@@ -856,6 +857,13 @@ def main() -> None:
         smoke()
         return
     started = time.perf_counter()
+    stamp = Path("/tmp/set-doll-darkness-elapsed")
+    if stamp.exists():
+        started -= float(stamp.read_text() or 0)
+    elif DEST.exists():
+        prior = float(json.loads(DEST.read_text()).get("elapsed_sec") or 0)
+        stamp.write_text(str(prior))
+        started -= prior
     field = discover()
     foes = field["foes"]
     labels = {foe["key"]: foe["label"] for foe in foes}
@@ -999,23 +1007,33 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
     gains = [(step["count"], step["delta_start"]) for step in path]
     higher = ""
     if len(gains) >= 2:
-        ordered = sorted(gains, key=lambda item: item[1], reverse=True)
-        first = gains[0]
-        if ordered[0][0] != first[0]:
-            higher = (
-                f" Count {ordered[0][0]} gained {_pp(ordered[0][1])} over the lock, "
-                f"more than count {first[0]}'s {_pp(first[1])}."
-            )
-    steps = [(step["count"], step["delta_prev"]) for step in path]
-    step_note = ""
-    if len(steps) >= 2:
-        later = max(steps[1:], key=lambda item: item[1])
-        earlier = steps[0]
-        if later[1] > earlier[1]:
-            step_note = (
-                f" The step from {later[0] - 1} to {later[0]} gained {_pp(later[1])}, "
-                f"more than the step from {earlier[0] - 1} to {earlier[0]} ({_pp(earlier[1])})."
-            )
+        best_gain = max(gains, key=lambda item: (item[1], item[0]))
+        lowers = [(count, gain) for count, gain in gains if count < best_gain[0] and gain < best_gain[1]]
+        if lowers:
+            bits = ", ".join(f"count {count}'s {_pp(gain)}" for count, gain in lowers)
+            higher = f" Count {best_gain[0]} gained {_pp(best_gain[1])} over the lock, more than {bits}."
+    steps = [(step["count"], step["delta_prev"], step["gap_se_prev"]) for step in path]
+    step_bits = []
+    for index, later in enumerate(steps):
+        for earlier in steps[:index]:
+            if later[1] > earlier[1] and (index - steps.index(earlier) == 1 or earlier[1] < later[1]):
+                if any(bit.startswith(f"The step from {later[0] - 1} to {later[0]}") for bit in step_bits):
+                    continue
+                step_bits.append(
+                    f"The step from {later[0] - 1} to {later[0]} gained {_pp(later[1])}, "
+                    f"more than the step from {earlier[0] - 1} to {earlier[0]} ({_pp(earlier[1])})."
+                )
+                break
+    step_note = (" " + " ".join(step_bits)) if step_bits else ""
+    behind = ""
+    for step in path:
+        if step["count"] <= best["count"]:
+            continue
+        behind += (
+            f" Count {step['count']} is {_pp(step['delta_prev'])} against count {step['count'] - 1} "
+            f"({_ratio(step['delta_prev'], step['gap_se_prev'])} combined standard errors), "
+            f"so it does not replace count {best['count']}."
+        )
     base_count = starting_list().count(INCOMING)
     probe = None
     if path and best["count"] != base_count:
@@ -1044,6 +1062,7 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
             "The path took the best cut at each count on this seed, so those counts sit a little high."
             + higher
             + step_note
+            + behind
             + energy
         )
     else:
@@ -1055,6 +1074,7 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
             "The path took the best cut at each count on this seed, so that gain sits a little high."
             + higher
             + step_note
+            + behind
             + energy
         )
     state = {
