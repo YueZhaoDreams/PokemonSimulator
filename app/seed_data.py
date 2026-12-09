@@ -1294,7 +1294,13 @@ _register(_trn("Quick Ball", "item", "Search your deck for a Pokémon."))
 _register(_trn("Great Ball", "item", "Search your deck for a Pokémon."))
 _register(_trn("Nest Ball", "item", "Search your deck for a Basic Pokémon and put it onto your Bench. Then, shuffle your deck."))
 _register(_trn("Picnic Basket", "item", "Heal 30 damage from each of your Pokémon."))
-_register(_trn("Energy Search", "item", "Search your deck for a Basic Energy card."))
+_register(
+    _trn(
+        "Energy Search",
+        "item",
+        "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
+    )
+)
 _register(_trn("Switch", "item", "Switch your Active Pokémon with 1 of your Benched Pokémon."))
 _register(
     _trn(

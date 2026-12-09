@@ -2770,6 +2770,7 @@ class Game:
             if found:
                 card_found = me.card(found)
                 self._bump("energy_search_hit")
+                self._bump(f"energy_search_hit_{me.name.lower()}")
                 if card_found.is_pokemon:
                     self._bump("energy_search_pokemon")
                 self._log(

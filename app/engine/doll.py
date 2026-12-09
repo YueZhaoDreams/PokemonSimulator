@@ -11,6 +11,9 @@ Eeeeeeek stays a shuffle-and-draw. When the doll supply is about to run out,
 Cleffa is sent Active to use it, and Life Dew goes on that Cleffa.
 Lillie's Determination shuffles the hand and draws 6, or 8 when exactly 6
 Prize cards remain. It is played when the doll supply is about to run out.
+When Sableye cannot pay Junk Hunt and Darkness Energy is still in the deck,
+Arven and Petrel take Energy Search. VS Seeker takes Arven or Petrel from
+the discard ahead of Handiwork, and the Energy Search is played from hand.
 Items, Stadiums, Arven, and Petrel outrank it. Handiwork yields on that turn.
 Igglybuff's Sleepy Voice flips one coin from the Bench or the Active Spot.
 Heads puts the opponent's Active Pokémon to sleep, and that use ends the turn.
@@ -40,6 +43,7 @@ KEEPERS = {
     "rescue carrier",
     "field blower",
     "darkness energy",
+    "energy search",
     "black market",
     "arven",
     "team rocket's petrel",
@@ -384,6 +388,7 @@ def energy_card(game, me, target):
     for i in me.hand:
         if me.card(i).name.lower() == "darkness energy":
             game._bump("darkness_on_sableye")
+            game._bump(f"darkness_on_sableye_{me.name.lower()}")
             return i
     return None
 
@@ -498,6 +503,22 @@ def _in_deck(me, name: str) -> bool:
     return any(me.card(i).name.lower() == want for i in me.deck)
 
 
+def _sableye_unpaid(game, me) -> bool:
+    return any(
+        me.card(mon.card_i).name.lower() == "sableye" and not _can_pay(game, me, mon, "Junk Hunt")
+        for mon in me.in_play()
+    )
+
+
+def _wants_energy_search(game, me) -> bool:
+    """Junk Hunt is unpaid, the hand has no Darkness Energy to attach, and one is still in the deck."""
+    if not _sableye_unpaid(game, me):
+        return False
+    if any(me.card(i).name.lower() == "darkness energy" for i in me.hand):
+        return False
+    return _in_deck(me, "darkness energy")
+
+
 def _holding_tool(me, name: str) -> bool:
     want = name.lower()
     if any(me.card(i).name.lower() == want for i in me.hand):
@@ -557,13 +578,11 @@ def _stadium_name(game, me) -> str | None:
 def _spare_items(game, me, foe) -> list[str]:
     """Item half of Arven once a doll is already in hand."""
     prefer = []
+    if _wants_energy_search(game, me):
+        prefer.append("Energy Search")
     if level_ball_name(game, me):
         prefer.append("Level Ball")
-    unpaid = any(
-        me.card(mon.card_i).name.lower() == "sableye" and not _can_pay(game, me, mon, "Junk Hunt")
-        for mon in me.in_play()
-    )
-    if unpaid:
+    if _sableye_unpaid(game, me):
         prefer.append("Dark Patch")
     puzzles = sum(1 for i in me.hand if me.card(i).name.lower() == "puzzle of time")
     if puzzles < 2:
@@ -584,6 +603,12 @@ def _petrel_want(game, me, foe) -> str | None:
     hand = {me.card(i).name.lower() for i in me.hand}
     if _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck):
         return "doll"
+    if (
+        _wants_energy_search(game, me)
+        and "energy search" not in hand
+        and _in_deck(me, "energy search")
+    ):
+        return "Energy Search"
     stadium = _stadium_name(game, me)
     if stadium:
         return stadium
@@ -615,6 +640,8 @@ def _arven_score(game, me, foe) -> float:
     spare = _spare_items(game, me, foe)
     if doll:
         return 22
+    if _wants_energy_search(game, me) and _in_deck(me, "energy search"):
+        return 22
     if tool:
         return 12
     if spare:
@@ -640,6 +667,8 @@ def _petrel_score(game, me, foe) -> float:
     want = _petrel_want(game, me, foe)
     if want == "doll":
         return 24
+    if want == "Energy Search":
+        return 20
     if want == "Battle Cage":
         return 32
     if want == "Slumbering Forest":
@@ -682,6 +711,9 @@ def play_arven(game, me, foe) -> None:
                 prefer=spare,
                 source="arven",
             )
+            if got is not None and me.card(got).name.lower() == "energy search":
+                game._bump("arven_energy_search")
+                game._bump(f"arven_energy_search_{me.name.lower()}")
             found = got is not None or found
     if found:
         game._bump("arven")
@@ -715,6 +747,9 @@ def play_petrel(game, me, foe) -> None:
     game._bump("petrel")
     game._bump("doll_petrel")
     game._bump(f"petrel_into:{found_name}")
+    if found_name.lower() == "energy search":
+        game._bump("petrel_energy_search")
+        game._bump(f"petrel_energy_search_{me.name.lower()}")
     game._log(f"{me.name} Petrel takes {found_name}")
 
 
@@ -805,8 +840,19 @@ def trainer_score(game, me, foe, card) -> float:
         if puzzles >= 2 and _puzzle_targets(game, me):
             return 15
         return -4
+    if name == "energy search":
+        # Above Arven's spare search once the card is already in hand, so the
+        # printed deck search happens before another Supporter is spent.
+        return 28 if _wants_energy_search(game, me) else 0
     if name == "vs seeker":
-        have = any(me.card(i).name.lower() == "team rocket's handiwork" for i in me.discard)
+        discard = {me.card(i).name.lower() for i in me.discard}
+        if (
+            _wants_energy_search(game, me)
+            and _in_deck(me, "energy search")
+            and ({"arven", "team rocket's petrel"} & discard)
+        ):
+            return 18
+        have = "team rocket's handiwork" in discard
         return 13 if have else -6
     if name == "switch":
         return 26 if switch_idx(game, me) is not None else -20
@@ -923,7 +969,10 @@ def _puzzle_targets(game, me) -> list[int]:
             continue
         if (game._proxy_effect(card_i) or {}).get("setup_only"):
             continue
-        ranked.append((PUZZLE_PREFER.index(name) if name in PUZZLE_PREFER else 40, i))
+        rank = PUZZLE_PREFER.index(name) if name in PUZZLE_PREFER else 40
+        if name == "energy search" and _wants_energy_search(game, me):
+            rank = -1
+        ranked.append((rank, i))
     ranked.sort()
     return [i for _, i in ranked]
 
@@ -958,7 +1007,10 @@ def seeker(game, me) -> None:
     if not supporters:
         game._bump("vs_seeker_miss")
         return
-    prefer = ["team rocket's handiwork", "arven", "team rocket's petrel"]
+    if _wants_energy_search(game, me) and _in_deck(me, "energy search"):
+        prefer = ["arven", "team rocket's petrel", "team rocket's handiwork"]
+    else:
+        prefer = ["team rocket's handiwork", "arven", "team rocket's petrel"]
 
     def rank(idx: int) -> int:
         name = me.card(idx).name.lower()
@@ -968,6 +1020,14 @@ def seeker(game, me) -> None:
     me.discard.remove(pick)
     me.hand.append(pick)
     game._bump("vs_seeker")
+    game._bump(f"vs_seeker_{me.name.lower()}")
+    picked = me.card(pick).name.lower()
+    if picked == "arven":
+        game._bump("vs_seeker_arven")
+        game._bump(f"vs_seeker_arven_{me.name.lower()}")
+    elif picked == "team rocket's petrel":
+        game._bump("vs_seeker_petrel")
+        game._bump(f"vs_seeker_petrel_{me.name.lower()}")
 
 
 def recycle_items(game, me, count: int) -> None:
@@ -1000,6 +1060,8 @@ def recycle_items(game, me, count: int) -> None:
         name = card.name.lower()
         if unpaid and name == "dark patch":
             return (0, 0)
+        if unpaid and name == "energy search":
+            return (0, 1)
         if thin and _replayable_doll(game, card):
             return (1, 0)
         if name == "puzzle of time":
@@ -1023,6 +1085,7 @@ def recycle_items(game, me, count: int) -> None:
         me.hand.append(card_i)
         taken += 1
         game._bump("junk_hunt")
+        game._bump(f"junk_hunt_{me.name.lower()}")
         game._log(f"{me.name} Junk Hunt takes {me.card(card_i).name}")
 
 
