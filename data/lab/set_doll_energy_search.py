@@ -185,18 +185,18 @@ def _kind(result: GameResult, seat: str) -> str:
     return reason or "other"
 
 
+def _one_card(name: str):
+    if name == "Cleffa":
+        return fallback_named("cleffa hgss")
+    if name == "Mime Jr.":
+        return fallback_named("mime jr. col")
+    if name == "Igglybuff":
+        return fallback_named("igglybuff sleepy")
+    return fallback_named(name)
+
+
 def _subject_cards(names: list[str] | tuple[str, ...]):
-    out = []
-    for name in names:
-        if name == "Cleffa":
-            out.append(fallback_named("cleffa hgss"))
-        elif name == "Mime Jr.":
-            out.append(fallback_named("mime jr. col"))
-        elif name == "Igglybuff":
-            out.append(fallback_named("igglybuff sleepy"))
-        else:
-            out.append(fallback_named(name))
-    return out
+    return [_one_card(name) for name in names]
 
 
 def _cards_for(builder: str, names):
@@ -258,7 +258,7 @@ def add_one(base: list[str], cut: str) -> list[str] | None:
 
 
 def printed(name: str) -> str:
-    card = fallback_named(name)
+    card = _one_card(name)
     bits: list[str] = []
     text = " ".join((card.text or "").split())
     if text:
@@ -271,10 +271,15 @@ def printed(name: str) -> str:
         line = " ".join((atk.text or "").split())
         cost = "".join(atk.cost or [])
         damage = "" if not atk.damage else str(atk.damage)
+        head = atk.name
+        if cost:
+            head += f" [{cost}]"
+        if damage:
+            head += f" {damage}"
         if line:
-            bits.append(f"{atk.name} [{cost}] {damage}: {line}".strip())
+            bits.append(f"{head}: {line}".strip())
         elif atk.name:
-            bits.append(f"{atk.name} [{cost}] {damage}".strip())
+            bits.append(head.strip())
     if not bits and card.is_energy:
         return f"Basic {card.energy_type or ''} Energy."
     return " ".join(bits) if bits else card.name
@@ -675,22 +680,40 @@ def _reason_parts(cut: str, before, after, start, weights, active, labels, cuts)
     search_after = _event(after, weights, "energy_search_hit")
     hunt_before = _event(before, weights, "junk_hunt")
     hunt_after = _event(after, weights, "junk_hunt")
+    moved = ", ".join(reason_bits) if reason_bits else "no end-reason bucket moved by 0.5 points"
+    start_clear = se_start > 0 and abs(gap_start) >= se_start
+    prev_clear = se_prev > 0 and abs(gap_prev) >= se_prev
     if search_after <= search_before + 1e-9 and hunt_after <= hunt_before + 1e-9:
         tie = (
             "The sample does not show Energy Search or Junk Hunt resolving more often, "
             "so those sentences do not explain the rate."
         )
-    elif se_prev > 0 and abs(gap_prev) < se_prev:
+    elif not start_clear and not prev_clear:
         tie = (
-            "Energy Search or Junk Hunt moved, and the weighted rate did not move by a combined standard error."
+            "Energy Search or Junk Hunt moved, and the weighted rate did not move by a combined "
+            "standard error against the start or against the previous count."
         )
     else:
-        moved = ", ".join(reason_bits) if reason_bits else "no end-reason bucket moved by 0.5 points"
-        direction = "up" if gap_prev > 0 else "down"
+        start_dir = "up" if gap_start > 0 else "down"
+        prev_dir = "up" if gap_prev > 0 else "down"
+        if start_clear and prev_clear:
+            rate_line = (
+                f"The weighted rate moved {start_dir} against the start and {prev_dir} against the previous count"
+            )
+        elif start_clear:
+            rate_line = (
+                f"The weighted rate moved {start_dir} against the start, and it did not move by a "
+                "combined standard error against the previous count"
+            )
+        else:
+            rate_line = (
+                f"The weighted rate moved {prev_dir} against the previous count, and it did not move by a "
+                "combined standard error against the start"
+            )
         tie = (
             "Energy Search puts a Basic Energy from the deck into the hand. "
             "On this list that card is Darkness Energy, which pays Junk Hunt. "
-            f"The weighted rate moved {direction}, and the end reasons that moved are: {moved}."
+            f"{rate_line}. The end reasons that moved are: {moved}."
         )
     return "\n".join(
         [
@@ -757,6 +780,7 @@ def _markdown(state: dict) -> str:
         f"- **Active set** ({_pct(state['active_weight'])} of the weight): {', '.join(state['active'])}",
         f"- **Parked**: {', '.join(state['parked_keys']) or 'none'}",
         f"- **Archived, no row**: {', '.join(state['archived_keys']) or 'none'}",
+        f"- **Archived, not a list**: {', '.join(state.get('spare_keys') or []) or 'none'}",
         f"- **Not 60 cards, no row**: {', '.join(state['short_keys']) or 'none'}",
         f"- **Elapsed**: {state['elapsed_sec']:.1f}s",
         f"- **Complete**: {state['complete']}",
@@ -933,7 +957,7 @@ def main() -> None:
     views_by_count = {0: zero_view}
     _publish(
         started, field, labels, weights, active, parked, zero_cells, zero_view,
-        path, rounds, best, zero_view, complete=False, active_weight=active_weight,
+        path, rounds, best, zero_view, complete=False, active_weight=active_weight, cache=cache,
     )
 
     for count in range(1, COPY_CAP + 1):
@@ -1006,18 +1030,18 @@ def main() -> None:
         _publish(
             started, field, labels, weights, active, parked, zero_cells, zero_view,
             path, rounds, best, current_view if best["count"] == count else best["view"],
-            complete=False, active_weight=active_weight,
+            complete=False, active_weight=active_weight, cache=cache,
         )
         print(f"copy {count} kept −{winner['cut']} at {winner['weighted']:.4f}", flush=True)
 
     _publish(
         started, field, labels, weights, active, parked, zero_cells, zero_view,
-        path, rounds, best, best["view"], complete=True, active_weight=active_weight,
+        path, rounds, best, best["view"], complete=True, active_weight=active_weight, cache=cache,
     )
     print(f"kept count {best['count']} at {best['weighted']:.4f}", flush=True)
 
 
-def _publish(started, field, labels, weights, active, parked, zero_cells, zero_view, path, rounds, best, kept_view, complete, active_weight):
+def _publish(started, field, labels, weights, active, parked, zero_cells, zero_view, path, rounds, best, kept_view, complete, active_weight, cache):
     elapsed = time.perf_counter() - started
     ELAPSED_STAMP.write_text(f"{elapsed}\n")
     ranked = sorted(weights, key=lambda foe: (-weights[foe], foe))
@@ -1101,6 +1125,11 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
         "parked_keys": parked,
         "parked": parked_rows,
         "archived_keys": [row["key"] for row in field["archived"]],
+        "spare_keys": [
+            f"{row['key']} ({row['label']}, {row['cards']} cards)"
+            for row in field["not_list"]
+            if row.get("archived")
+        ],
         "short_keys": [f"{row['key']} ({row['cards']})" for row in field["short"]],
         "elapsed_sec": elapsed,
         "complete": complete,
@@ -1141,6 +1170,7 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
             for foe in field["foes"]
         ],
         "archived": field["archived"],
+        "not_list": field["not_list"],
         "short": field["short"],
         "weights": weights,
         "zero_wr": state["zero_wr"],
@@ -1153,6 +1183,7 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
         "best_list": best["names"],
         "best_weighted": best["weighted"],
         "decision": decision,
+        "cells": {key: _public_cell(cell) for key, cell in sorted(cache.items())},
     }
     _write(state)
 
