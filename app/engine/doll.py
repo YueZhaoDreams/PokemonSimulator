@@ -383,6 +383,7 @@ def energy_card(game, me, target):
         return None
     for i in me.hand:
         if me.card(i).name.lower() == "darkness energy":
+            game._bump("darkness_on_sableye")
             return i
     return None
 
