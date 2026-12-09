@@ -114,9 +114,9 @@ class _Board:
 def test_doll_list_is_the_locked_60():
     names = list(SET_DOLL_NAMES)
     assert len(names) == 60
-    assert names.count("Cleffa") == 1
+    assert names.count("Cleffa") == 0
     assert names.count("Igglybuff") == 3
-    assert names.count("Smoochum") == 1
+    assert names.count("Smoochum") == 0
     assert names.count("Mime Jr.") == 2
     assert names.count("Slumbering Forest") == 2
     assert names.count("Battle Cage") == 3
@@ -126,7 +126,7 @@ def test_doll_list_is_the_locked_60():
     assert names.count("Arven") == 1
     assert names.count("Team Rocket's Petrel") == 1
     assert names.count("Sableye") == 2
-    assert names.count("Darkness Energy") == 1
+    assert names.count("Darkness Energy") == 5
     assert names.count("Lillie's Determination") == 4
     assert names.count("Dark Patch") == 0
     assert names.count("Puzzle of Time") == 4
@@ -144,14 +144,14 @@ def test_doll_list_is_the_locked_60():
     assert names.count("Level Ball") == 2
     assert names.count("Nest Ball") == 0
     assert names.count("Buddy-Buddy Poffin") == 2
-    assert names.count("Crushing Hammer") == 2
+    assert names.count("Crushing Hammer") == 0
     assert "Miss Fortune Sisters" not in names
     assert "Energy Retrieval" not in names
     pile = build_doll_deck()
     assert copy_violations(pile, standard_60_rules()) == []
-    assert [c.catalog_id for c in pile if c.name == "Cleffa"] == ["hgss1-17"]
-    assert [c.attacks[0].name for c in pile if c.name == "Cleffa"] == ["Eeeeeeek"]
-    assert [c.attacks[0].text for c in pile if c.name == "Cleffa"] == [_EEEEEK]
+    assert [c for c in pile if c.name == "Cleffa"] == []
+    assert [c for c in pile if c.name == "Smoochum"] == []
+    assert [c for c in pile if c.name == "Crushing Hammer"] == []
     assert [c.catalog_id for c in pile if c.name == "Mime Jr."] == ["col1-47"] * 2
     assert [c.attacks[0].name for c in pile if c.name == "Mime Jr."] == ["Sleepy Lost"] * 2
     iggly = [c for c in pile if c.name == "Igglybuff"]
@@ -233,7 +233,7 @@ def test_doll_list_is_the_locked_60():
         assert loaded["id"] == "seed-doll"
         assert loaded["name"] == "Doll"
         assert [c["name"] for c in loaded["cards"]] == names
-        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Cleffa"] == ["hgss1-17"]
+        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Cleffa"] == []
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Sableye"] == ["bw5-62"] * 2
         assert [c["image"] for c in loaded["cards"] if c["name"] == "Sableye"] == [
             "https://assets.tcgdex.net/en/bw/bw5/62/low.webp"
@@ -244,7 +244,7 @@ def test_doll_list_is_the_locked_60():
         ] * 4
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Level Ball"] == ["swsh5-129"] * 2
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Igglybuff"] == ["sm12-168"] * 3
-        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Smoochum"] == ["hgss1-30"]
+        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Smoochum"] == []
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Black Market"] == []
     assert default_rule_presets_for("seed-doll") == ["s60"]
     assert "seed-doll" in S60_SEED_IDS

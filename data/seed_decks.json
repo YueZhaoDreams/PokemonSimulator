@@ -28213,109 +28213,6 @@
     "kind": "list",
     "cards": [
       {
-        "catalog_id": "hgss1-17",
-        "name": "Cleffa",
-        "category": "Pokemon",
-        "stage": "Basic",
-        "types": [
-          "Colorless"
-        ],
-        "hp": 30,
-        "attacks": [
-          {
-            "name": "Eeeeeeek",
-            "cost": [],
-            "damage": 0,
-            "text": "Shuffle your hand into your deck, then draw 6 cards. Cleffa is now Asleep.",
-            "effects": [
-              {
-                "kind": "status",
-                "status": "asleep",
-                "coin": false,
-                "target": "self"
-              },
-              {
-                "kind": "shuffle_hand_then_draw",
-                "amount": 6
-              }
-            ]
-          }
-        ],
-        "abilities": [
-          {
-            "name": "Sweet Sleeping Face",
-            "text": "As long as Cleffa is Asleep, prevent all damage done to Cleffa by attacks.",
-            "effects": [
-              {
-                "kind": "prevent_attack_damage_while_asleep"
-              }
-            ]
-          }
-        ],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/hgss/hgss1/17/low.webp",
-        "set_name": "HeartGold & SoulSilver",
-        "text": "",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "hgss1-30",
-        "name": "Smoochum",
-        "category": "Pokemon",
-        "stage": "Basic",
-        "types": [
-          "Psychic"
-        ],
-        "hp": 30,
-        "attacks": [
-          {
-            "name": "Energy Antics",
-            "cost": [],
-            "damage": 0,
-            "text": "Move an Energy card attached to 1 of your opponent's Pok\u00e9mon to another of your opponent's Pok\u00e9mon. Smoochum is now Asleep.",
-            "effects": [
-              {
-                "kind": "status",
-                "status": "asleep",
-                "coin": false,
-                "target": "self"
-              },
-              {
-                "kind": "move_opponent_energy"
-              }
-            ]
-          }
-        ],
-        "abilities": [
-          {
-            "name": "Sweet Sleeping Face",
-            "text": "As long as Smoochum is Asleep, prevent all damage done to Smoochum by attacks.",
-            "effects": [
-              {
-                "kind": "prevent_attack_damage_while_asleep"
-              }
-            ]
-          }
-        ],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/hgss/hgss1/30/low.webp",
-        "set_name": "HeartGold & SoulSilver",
-        "text": "",
-        "dex_id": null,
-        "traits": []
-      },
-      {
         "catalog_id": "sm12-168",
         "name": "Igglybuff",
         "category": "Pokemon",
@@ -28780,6 +28677,98 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/bw/bw5/62/low.webp",
         "set_name": "Dark Explorers",
+        "text": "",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh12.5-158",
+        "name": "Darkness Energy",
+        "category": "Energy",
+        "stage": "Basic",
+        "types": [
+          "Darkness"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Darkness",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/158/low.webp",
+        "set_name": "Crown Zenith",
+        "text": "",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh12.5-158",
+        "name": "Darkness Energy",
+        "category": "Energy",
+        "stage": "Basic",
+        "types": [
+          "Darkness"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Darkness",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/158/low.webp",
+        "set_name": "Crown Zenith",
+        "text": "",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh12.5-158",
+        "name": "Darkness Energy",
+        "category": "Energy",
+        "stage": "Basic",
+        "types": [
+          "Darkness"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Darkness",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/158/low.webp",
+        "set_name": "Crown Zenith",
+        "text": "",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh12.5-158",
+        "name": "Darkness Energy",
+        "category": "Energy",
+        "stage": "Basic",
+        "types": [
+          "Darkness"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Darkness",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/158/low.webp",
+        "set_name": "Crown Zenith",
         "text": "",
         "dex_id": null,
         "traits": []
@@ -29594,48 +29583,6 @@
         "image": "https://assets.tcgdex.net/en/sv/sv05/144/low.webp",
         "set_name": null,
         "text": "Search your deck for up to 2 Basic Pok\u00e9mon with 70 HP or less and put them onto your Bench. Then, shuffle your deck.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "swsh12.5-125",
-        "name": "Crushing Hammer",
-        "category": "Trainer",
-        "stage": "Item",
-        "types": [],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": "item",
-        "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/125/low.webp",
-        "set_name": null,
-        "text": "Flip a coin. If heads, discard an Energy from 1 of your opponent's Pok\u00e9mon.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "swsh12.5-125",
-        "name": "Crushing Hammer",
-        "category": "Trainer",
-        "stage": "Item",
-        "types": [],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": "item",
-        "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/125/low.webp",
-        "set_name": null,
-        "text": "Flip a coin. If heads, discard an Energy from 1 of your opponent's Pok\u00e9mon.",
         "dex_id": null,
         "traits": []
       },
