@@ -5763,24 +5763,24 @@ _LITWICK_FLICKER = _pkm(
     image="https://assets.tcgdex.net/en/sm/sm2/11/low.webp",
 )
 FALLBACK_BY_NAME["litwick flickering"] = _LITWICK_FLICKER
+# Dragons Exalted 10. Dig is one Colorless for 10. Heads prevents every effect
+# of an attack, including damage, during the opponent's next turn. Retreat is one.
+_DIG = (
+    "Flip a coin. If heads, prevent all effects of attacks, including damage, "
+    "done to this Pokémon during your opponent's next turn."
+)
 _register(
     _pkm(
         "Nincada",
         "Basic",
         ["Grass"],
         40,
-        [
-            _atk(
-                "Fury Swipes",
-                ["Colorless"],
-                10,
-                "Flip 3 coins. This attack does 10 damage for each heads.",
-            )
-        ],
+        [_atk("Dig", ["Colorless"], 10, _DIG)],
         retreat=1,
         weakness="Fire",
-        catalog_id="sm8-29",
-        set_name="Lost Thunder",
+        catalog_id="bw6-10",
+        set_name="Dragons Exalted",
+        image="https://assets.tcgdex.net/en/bw/bw6/10/low.webp",
     )
 )
 _VESSEL_OF_LIFE = (

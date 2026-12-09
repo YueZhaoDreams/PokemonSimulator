@@ -374,6 +374,13 @@ def level_ball_name(game, me) -> str | None:
 
 
 def energy_target(game, me):
+    # Dig is the attack while Nincada is stuck Active. Pay it before a Benched Sableye.
+    if (
+        me.active
+        and me.card(me.active.card_i).name.lower() == "nincada"
+        and not _can_pay(game, me, me.active, "Dig")
+    ):
+        return me.active
     for mon in me.in_play():
         if me.card(mon.card_i).name.lower() == "sableye" and not _can_pay(game, me, mon, "Junk Hunt"):
             return mon
@@ -381,7 +388,17 @@ def energy_target(game, me):
 
 
 def energy_card(game, me, target):
-    if me.card(target.card_i).name.lower() != "sableye":
+    name = me.card(target.card_i).name.lower()
+    if name == "nincada":
+        if _can_pay(game, me, target, "Dig"):
+            return None
+        for i in me.hand:
+            if me.card(i).name.lower() == "darkness energy":
+                game._bump("darkness_on_nincada")
+                game._bump(f"darkness_on_nincada_{me.name.lower()}")
+                return i
+        return None
+    if name != "sableye":
         return None
     if _can_pay(game, me, target, "Junk Hunt"):
         return None
@@ -902,6 +919,8 @@ def choose_attack(game, me, foe):
             return by_name["eeeeeeek"]
     if name == "sableye" and "junk hunt" in by_name and _discard_items(game, me) >= 2 and _hunt_worth(game, me):
         return by_name["junk hunt"]
+    if name == "nincada" and "dig" in by_name:
+        return by_name["dig"]
     return None
 
 

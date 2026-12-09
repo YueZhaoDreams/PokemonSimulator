@@ -28,7 +28,10 @@ _VESSEL = (
     "to is Knocked Out, your opponent takes 1 fewer Prize card."
 )
 _HAUNT = "Put 3 damage counters on your opponent's Active Pokémon."
-_SWIPES = "Flip 3 coins. This attack does 10 damage for each heads."
+_DIG = (
+    "Flip a coin. If heads, prevent all effects of attacks, including damage, "
+    "done to this Pokémon during your opponent's next turn."
+)
 
 
 class _Still(Random):
@@ -183,8 +186,14 @@ def test_doll_list_is_the_locked_60():
     robo = [c for c in pile if c.name == "Robo Substitute Team Flare Gear"]
     assert len(robo) == 4 and {c.catalog_id for c in robo} == {"xy4-102"}
     assert [c.catalog_id for c in pile if c.name == "Cursed Shovel"] == ["swsh2-157"] * 3
-    assert [c.catalog_id for c in pile if c.name == "Nincada"] == ["sm8-29"]
-    assert [c.attacks[0].text for c in pile if c.name == "Nincada"] == [_SWIPES]
+    nincada = [c for c in pile if c.name == "Nincada"]
+    assert [c.catalog_id for c in nincada] == ["bw6-10"]
+    assert nincada[0].hp == 40 and nincada[0].retreat == 1
+    assert nincada[0].attacks[0].name == "Dig"
+    assert nincada[0].attacks[0].cost == ["Colorless"]
+    assert nincada[0].attacks[0].damage == 10
+    assert nincada[0].attacks[0].text == _DIG
+    assert nincada[0].image == "https://assets.tcgdex.net/en/bw/bw6/10/low.webp"
     market = fallback_named("Black Market")
     assert market.catalog_id == "sm9-134"
     assert market.trainer_kind == "stadium"
@@ -359,13 +368,64 @@ def test_eeeeeeek_shuffles_then_draws_once():
     assert board.game._choose_attack(me, board.game.players["b"], board.game.strats["a"]) is None
 
 
-def test_doll_does_not_use_fury_swipes_or_haunt():
+def test_dig_uses_the_printed_coin_and_doll_pays_it_while_nincada_is_active():
+    dig = fallback_named("Nincada").attacks[0]
+    assert dig.text == _DIG
+    assert parse_effects(dig.text) == [{"kind": "coin_prevent_self_damage_next_turn"}]
+
     board = _Board()
     me = board.seat("a", active=("Nincada", ["Darkness Energy"]))
     foe = board.seat("b", active=("Sableye", []))
-    assert board.game._choose_attack(me, foe, board.game.strats["a"]) is None
-    me2 = board.seat("a", active=("Shedinja", ["Darkness Energy"]))
-    assert board.game._choose_attack(me2, foe, board.game.strats["a"]) is None
+    assert board.game._choose_attack(me, foe, board.game.strats["a"]).name == "Dig"
+    board.game.rng.random = lambda: 0.0
+    board.game._attack(me, foe, "a")
+    assert foe.active.damage == 10
+    assert me.active.prevent_attack_damage is True
+    assert board.game.events["dig_heads"] == 1
+    board.game._add_attack_damage(me, me.active, 30)
+    assert me.active.damage == 0
+    board.game._add_attack_damage(me, me.active, 30, ignore_effects=True)
+    assert me.active.damage == 30
+
+    tails = _Board()
+    me = tails.seat("a", active=("Nincada", ["Darkness Energy"]))
+    foe = tails.seat("b", active=("Sableye", []))
+    tails.game.rng.random = lambda: 0.9
+    tails.game._attack(me, foe, "a")
+    assert foe.active.damage == 10
+    assert me.active.prevent_attack_damage is False
+    assert tails.game.events.get("dig_heads", 0) == 0
+    assert tails.game.events["dig"] == 1
+
+    shed = _Board()
+    me = shed.seat("a", active=("Shedinja", ["Darkness Energy"]))
+    foe = shed.seat("b", active=("Sableye", []))
+    assert shed.game._choose_attack(me, foe, shed.game.strats["a"]) is None
+
+    pay = _Board()
+    me = pay.seat("a", active=("Nincada", []), bench=["Sableye"], hand=["Darkness Energy"])
+    pay.seat("b", active=("Sableye", []))
+    target = pay.game._energy_target(me, pay.game.strats["a"])
+    assert me.card(target.card_i).name == "Nincada"
+    assert me.card(pay.game._choose_energy_card(me, target, pay.game.strats["a"])).name == "Darkness Energy"
+    assert pay.game.events["darkness_on_nincada"] == 1
+
+    paid = _Board()
+    me = paid.seat(
+        "a",
+        active=("Nincada", ["Darkness Energy"]),
+        bench=["Sableye"],
+        hand=["Darkness Energy"],
+    )
+    paid.seat("b", active=("Sableye", []))
+    target = paid.game._energy_target(me, paid.game.strats["a"])
+    assert me.card(target.card_i).name == "Sableye"
+
+    benched = _Board()
+    me = benched.seat("a", active=("Sableye", []), bench=["Nincada"], hand=["Darkness Energy"])
+    benched.seat("b", active=("Cleffa", []))
+    target = benched.game._energy_target(me, benched.game.strats["a"])
+    assert me.card(target.card_i).name == "Sableye"
 
 
 def test_dark_patch_attaches_to_benched_sableye():

@@ -11,10 +11,16 @@ Printed Energy Search: search the deck for a Basic Energy card, reveal it, put
 it into the hand, and shuffle. When Sableye cannot pay Junk Hunt, Arven and
 Petrel take Energy Search, and VS Seeker takes Arven or Petrel from the discard.
 
-Seed 20261208. 400 games a seat. Both seats. Each cell starts at
-random.Random(20261208). Weights are this start's loss rates, before any
+Nincada is Dragons Exalted 10. Dig [Colorless] 10: flip a coin; heads prevents
+all effects of attacks, including damage, during the opponent's next turn.
+While that Nincada is Active and Dig is unpaid, Darkness Energy attaches to it
+before a Benched Sableye.
+
+Seed 20261209. 400 games a seat. Both seats. Each cell starts at
+random.Random(20261209). Weights are this start's loss rates, before any
 Energy Search. Later games use the foes whose weights reach 90%. Parked foes
-stay at the stored start rate. Cells from the Swablu search and from seeds
+stay at the stored start rate. The 20261208 sample used Lost Thunder Fury
+Swipes and is not reused. Cells from the Swablu search and from seeds
 20261206 and 20261207 are not reused.
 """
 
@@ -76,7 +82,7 @@ from app.seed_data import (
     fallback_named,
 )
 
-SEED = 20261208
+SEED = 20261209
 GAMES = 400
 WORKERS = int(os.environ.get("DOLL_ENERGY_SEARCH_WORKERS", str(os.cpu_count() or 2)))
 INCOMING = "Energy Search"
@@ -84,10 +90,10 @@ COPY_CAP = 2
 SUBJECT = "doll"
 
 HERE = Path(__file__).resolve().parent
-PARTIAL = HERE / "set-doll-energy-search-partial.jsonl"
+PARTIAL = HERE / "set-doll-energy-search-dig-partial.jsonl"
 DEST = HERE / "set-doll-energy-search.json"
 MD_DEST = HERE / "set-doll-energy-search.md"
-ELAPSED_STAMP = Path("/tmp/set-doll-energy-search-elapsed")
+ELAPSED_STAMP = Path("/tmp/set-doll-energy-search-dig-elapsed")
 
 STRATS = {
     "g": "g",
@@ -147,6 +153,9 @@ EVENT_KEYS = (
     "vs_seeker_petrel",
     "junk_hunt",
     "darkness_on_sableye",
+    "darkness_on_nincada",
+    "dig",
+    "dig_heads",
     "found_dark",
 )
 
@@ -635,6 +644,9 @@ def _row_metrics(view, weights, active, start_view, prev_view) -> dict:
         "seeker_petrel": _event(view, weights, "vs_seeker_petrel"),
         "hunt": _event(view, weights, "junk_hunt"),
         "on_sableye": _event(view, weights, "darkness_on_sableye"),
+        "on_nincada": _event(view, weights, "darkness_on_nincada"),
+        "dig": _event(view, weights, "dig"),
+        "dig_heads": _event(view, weights, "dig_heads"),
         "found_dark": _event(view, weights, "found_dark"),
         "prized": _event(view, weights, "darkness_prized_games"),
     }
@@ -746,6 +758,11 @@ def _reason_parts(cut: str, before, after, start, weights, active, labels, cuts)
                 f"Junk Hunt {_num(hunt_before)} → {_num(hunt_after)}. "
                 f"Darkness attached to Sableye {_num(_event(before, weights, 'darkness_on_sableye'))} → "
                 f"{_num(_event(after, weights, 'darkness_on_sableye'))}. "
+                f"Dig {_num(_event(before, weights, 'dig'))} → {_num(_event(after, weights, 'dig'))}. "
+                f"Dig heads {_num(_event(before, weights, 'dig_heads'))} → "
+                f"{_num(_event(after, weights, 'dig_heads'))}. "
+                f"Darkness attached to Nincada {_num(_event(before, weights, 'darkness_on_nincada'))} → "
+                f"{_num(_event(after, weights, 'darkness_on_nincada'))}. "
                 f"Games with a Darkness Energy prized {_pct(_event(before, weights, 'darkness_prized_games'))} → "
                 f"{_pct(_event(after, weights, 'darkness_prized_games'))}."
             ),
@@ -761,13 +778,16 @@ def _markdown(state: dict) -> str:
         "# Doll Energy Search, up to two",
         "",
         "The start is the locked `SET_DOLL_NAMES`. Cleffa, Smoochum, and Crushing Hammer are already gone. "
-        "Darkness Energy is five. Energy Search is zero.",
+        "Darkness Energy is five. Energy Search is zero. Nincada is Dragons Exalted 10.",
         "",
         "Each step removes one copy and appends one Energy Search. Every other name still in the list is tried as that cut. "
         "The printed sentence searches the deck for a Basic Energy card, reveals it, puts it into the hand, and shuffles. "
         "On this list the only Basic Energy is Darkness Energy, which pays Sableye's Junk Hunt. "
         "When that attack is unpaid and the Darkness Energy is still in the deck, Arven's Item and Petrel take Energy Search, "
-        "and VS Seeker takes Arven or Petrel from the discard ahead of Handiwork. The search records counts 1 and 2.",
+        "and VS Seeker takes Arven or Petrel from the discard ahead of Handiwork. "
+        "Dig is one Colorless for 10. Heads prevents all effects of attacks, including damage, done to Nincada during the opponent's next turn. "
+        "While Nincada is Active and Dig is unpaid, that Darkness Energy attaches to Nincada before a Benched Sableye. "
+        "The 20261208 sample used Lost Thunder Fury Swipes and is not reused. The search records counts 1 and 2.",
         "",
         "The script records the sample. It does not assign `SET_DOLL_NAMES` and it does not change the lock.",
         "",
@@ -815,13 +835,14 @@ def _markdown(state: dict) -> str:
         "The step keeps the best cut on this seed, so the path sits a little high. "
         "A later count is built on the list that just added a copy, including when that count is below the one before it.",
         "",
-        "| Count | Cut | Weighted | ± | Mean | Worst | Δ start | Δ previous | Search | Arven | Petrel | Junk Hunt | On Sableye |",
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Count | Cut | Weighted | ± | Mean | Worst | Δ start | Δ previous | Search | Arven | Petrel | Junk Hunt | On Sableye | Dig | Heads |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         (
             f"| 0 | — | {_pct(state['zero_weighted'])} | {_pct(state['zero_se'])} | {_pct(state['zero_mean'])} | "
             f"{labels[state['zero_worst_foe']]} {_pct(state['zero_worst'])} | +0.00 pp | — | "
             f"{_num(state['zero_search'])} | {_num(state['zero_arven'])} | {_num(state['zero_petrel'])} | "
-            f"{_num(state['zero_hunt'])} | {_num(state['zero_on_sableye'])} |"
+            f"{_num(state['zero_hunt'])} | {_num(state['zero_on_sableye'])} | "
+            f"{_num(state['zero_dig'])} | {_num(state['zero_dig_heads'])} |"
         ),
     ]
     for step in state["path"]:
@@ -829,7 +850,8 @@ def _markdown(state: dict) -> str:
             f"| {step['count']} | {step['cut']} | {_pct(step['weighted'])} | {_pct(step['se'])} | "
             f"{_pct(step['unweighted'])} | {labels[step['worst_foe']]} {_pct(step['worst'])} | {_pp(step['delta_start'])} | "
             f"{_pp(step['delta_prev'])} | {_num(step['search'])} | {_num(step['arven_search'])} | "
-            f"{_num(step['petrel_search'])} | {_num(step['hunt'])} | {_num(step['on_sableye'])} |"
+            f"{_num(step['petrel_search'])} | {_num(step['hunt'])} | {_num(step['on_sableye'])} | "
+            f"{_num(step['dig'])} | {_num(step['dig_heads'])} |"
         )
     lines += ["", "## Decision", ""]
     if state["complete"]:
@@ -850,15 +872,15 @@ def _markdown(state: dict) -> str:
             f"List entering this step: weighted {_pct(rnd['entering'])} ± {_pct(rnd['entering_se'])}. "
             "Each row replaces one copy of that card with Energy Search.",
             "",
-            "| Cut | Copies before | Weighted | ± | Mean | Worst | Δ previous | Search | Arven | Petrel | Junk Hunt | On Sableye |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| Cut | Copies before | Weighted | ± | Mean | Worst | Δ previous | Search | Arven | Petrel | Junk Hunt | On Sableye | Dig | Heads |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ]
         for row in rnd["rows"]:
             lines.append(
                 f"| {row['cut']} | {row['copies_before']} | {_pct(row['weighted'])} | {_pct(row['se'])} | "
                 f"{_pct(row['unweighted'])} | {labels[row['worst_foe']]} {_pct(row['worst'])} | {_pp(row['delta_prev'])} | "
                 f"{_num(row['search'])} | {_num(row['arven_search'])} | {_num(row['petrel_search'])} | "
-                f"{_num(row['hunt'])} | {_num(row['on_sableye'])} |"
+                f"{_num(row['hunt'])} | {_num(row['on_sableye'])} | {_num(row['dig'])} | {_num(row['dig_heads'])} |"
             )
         lines += ["", rnd["reason"], ""]
         for extra in rnd.get("other_reasons") or []:
@@ -903,6 +925,9 @@ def smoke() -> None:
         "vs_seeker_petrel",
         "junk_hunt",
         "darkness_on_sableye",
+        "darkness_on_nincada",
+        "dig",
+        "dig_heads",
         "found_dark",
     )
     print("smoke 0, 1, and 2 Energy Search on the locked list, cutting Puzzle of Time", flush=True)
@@ -1094,8 +1119,11 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
             f"and it found Darkness Energy {_num(probe['found_dark'])} times. "
             f"Junk Hunt resolved {_num(probe['hunt'])} times per game and Darkness attached to Sableye "
             f"{_num(probe['on_sableye'])} times. "
-            f"The locked start resolved Junk Hunt {_num(_event(zero_view, weights, 'junk_hunt'))} times per game "
-            f"and attached Darkness to Sableye {_num(_event(zero_view, weights, 'darkness_on_sableye'))} times."
+            f"Dig resolved {_num(probe['dig'])} times per game and the coin was heads {_num(probe['dig_heads'])} times. "
+            f"The locked start resolved Junk Hunt {_num(_event(zero_view, weights, 'junk_hunt'))} times per game, "
+            f"attached Darkness to Sableye {_num(_event(zero_view, weights, 'darkness_on_sableye'))} times, "
+            f"resolved Dig {_num(_event(zero_view, weights, 'dig'))} times, "
+            f"and the coin was heads {_num(_event(zero_view, weights, 'dig_heads'))} times."
         )
     if best["count"] == 0:
         decision = (
@@ -1146,6 +1174,8 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
         "zero_petrel": _event(zero_view, weights, "petrel_energy_search"),
         "zero_hunt": _event(zero_view, weights, "junk_hunt"),
         "zero_on_sableye": _event(zero_view, weights, "darkness_on_sableye"),
+        "zero_dig": _event(zero_view, weights, "dig"),
+        "zero_dig_heads": _event(zero_view, weights, "dig_heads"),
         "path": path,
         "rounds": rounds,
         "decision": decision,

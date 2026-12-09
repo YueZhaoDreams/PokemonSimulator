@@ -7319,9 +7319,17 @@ class Game:
                 if total > 0:
                     self._mill_opponent(me, foe, total)
             elif effect.get("kind") == "coin_prevent_self_damage_next_turn":
-                if self._attack_coin_heads(me, 1) >= 1 and me.active:
-                    me.active.prevent_attack_damage = True
+                heads = self._attack_coin_heads(me, 1) >= 1 and me.active is not None
+                if atk.name.lower() == "dig":
+                    self._bump("dig")
+                    self._bump(f"dig_{who}")
+                    if heads:
+                        self._bump("dig_heads")
+                        self._bump(f"dig_heads_{who}")
+                elif heads:
                     self._bump("twisting_strike")
+                if heads:
+                    me.active.prevent_attack_damage = True
                     self._log(f"{attacker.name} prevents damage and effects of attacks next turn")
             elif effect.get("kind") == "move_all_energy_to_bench":
                 self._move_all_energy_to_bench(me)

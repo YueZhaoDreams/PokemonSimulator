@@ -29385,7 +29385,7 @@
         "traits": []
       },
       {
-        "catalog_id": "sm8-29",
+        "catalog_id": "bw6-10",
         "name": "Nincada",
         "category": "Pokemon",
         "stage": "Basic",
@@ -29395,17 +29395,15 @@
         "hp": 40,
         "attacks": [
           {
-            "name": "Fury Swipes",
+            "name": "Dig",
             "cost": [
               "Colorless"
             ],
             "damage": 10,
-            "text": "Flip 3 coins. This attack does 10 damage for each heads.",
+            "text": "Flip a coin. If heads, prevent all effects of attacks, including damage, done to this Pok\u00e9mon during your opponent's next turn.",
             "effects": [
               {
-                "kind": "coin_times",
-                "flips": 3,
-                "per": 10
+                "kind": "coin_prevent_self_damage_next_turn"
               }
             ]
           }
@@ -29422,8 +29420,8 @@
         "evolves_from": null,
         "trainer_kind": null,
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/sm/sm8/29/low.webp",
-        "set_name": "Lost Thunder",
+        "image": "https://assets.tcgdex.net/en/bw/bw6/10/low.webp",
+        "set_name": "Dragons Exalted",
         "text": "",
         "dex_id": null,
         "traits": []
