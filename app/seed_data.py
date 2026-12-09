@@ -685,18 +685,23 @@ SET_L60_NAMES = (
 # Three copies, each above that step's own baseline: Black Market 53.0% → 57.7%,
 # Rescue Carrier 57.7% → 58.2%, Battle Cage 58.2% → 59.6%.
 # The fourth confirm cut Smoochum and was 59.6% → 59.7% (gap 0.05, about 0.07 SE).
-# That cut stays out of the lock. Smoochum remains one. See data/lab/set-doll-igglybuff.md.
+# That cut stayed out of the lock at the time. See data/lab/set-doll-igglybuff.md.
+# Darkness Energy (2026-12-08). Seed 20261207, 400 games each seat, both seats.
+# Weights are that one-Darkness lock's own losses. Copies run through 6.
+# The path cuts Smoochum, one Crushing Hammer, the other Crushing Hammer, and Cleffa.
+# From one Darkness through six: 39.59%, 43.75%, 44.18%, 45.34%, 46.49%, 46.39%.
+# Count 5 is +6.89 points over the one-Darkness lock, 12.09 combined standard errors.
+# Count 6 cuts one Slumbering Forest and is 0.10 points under count 5, so it stays out.
+# Cleffa, Smoochum, and both Crushing Hammer leave. Darkness Energy is five.
 SET_DOLL_NAMES = (
-    ["Cleffa"]
-    + ["Smoochum"]
-    + ["Igglybuff"] * 3
+    ["Igglybuff"] * 3
     + ["Mime Jr."] * 2
     + ["Slumbering Forest"] * 2
     + ["Battle Cage"] * 3
     + ["Manaphy"]
     + ["Switch"]
     + ["Sableye"] * 2
-    + ["Darkness Energy"]
+    + ["Darkness Energy"] * 5
     + ["Puzzle of Time"] * 4
     + ["VS Seeker"] * 4
     + ["Team Rocket's Handiwork"] * 4
@@ -711,7 +716,6 @@ SET_DOLL_NAMES = (
     + ["Field Blower"]
     + ["Level Ball"] * 2
     + ["Buddy-Buddy Poffin"] * 2
-    + ["Crushing Hammer"] * 2
     + ["Arven"]
     + ["Team Rocket's Petrel"]
     + ["Lillie's Determination"] * 4
@@ -6143,7 +6147,10 @@ def build_mill_deck() -> list[Card]:
 
 
 def build_doll_deck() -> list[Card]:
-    """Locked Doll 60. Cleffa is HGSS Eeeeeeek. Mime Jr. is Call of Legends Sleepy Lost."""
+    """Locked Doll 60. Five Darkness Energy. Cleffa, Smoochum, and Crushing Hammer are out.
+
+    A Cleffa name still builds the HGSS Eeeeeeek print. Mime Jr. is Call of Legends Sleepy Lost.
+    """
     out: list[Card] = []
     for name in SET_DOLL_NAMES:
         if name == "Cleffa":
