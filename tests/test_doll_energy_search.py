@@ -8,7 +8,7 @@ find a Darkness Energy for Sableye.
 
 from random import Random
 
-from app.engine.doll import seeker, trainer_score
+from app.engine.doll import choose_attack, seeker, trainer_score
 from app.engine.game import Game, Pokemon
 from app.engine.models import standard_60_rules
 from app.engine.strategies import StrategySpec
@@ -203,3 +203,110 @@ def test_vs_seeker_still_takes_handiwork_when_junk_hunt_can_be_paid():
     assert game.events.get("vs_seeker_arven", 0) == 0
     assert "Team Rocket's Handiwork" in _names(game, "a", me.hand)
     assert "Arven" in _names(game, "a", me.discard)
+
+
+def _supply_game() -> Game:
+    pile = _cards(
+        "Sableye",
+        "Sableye",
+        "Lillie's Poké Doll",
+        "Lillie's Poké Doll",
+        "Energy Search",
+        "Energy Search",
+        "Darkness Energy",
+        "Darkness Energy",
+        "Lillie's Determination",
+        "Life Dew",
+    )
+    return Game(
+        pile,
+        _cards("Sableye"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict("phantom"),
+        Random(1),
+    )
+
+
+def test_energy_search_stays_in_hand_when_junk_hunt_is_paid():
+    game = _supply_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Energy Search"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+    )
+    me.active.energy = [_take(game, "a", "Darkness Energy", set())]
+    game._play_trainers(me, game.players["b"], "a")
+    assert "Energy Search" in _names(game, "a", me.hand)
+    assert game.events.get("energy_search_hit", 0) == 0
+
+
+def test_determination_does_not_shuffle_away_the_darkness_that_pays_junk_hunt():
+    game = _supply_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Lillie's Determination", "Darkness Energy"],
+        deck=["Lillie's Poké Doll"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert "Darkness Energy" in _names(game, "a", me.hand)
+    assert "Lillie's Determination" in _names(game, "a", me.hand)
+
+
+def test_found_darkness_stays_when_determination_is_also_in_hand():
+    game = _supply_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Energy Search", "Lillie's Determination"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("energy_search_hit") == 1
+    assert "Darkness Energy" in _names(game, "a", me.hand)
+    assert "Lillie's Determination" in _names(game, "a", me.hand)
+
+
+def test_junk_hunt_leaves_energy_search_when_darkness_is_already_in_hand():
+    game = _supply_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Darkness Energy"],
+        deck=["Lillie's Poké Doll"],
+    )
+    me.discard = [
+        _take(game, "a", "Energy Search", set()),
+        _take(game, "a", "Lillie's Poké Doll", set()),
+    ]
+    game._recycle_items_from_discard(me, 1)
+    assert _names(game, "a", me.hand)[-1] == "Lillie's Poké Doll"
+    assert "Energy Search" in _names(game, "a", me.discard)
+
+
+def test_paid_sableye_hunts_energy_search_for_the_unpaid_one():
+    game = _supply_game()
+    paid = _take(game, "a", "Darkness Energy", set())
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        bench=["Sableye"],
+        hand=[],
+        deck=["Darkness Energy"],
+    )
+    me.active.energy = [paid]
+    me.discard = [
+        _take(game, "a", "Energy Search", set()),
+        _take(game, "a", "Energy Search", set()),
+    ]
+    atk = choose_attack(game, me, game.players["b"])
+    assert atk is not None and atk.name == "Junk Hunt"
+    game._recycle_items_from_discard(me, 1)
+    assert _names(game, "a", me.hand) == ["Energy Search"]

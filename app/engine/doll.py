@@ -136,6 +136,10 @@ def _hunt_worth(game, me) -> bool:
         return True
     if _bench_room(game, me) > 0 and any(_replayable_doll(game, me.card(i)) for i in me.discard):
         return True
+    if _wants_energy_search(game, me) and any(
+        me.card(i).name.lower() == "energy search" for i in me.discard
+    ):
+        return True
     useful = {
         "team rocket's handiwork",
         "vs seeker",
@@ -673,9 +677,15 @@ def _determination_score(game, me) -> float:
     when exactly 6 Prize cards remain. The summed score is 11 while the supply
     is about to run out: below Life Dew and Cursed Shovel, above a Handiwork
     that yields for this turn, and below Arven or Petrel finding a doll.
+    A Darkness Energy already in hand for an unpaid Sableye keeps the summed
+    score negative, so the shuffle does not put that payment back in the deck.
     """
     generic = 9 if len(me.hand) <= 5 else 5
     if not _dolls_running_out(game, me):
+        return -30
+    # Trainers resolve before the Energy attach. Shuffling now would put the
+    # Darkness Energy that pays Junk Hunt back into the deck.
+    if _sableye_unpaid(game, me) and any(me.card(i).name.lower() == "darkness energy" for i in me.hand):
         return -30
     return 11 - generic
 
@@ -860,7 +870,9 @@ def trainer_score(game, me, foe, card) -> float:
     if name == "energy search":
         # Above Arven's spare search once the card is already in hand, so the
         # printed deck search happens before another Supporter is spent.
-        return 28 if _wants_energy_search(game, me) else 0
+        # The generic picker still adds 4 while Cleffa or Smoochum is missing
+        # from protect, so a 0 here would play the only copy on a quiet turn.
+        return 28 if _wants_energy_search(game, me) else -20
     if name == "vs seeker":
         discard = {me.card(i).name.lower() for i in me.discard}
         if (
@@ -1079,7 +1091,7 @@ def recycle_items(game, me, count: int) -> None:
         name = card.name.lower()
         if unpaid and name == "dark patch":
             return (0, 0)
-        if unpaid and name == "energy search":
+        if name == "energy search" and _wants_energy_search(game, me):
             return (0, 1)
         if thin and _replayable_doll(game, card):
             return (1, 0)
