@@ -677,16 +677,20 @@ def _determination_score(game, me) -> float:
     when exactly 6 Prize cards remain. The summed score is 11 while the supply
     is about to run out: below Life Dew and Cursed Shovel, above a Handiwork
     that yields for this turn, and below Arven or Petrel finding a doll.
-    A Darkness Energy already in hand for an unpaid Sableye keeps the summed
-    score negative, so the shuffle does not put that payment back in the deck.
+    A Darkness Energy already in hand for an unpaid Dig or Junk Hunt keeps the
+    summed score negative, so the shuffle does not put that payment back in
+    the deck.
     """
     generic = 9 if len(me.hand) <= 5 else 5
     if not _dolls_running_out(game, me):
         return -30
-    # Trainers resolve before the Energy attach. Shuffling now would put the
-    # Darkness Energy that pays Junk Hunt back into the deck.
-    if _sableye_unpaid(game, me) and any(me.card(i).name.lower() == "darkness energy" for i in me.hand):
-        return -30
+    # Trainers resolve before the Energy attach. energy_target pays Dig on an
+    # Active Nincada before Junk Hunt on a Benched Sableye.
+    target = energy_target(game, me)
+    if target is not None and any(me.card(i).name.lower() == "darkness energy" for i in me.hand):
+        attack = "Dig" if me.card(target.card_i).name.lower() == "nincada" else "Junk Hunt"
+        if me.card(target.card_i).name.lower() in {"nincada", "sableye"} and not _can_pay(game, me, target, attack):
+            return -30
     return 11 - generic
 
 

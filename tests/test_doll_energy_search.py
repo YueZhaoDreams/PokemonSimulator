@@ -209,6 +209,7 @@ def _supply_game() -> Game:
     pile = _cards(
         "Sableye",
         "Sableye",
+        "Nincada",
         "Lillie's Poké Doll",
         "Lillie's Poké Doll",
         "Energy Search",
@@ -249,6 +250,20 @@ def test_determination_does_not_shuffle_away_the_darkness_that_pays_junk_hunt():
         game,
         "a",
         active="Sableye",
+        hand=["Lillie's Determination", "Darkness Energy"],
+        deck=["Lillie's Poké Doll"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert "Darkness Energy" in _names(game, "a", me.hand)
+    assert "Lillie's Determination" in _names(game, "a", me.hand)
+
+
+def test_determination_does_not_shuffle_away_the_darkness_that_pays_dig():
+    game = _supply_game()
+    me = _seat(
+        game,
+        "a",
+        active="Nincada",
         hand=["Lillie's Determination", "Darkness Energy"],
         deck=["Lillie's Poké Doll"],
     )
