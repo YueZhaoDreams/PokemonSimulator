@@ -552,6 +552,15 @@ def _need_doll(game, me) -> bool:
     return _dolls_in_hand(game, me) < 1
 
 
+def _energy_search_from_supporter(game, me) -> bool:
+    """Arven or Petrel would take Energy Search. A doll in the deck uses that search instead."""
+    if not _wants_energy_search(game, me) or not _in_deck(me, "energy search"):
+        return False
+    if _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck):
+        return False
+    return True
+
+
 def _tool_name(game, me) -> str | None:
     """One tool. Shovel mills the doll that gets Knocked Out. Life Dew is the other."""
     if not _holding_tool(me, "cursed shovel") and _in_deck(me, "cursed shovel"):
@@ -879,11 +888,7 @@ def trainer_score(game, me, foe, card) -> float:
         return 28 if _wants_energy_search(game, me) else -20
     if name == "vs seeker":
         discard = {me.card(i).name.lower() for i in me.discard}
-        if (
-            _wants_energy_search(game, me)
-            and _in_deck(me, "energy search")
-            and ({"arven", "team rocket's petrel"} & discard)
-        ):
+        if _energy_search_from_supporter(game, me) and ({"arven", "team rocket's petrel"} & discard):
             return 18
         have = "team rocket's handiwork" in discard
         return 13 if have else -6
@@ -1042,7 +1047,7 @@ def seeker(game, me) -> None:
     if not supporters:
         game._bump("vs_seeker_miss")
         return
-    if _wants_energy_search(game, me) and _in_deck(me, "energy search"):
+    if _energy_search_from_supporter(game, me):
         prefer = ["arven", "team rocket's petrel", "team rocket's handiwork"]
     else:
         prefer = ["team rocket's handiwork", "arven", "team rocket's petrel"]

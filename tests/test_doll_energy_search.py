@@ -167,6 +167,46 @@ def test_vs_seeker_takes_arven_ahead_of_handiwork_and_finds_darkness():
     assert "Team Rocket's Handiwork" in _names(game, "a", me.discard)
 
 
+def test_vs_seeker_leaves_the_mill_when_arven_would_take_a_doll():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["VS Seeker", "Team Rocket's Handiwork"],
+        deck=["Energy Search", "Darkness Energy", "Lillie's Poké Doll"],
+    )
+    me.discard = [_take(game, "a", "Arven", set())]
+    foe = game.players["b"]
+    seeker_card = next(me.card(i) for i in me.hand if me.card(i).name == "VS Seeker")
+    handiwork = next(me.card(i) for i in me.hand if me.card(i).name == "Team Rocket's Handiwork")
+    assert trainer_score(game, me, foe, seeker_card) < trainer_score(game, me, foe, handiwork)
+    game._play_trainers(me, foe, "a")
+    assert game.events.get("handiwork", 0) or game.events.get("handiwork_tails", 0)
+    assert game.events.get("vs_seeker_arven", 0) == 0
+    assert game.events.get("arven_energy_search", 0) == 0
+    assert "Arven" in _names(game, "a", me.discard)
+    assert "Energy Search" in _names(game, "a", me.deck)
+
+
+def test_seeker_keeps_handiwork_when_arven_would_take_a_doll():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["VS Seeker"],
+        deck=["Energy Search", "Darkness Energy", "Lillie's Poké Doll"],
+    )
+    me.discard = [
+        _take(game, "a", "Arven", set()),
+        _take(game, "a", "Team Rocket's Handiwork", set()),
+    ]
+    seeker(game, me)
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.hand)
+    assert "Arven" in _names(game, "a", me.discard)
+
+
 def test_vs_seeker_still_takes_handiwork_when_energy_search_is_not_in_the_deck():
     game = _game()
     me = _seat(
