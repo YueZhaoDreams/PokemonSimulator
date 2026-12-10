@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Greedy Energy Search on the locked five-Darkness Doll list.
 
-The start is SET_DOLL_NAMES: five Darkness Energy, no Energy Search, no Cleffa,
-no Smoochum, no Crushing Hammer. Each step adds one Energy Search and tries
+The start is the five-Darkness list frozen below: five Darkness Energy, no Energy
+Search, two Slumbering Forest, no Cleffa, no Smoochum, no Crushing Hammer. The
+live lock has since kept one Energy Search in place of one Slumbering Forest.
+Each step adds one Energy Search and tries
 every other card as that cut. One copy leaves, one Energy Search comes in, and
 the list stays 60. The search stops at two. The script records the sample. It
 does not edit the lock.
@@ -51,7 +53,6 @@ from app.seed_data import (
     SET_C60_NAMES,
     SET_C_NAMES,
     SET_D60_NAMES,
-    SET_DOLL_NAMES,
     SET_D_NAMES,
     SET_E_NAMES,
     SET_F_NAMES,
@@ -72,7 +73,6 @@ from app.seed_data import (
     SET_T_META_NAMES,
     SET_T_NAMES,
     SET_T_UNL_NAMES,
-    build_doll_deck,
     build_fallback_deck,
     build_g30_deck,
     build_kecleon_deck,
@@ -94,6 +94,36 @@ PARTIAL = HERE / "set-doll-energy-search-dig-partial.jsonl"
 DEST = HERE / "set-doll-energy-search.json"
 MD_DEST = HERE / "set-doll-energy-search.md"
 ELAPSED_STAMP = Path("/tmp/set-doll-energy-search-dig-elapsed")
+
+# The list this sample measured. The live SET_DOLL_NAMES lock now has one
+# Energy Search where the second Slumbering Forest was.
+SEARCH_START = (
+    ["Igglybuff"] * 3
+    + ["Mime Jr."] * 2
+    + ["Slumbering Forest"] * 2
+    + ["Battle Cage"] * 3
+    + ["Manaphy"]
+    + ["Switch"]
+    + ["Sableye"] * 2
+    + ["Darkness Energy"] * 5
+    + ["Puzzle of Time"] * 4
+    + ["VS Seeker"] * 4
+    + ["Team Rocket's Handiwork"] * 4
+    + ["Rescue Carrier"] * 2
+    + ["Robo Substitute Team Flare Gear"] * 4
+    + ["Lillie's Poké Doll"] * 4
+    + ["Snorlax Doll"] * 2
+    + ["Cursed Shovel"] * 3
+    + ["Life Dew"]
+    + ["Nincada"]
+    + ["Shedinja"]
+    + ["Field Blower"]
+    + ["Level Ball"] * 2
+    + ["Buddy-Buddy Poffin"] * 2
+    + ["Arven"]
+    + ["Team Rocket's Petrel"]
+    + ["Lillie's Determination"] * 4
+)
 
 STRATS = {
     "g": "g",
@@ -137,7 +167,7 @@ _NAMES = {
     "g30": ("g30", SET_G30_NAMES),
     "l60": ("fallback", SET_L60_NAMES),
     "mill": ("mill", SET_MILL_NAMES),
-    "doll": ("doll", SET_DOLL_NAMES),
+    "doll": ("doll", SEARCH_START),
     "celebi": ("celebi", SET_ROAST_NAMES),
     "two-forest": ("two-forest", SET_ROAST_TWO_FOREST_NAMES),
     "kecleon": ("kecleon", SET_KECLEON_NAMES),
@@ -214,7 +244,7 @@ def _cards_for(builder: str, names):
     if builder == "mill":
         return build_mill_deck()
     if builder == "doll":
-        return build_doll_deck()
+        return _subject_cards(names)
     if builder == "celebi":
         return build_roast_deck()
     if builder == "two-forest":
@@ -225,7 +255,7 @@ def _cards_for(builder: str, names):
 
 
 def starting_list() -> list[str]:
-    names = list(SET_DOLL_NAMES)
+    names = list(SEARCH_START)
     if (
         len(names) != 60
         or names.count("Darkness Energy") != 5
@@ -777,8 +807,9 @@ def _markdown(state: dict) -> str:
     lines = [
         "# Doll Energy Search, up to two",
         "",
-        "The start is the locked `SET_DOLL_NAMES`. Cleffa, Smoochum, and Crushing Hammer are already gone. "
-        "Darkness Energy is five. Energy Search is zero. Nincada is Dragons Exalted 10.",
+        "The start is the five-Darkness list frozen in this file. Cleffa, Smoochum, and Crushing Hammer are already gone. "
+        "Darkness Energy is five. Energy Search is zero. Slumbering Forest is two. Nincada is Dragons Exalted 10. "
+        "The live lock keeps one Energy Search and one Slumbering Forest.",
         "",
         "Each step removes one copy and appends one Energy Search. Every other name still in the list is tried as that cut. "
         "The printed sentence searches the deck for a Basic Energy card, reveals it, puts it into the hand, and shuffles. "
@@ -789,7 +820,7 @@ def _markdown(state: dict) -> str:
         "While Nincada is Active and Dig is unpaid, that Darkness Energy attaches to Nincada before a Benched Sableye. "
         "The 20261208 sample used Lost Thunder Fury Swipes and is not reused. The search records counts 1 and 2.",
         "",
-        "The script records the sample. It does not assign `SET_DOLL_NAMES` and it does not change the lock.",
+        "The script records the sample. It does not assign `SET_DOLL_NAMES`.",
         "",
         f"- **Seed**: `{state['seed']}`",
         f"- **Games per seat**: {state['games']}",
@@ -1193,7 +1224,7 @@ def _publish(started, field, labels, weights, active, parked, zero_cells, zero_v
         "complete": complete,
         "elapsed_sec": elapsed,
         "does_not_edit_lock": True,
-        "start": "SET_DOLL_NAMES, five Darkness Energy, zero Energy Search",
+        "start": "five Darkness Energy, two Slumbering Forest, zero Energy Search",
         "printed": printed(INCOMING),
         "foes": [
             {"key": foe["key"], "label": foe["label"], "cards": foe["cards"], "strategy": foe["strategy"]}

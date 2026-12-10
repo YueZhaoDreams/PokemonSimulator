@@ -693,15 +693,23 @@ SET_L60_NAMES = (
 # Count 5 is +6.89 points over the one-Darkness lock, 12.09 combined standard errors.
 # Count 6 cuts one Slumbering Forest and is 0.10 points under count 5, so it stays out.
 # Cleffa, Smoochum, and both Crushing Hammer leave. Darkness Energy is five.
+# Energy Search (2026-12-09). Seed 20261209, 400 games each seat, both seats.
+# Weights are this five-Darkness list's own losses. Nincada is Dragons Exalted Dig.
+# Copies run through 2. Count 1 cuts one Slumbering Forest: 45.15% → 45.96%
+# (+0.81 points, 1.43 combined standard errors).
+# Count 2's best cut is one Snorlax Doll at 45.73%, 0.23 points under count 1,
+# so the second Energy Search stays out. Slumbering Forest is one. Energy Search is one.
+# See data/lab/set-doll-energy-search.md.
 SET_DOLL_NAMES = (
     ["Igglybuff"] * 3
     + ["Mime Jr."] * 2
-    + ["Slumbering Forest"] * 2
+    + ["Slumbering Forest"]
     + ["Battle Cage"] * 3
     + ["Manaphy"]
     + ["Switch"]
     + ["Sableye"] * 2
     + ["Darkness Energy"] * 5
+    + ["Energy Search"]
     + ["Puzzle of Time"] * 4
     + ["VS Seeker"] * 4
     + ["Team Rocket's Handiwork"] * 4
@@ -6153,7 +6161,9 @@ def build_mill_deck() -> list[Card]:
 
 
 def build_doll_deck() -> list[Card]:
-    """Locked Doll 60. Five Darkness Energy. Cleffa, Smoochum, and Crushing Hammer are out.
+    """Locked Doll 60. One Energy Search, one Slumbering Forest, five Darkness Energy.
+
+    Cleffa, Smoochum, and Crushing Hammer are out.
 
     A Cleffa name still builds the HGSS Eeeeeeek print. Mime Jr. is Call of Legends Sleepy Lost.
     """

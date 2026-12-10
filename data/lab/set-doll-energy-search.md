@@ -1,10 +1,10 @@
 # Doll Energy Search, up to two
 
-The start is the locked `SET_DOLL_NAMES`. Cleffa, Smoochum, and Crushing Hammer are already gone. Darkness Energy is five. Energy Search is zero. Nincada is Dragons Exalted 10.
+The start is the five-Darkness list frozen in this file. Cleffa, Smoochum, and Crushing Hammer are already gone. Darkness Energy is five. Energy Search is zero. Slumbering Forest is two. Nincada is Dragons Exalted 10. The live lock keeps one Energy Search and one Slumbering Forest.
 
 Each step removes one copy and appends one Energy Search. Every other name still in the list is tried as that cut. The printed sentence searches the deck for a Basic Energy card, reveals it, puts it into the hand, and shuffles. On this list the only Basic Energy is Darkness Energy, which pays Sableye's Junk Hunt. When that attack is unpaid and the Darkness Energy is still in the deck, Arven's Item and Petrel take Energy Search, and VS Seeker takes Arven or Petrel from the discard ahead of Handiwork. Dig is one Colorless for 10. Heads prevents all effects of attacks, including damage, done to Nincada during the opponent's next turn. While Nincada is Active and Dig is unpaid, that Darkness Energy attaches to Nincada before a Benched Sableye. The 20261208 sample used Lost Thunder Fury Swipes and is not reused. The search records counts 1 and 2.
 
-The script records the sample. It does not assign `SET_DOLL_NAMES` and it does not change the lock.
+The script records the sample. It does not assign `SET_DOLL_NAMES`.
 
 - **Seed**: `20261209`
 - **Games per seat**: 400

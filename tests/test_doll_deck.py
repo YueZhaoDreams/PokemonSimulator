@@ -121,7 +121,8 @@ def test_doll_list_is_the_locked_60():
     assert names.count("Igglybuff") == 3
     assert names.count("Smoochum") == 0
     assert names.count("Mime Jr.") == 2
-    assert names.count("Slumbering Forest") == 2
+    assert names.count("Slumbering Forest") == 1
+    assert names.count("Energy Search") == 1
     assert names.count("Battle Cage") == 3
     assert names.count("Manaphy") == 1
     assert names.count("Switch") == 1
@@ -166,6 +167,14 @@ def test_doll_list_is_the_locked_60():
         "Once during your turn (before your attack), you may flip a coin. "
         "If heads, your opponent's Active Pokémon is now Asleep. "
         "If you use this Ability, your turn ends."
+    )
+    search = [c for c in pile if c.name == "Energy Search"]
+    assert len(search) == 1
+    assert search[0].catalog_id == "sv01-172"
+    assert search[0].image == "https://assets.tcgdex.net/en/sv/sv01/172/low.webp"
+    assert search[0].text == (
+        "Search your deck for a Basic Energy card, reveal it, and put it into your hand. "
+        "Then, shuffle your deck."
     )
     assert [c.attacks[0].name for c in pile if c.name == "Sableye"] == ["Junk Hunt"] * 2
     assert [c.catalog_id for c in pile if c.name == "Sableye"] == ["bw5-62"] * 2
