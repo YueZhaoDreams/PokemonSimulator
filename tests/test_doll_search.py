@@ -7,7 +7,7 @@ missing. The other Supporter stays in hand.
 
 from random import Random
 
-from app.engine.doll import trainer_score
+from app.engine.doll import play_puzzle, trainer_score
 from app.engine.effects import parse_trainer_effects
 from app.engine.game import Game, Pokemon
 from app.engine.models import standard_60_rules
@@ -20,6 +20,8 @@ def _cards(*names: str):
     for name in names:
         if name == "Cleffa":
             out.append(fallback_named("cleffa hgss"))
+        elif name == "Mime Jr.":
+            out.append(fallback_named("mime jr. col"))
         else:
             out.append(fallback_named(name))
     while len(out) < 60:
@@ -42,6 +44,10 @@ def _game(strat_b: str = "balanced") -> Game:
         "Cursed Shovel",
         "Life Dew",
         "Battle Cage",
+        "Slumbering Forest",
+        "Mime Jr.",
+        "Puzzle of Time",
+        "Puzzle of Time",
         "Team Rocket's Handiwork",
         "Arven",
         "Team Rocket's Petrel",
@@ -159,6 +165,113 @@ def test_petrel_takes_battle_cage_when_a_doll_is_already_in_hand():
     game._play_trainers(game.players["a"], game.players["b"], "a")
     assert game.events.get("petrel_into:Battle Cage") == 1
     assert game.stadium_name == "Battle Cage"
+
+
+def test_petrel_takes_puzzle_ahead_of_battle_cage():
+    game = _game("phantom")
+    _seat(
+        game,
+        "a",
+        active="Cleffa",
+        hand=["Team Rocket's Petrel", "Lillie's Poké Doll"],
+        deck=["Puzzle of Time", "Battle Cage"],
+    )
+    game._play_trainers(game.players["a"], game.players["b"], "a")
+    me = game.players["a"]
+    assert game.events.get("petrel_into:Puzzle of Time") == 1
+    assert "Battle Cage" in _names(game, "a", me.deck)
+
+
+def test_petrel_takes_vs_seeker_ahead_of_battle_cage_once_the_pair_is_in_hand():
+    game = _game("phantom")
+    _seat(
+        game,
+        "a",
+        active="Cleffa",
+        hand=["Team Rocket's Petrel", "Lillie's Poké Doll", "Puzzle of Time", "Puzzle of Time"],
+        deck=["VS Seeker", "Battle Cage"],
+    )
+    game._play_trainers(game.players["a"], game.players["b"], "a")
+    me = game.players["a"]
+    assert game.events.get("petrel_into:VS Seeker") == 1
+    assert "Battle Cage" in _names(game, "a", me.deck)
+
+
+def test_petrel_leaves_a_discarded_battle_cage_for_the_recycle_loop():
+    game = _game("phantom")
+    me = _seat(
+        game,
+        "a",
+        active="Cleffa",
+        hand=["Team Rocket's Petrel", "Lillie's Poké Doll", "Puzzle of Time", "Puzzle of Time"],
+        deck=["Battle Cage", "Team Rocket's Handiwork"],
+    )
+    me.discard = [_take(game, "a", "Battle Cage", set())]
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("petrel_into:Team Rocket's Handiwork") == 1
+    assert "Battle Cage" in _names(game, "a", me.deck)
+    assert "Battle Cage" in _names(game, "a", me.discard)
+
+
+def test_petrel_takes_slumbering_forest_when_a_sweet_face_is_in_play():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=[
+            "Team Rocket's Petrel",
+            "Lillie's Poké Doll",
+            "Puzzle of Time",
+            "Puzzle of Time",
+            "VS Seeker",
+        ],
+        deck=["Slumbering Forest", "Team Rocket's Handiwork"],
+    )
+    assert game._sweet_face(me.card(me.active.card_i))
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("petrel_into:Slumbering Forest") == 1
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.deck)
+
+
+def test_petrel_takes_slumbering_forest_ahead_of_battle_cage_against_spread():
+    game = _game("phantom")
+    _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=[
+            "Team Rocket's Petrel",
+            "Lillie's Poké Doll",
+            "Puzzle of Time",
+            "Puzzle of Time",
+            "VS Seeker",
+        ],
+        deck=["Slumbering Forest", "Battle Cage"],
+    )
+    game._play_trainers(game.players["a"], game.players["b"], "a")
+    me = game.players["a"]
+    assert game.events.get("petrel_into:Slumbering Forest") == 1
+    assert "Battle Cage" in _names(game, "a", me.deck)
+
+
+def test_puzzle_takes_slumbering_forest_once_the_engine_is_in_hand():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Puzzle of Time", "Puzzle of Time", "Team Rocket's Handiwork"],
+        deck=["Darkness Energy"],
+    )
+    me.discard = [
+        _take(game, "a", "Slumbering Forest", set()),
+        _take(game, "a", "Team Rocket's Handiwork", set()),
+    ]
+    puzzle = next(me.card(i) for i in me.hand if me.card(i).name == "Puzzle of Time")
+    assert play_puzzle(game, me, puzzle, 1)
+    assert "Slumbering Forest" in _names(game, "a", me.hand)
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.discard)
 
 
 def test_handiwork_plays_when_petrel_would_only_find_arven():
