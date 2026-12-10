@@ -816,13 +816,22 @@ def parse_effects(text: str, damage_raw: str = "") -> list[dict[str, Any]]:
     if "prevent all damage" in t and "basic" in t:
         effects.append({"kind": "prevent_basic_damage"})
 
-    # Wiglett Twisting Strike: one coin, then prevent damage and effects next turn.
-    if (
+    # One coin, then prevent damage and effects of attacks on this Pokémon next turn.
+    # Wiglett: "prevent all damage from and effects of attacks".
+    # Nincada Dig: "prevent all effects of attacks, including damage".
+    twisting = (
         "flip a coin" in t
         and "if heads" in t
         and "prevent all damage from and effects of attacks" in t
         and "done to this pokemon" in t
-    ):
+    )
+    dig = (
+        "flip a coin" in t
+        and "if heads" in t
+        and "prevent all effects of attacks, including damage," in t
+        and "done to this pokemon during your opponent's next turn" in t
+    )
+    if twisting or dig:
         effects.append({"kind": "coin_prevent_self_damage_next_turn"})
 
     less = re.search(r"takes (\d+) less damage from attacks", t)

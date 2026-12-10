@@ -133,6 +133,21 @@ Write the json and the markdown after every count, with `complete` still false u
 
 Each step took the best cut on this seed, so that path sits a little high. Say so in the decision. Continuing through a dip does not remove that. A second seed is a holdout, and only when the user asks. The holdout is still 400 games and a new seed, against the same active set. Parked foes stay at their stored 0-copy rates and are not replayed. Label it holdout. It does not replace the search seed, and it does not choose a different cut.
 
+## 悖论提升
+
+A gain under the 0-copy weights can also look like a gain in reverse, once the weights are rebuilt from the list that just gained. Some foes move a lot. A foe that list loses more often takes a larger loss weight, so putting the old card back can raise the weighted rate on the new vector. That two-way gain is a 悖论提升.
+
+Check the kept count, and check a named swap whose 0-copy weighted rate is above the list it leaves. The pretend start is the list that already holds the incoming card. The reverse cut removes one copy of that card and puts back the card that left. Build the weights from the pretend start's own win rates, with the same loss formula as the 0-copy vector:
+
+```text
+raw[foe] = max(1e-6, 1 - win_rate_on_the_pretend_start)
+weight[foe] = raw[foe] / sum(raw)
+```
+
+Rank that vector and take the prefix that reaches 90%. Score the reverse list on those weights. A foe this vector parks stays at the pretend-start rate. The stored-cell rule still applies. Every foe in the 90% prefix needs a cell on both lists. A foe parked by the original search has no cell on the pretend start, so a vector that pulls one of those foes into the prefix is not a finished check. Name the foe. Do not call that unfinished number a 悖论提升, and do not call it the opposite. A prefix made only of foes that were played on both lists can be reported. Say that it leaves out the rest of the field.
+
+The check does not sort the step and it does not choose the count. The keeper stays the 0-copy weights unless the user says to keep another vector. In the decision, say whether the kept gain is a 悖论提升. Give both weighted rates, the delta, the gap standard error, the ratio, and the foes that carry the reverse move. The reverse rate has to be higher than the pretend start. A reverse rate that falls is not a 悖论提升.
+
 ## Why the rate moved
 
 Write the reason in prose beside the path table. After each count, and in the decision, that prose uses only the measurements below. For a named swap, write it for that swap. Also write it for any other cut in the same step whose move under the 0-copy weights is at least one combined standard error, so a cut that lost for a different reason is visible.
@@ -170,10 +185,10 @@ Write three files under `data/lab/`:
 - `<slug>.json` stores the seed, the games, the foe keys in the 0-copy pass and each one's card count, the archived decks that were skipped, the 0-copy win rate and weight of each foe, the active set, the parked foes with their stored rates, the per-foe cells, every count through the cap, the path, the rounds, the best list, and `complete`.
 - `<slug>.md` is the note a person reads.
 
-The note starts the way `data/lab/set-mill-hilda.md` starts: what one step does, the printed sentence, the seed, 400 games per seat, both seats, the decks in the 0-copy pass, the active set and its cumulative weight, the parked foes with their stored rates, the archived decks skipped, the 0-copy weights, and the elapsed time. Then the path table (count, cut, weighted rate, standard error, unweighted mean, worst, delta against the start, delta against the previous count, and the sentence counters), the decision, the counts, each step's full cut table, the reason paragraphs, and the foe table at the kept list (A, B, mean, delta against the start). A parked foe's row repeats the 0-copy rate.
+The note starts the way `data/lab/set-mill-hilda.md` starts: what one step does, the printed sentence, the seed, 400 games per seat, both seats, the decks in the 0-copy pass, the active set and its cumulative weight, the parked foes with their stored rates, the archived decks skipped, the 0-copy weights, and the elapsed time. Then the path table (count, cut, weighted rate, standard error, unweighted mean, worst, delta against the start, delta against the previous count, and the sentence counters), the decision, the 悖论提升 check for the kept gain, the counts, each step's full cut table, the reason paragraphs, and the foe table at the kept list (A, B, mean, delta against the start). A parked foe's row repeats the 0-copy rate.
 
 The script records the sample. It does not assign `SET_*_NAMES` and it does not change a lock. Say that in the note.
 
 ## Done
 
-The search is done when every 60-card deck in this checkout's registry that is not archived has a 0-copy row, the active set is the weight prefix that reaches 90%, the path runs through the copy cap against that set only, and the kept count is the one with the largest gain over the start under the 0-copy weights. The note names the parked foes and the archived decks it skipped. It has the foe table and a reason paragraph for every count that cites the printed sentences, the weighted contributions, the counters, and the end-reason mix. The same seed and 400 games appear on every row. A 30-card deck has no row, and an archived deck has no row. A new vector reuses the stored cells without new games when every foe in its own 90% prefix already has a cell at the counts being compared, including a smaller prefix of the same active set. A vector that would promote a parked foe needs new games for that foe before it can choose a cut.
+The search is done when every 60-card deck in this checkout's registry that is not archived has a 0-copy row, the active set is the weight prefix that reaches 90%, the path runs through the copy cap against that set only, and the kept count is the one with the largest gain over the start under the 0-copy weights. The decision says whether that kept gain is a 悖论提升, with both rates under the pretend start's own loss weights. The note names the parked foes and the archived decks it skipped. It has the foe table and a reason paragraph for every count that cites the printed sentences, the weighted contributions, the counters, and the end-reason mix. The same seed and 400 games appear on every row. A 30-card deck has no row, and an archived deck has no row. A new vector reuses the stored cells without new games when every foe in its own 90% prefix already has a cell at the counts being compared, including a smaller prefix of the same active set. A vector that would promote a parked foe needs new games for that foe before it can choose a cut.

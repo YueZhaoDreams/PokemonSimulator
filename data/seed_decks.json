@@ -28443,27 +28443,6 @@
         "traits": []
       },
       {
-        "catalog_id": "sm11-207",
-        "name": "Slumbering Forest",
-        "category": "Trainer",
-        "stage": "Stadium",
-        "types": [],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": "stadium",
-        "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/sm/sm11/207/low.webp",
-        "set_name": null,
-        "text": "If a Pok\u00e9mon is Asleep, its owner flips 2 coins instead of 1 for that Special Condition between turns. If either of them is tails, that Pok\u00e9mon is still Asleep.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
         "catalog_id": "me02-085",
         "name": "Battle Cage",
         "category": "Trainer",
@@ -28793,6 +28772,27 @@
         "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/158/low.webp",
         "set_name": "Crown Zenith",
         "text": "",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "sv01-172",
+        "name": "Energy Search",
+        "category": "Trainer",
+        "stage": "Item",
+        "types": [],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": "item",
+        "energy_type": null,
+        "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
+        "set_name": null,
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -29385,7 +29385,7 @@
         "traits": []
       },
       {
-        "catalog_id": "sm8-29",
+        "catalog_id": "bw6-10",
         "name": "Nincada",
         "category": "Pokemon",
         "stage": "Basic",
@@ -29395,17 +29395,15 @@
         "hp": 40,
         "attacks": [
           {
-            "name": "Fury Swipes",
+            "name": "Dig",
             "cost": [
               "Colorless"
             ],
             "damage": 10,
-            "text": "Flip 3 coins. This attack does 10 damage for each heads.",
+            "text": "Flip a coin. If heads, prevent all effects of attacks, including damage, done to this Pok\u00e9mon during your opponent's next turn.",
             "effects": [
               {
-                "kind": "coin_times",
-                "flips": 3,
-                "per": 10
+                "kind": "coin_prevent_self_damage_next_turn"
               }
             ]
           }
@@ -29422,8 +29420,8 @@
         "evolves_from": null,
         "trainer_kind": null,
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/sm/sm8/29/low.webp",
-        "set_name": "Lost Thunder",
+        "image": "https://assets.tcgdex.net/en/bw/bw6/10/low.webp",
+        "set_name": "Dragons Exalted",
         "text": "",
         "dex_id": null,
         "traits": []
@@ -30691,7 +30689,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -30712,7 +30710,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -30733,7 +30731,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -32425,7 +32423,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -32446,7 +32444,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
@@ -32467,7 +32465,7 @@
         "energy_type": null,
         "image": "https://assets.tcgdex.net/en/sv/sv01/172/low.webp",
         "set_name": null,
-        "text": "Search your deck for a Basic Energy card.",
+        "text": "Search your deck for a Basic Energy card, reveal it, and put it into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
