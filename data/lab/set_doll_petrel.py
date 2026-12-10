@@ -10,8 +10,9 @@ It does not edit the lock.
 Printed Petrel: search the deck for a Trainer card, reveal it, put it into the
 hand, and shuffle. Until two Puzzle of Time are in hand, that search takes
 Puzzle of Time. Then it takes VS Seeker. A Stadium already in the discard is
-left there once that pair can retrieve it. Puzzle of Time takes Slumbering
-Forest while a Sweet Sleeping Face is in play and Battle Cage is not required.
+left there once that pair can retrieve it. Against bench damage and Demolish,
+Battle Cage stays ahead of Slumbering Forest. Against every other deck, Forest
+scores high when a sleep attack or a sleep ability is about to be used.
 
 Seed 20261210. 400 games a seat. Both seats. Each cell starts at
 random.Random(20261210). Weights are this lock's loss rates, before any added
@@ -780,7 +781,7 @@ def _markdown(state: dict) -> str:
         "The printed sentence searches the deck for a Trainer card, reveals it, puts it into the hand, and shuffles. "
         "Until two Puzzle of Time are in hand, that search takes Puzzle of Time, then VS Seeker. "
         "A Stadium already in the discard stays there once the pair can retrieve it. "
-        "Puzzle of Time takes Slumbering Forest while a Sweet Sleeping Face is in play and Battle Cage is not required. "
+        "Against bench damage and Demolish, Battle Cage stays ahead of Slumbering Forest. Against every other deck, Forest scores high when a sleep attack or a sleep ability is about to be used. "
         "The search records totals of two, three, and four Petrel.",
         "",
         "The script records the sample. It does not assign `SET_DOLL_NAMES`.",
