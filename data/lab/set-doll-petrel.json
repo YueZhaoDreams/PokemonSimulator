@@ -1,0 +1,1143 @@
+{
+  "seed": 20261210,
+  "games": 400,
+  "incoming": "Team Rocket's Petrel",
+  "copy_cap": 4,
+  "subject": "doll",
+  "strategy": "doll",
+  "complete": false,
+  "elapsed_sec": 8797.382532523014,
+  "does_not_edit_lock": true,
+  "start": "locked Doll 60: five Darkness Energy, one Energy Search, one Slumbering Forest, one Team Rocket's Petrel",
+  "printed": "Search your deck for a Trainer card, reveal it, and put it into your hand. Then, shuffle your deck.",
+  "foes": [
+    {
+      "key": "g",
+      "label": "Carpet Set G (Clefairy / Ledian 60)",
+      "cards": 60,
+      "strategy": "g"
+    },
+    {
+      "key": "h",
+      "label": "Carpet Set H (Team Rocket's Zapdos / Pikachu 60)",
+      "cards": 60,
+      "strategy": "nuzzle"
+    },
+    {
+      "key": "c60",
+      "label": "Set C Standard 60 (Clefairy / Mewtwo)",
+      "cards": 60,
+      "strategy": "party"
+    },
+    {
+      "key": "d60",
+      "label": "Set D Standard 60 (Charm Ogerpon)",
+      "cards": 60,
+      "strategy": "demolish"
+    },
+    {
+      "key": "m60",
+      "label": "Set M Standard 60 (Mew ex / Spiky Energy)",
+      "cards": 60,
+      "strategy": "mew_baby"
+    },
+    {
+      "key": "s60",
+      "label": "Set S Standard 60 (Floragato hunter)",
+      "cards": 60,
+      "strategy": "slash"
+    },
+    {
+      "key": "t60",
+      "label": "Set T Standard 60 (Dragapult ex)",
+      "cards": 60,
+      "strategy": "phantom"
+    },
+    {
+      "key": "t-meta",
+      "label": "Worlds 2026 Hedrick Dragapult",
+      "cards": 60,
+      "strategy": "phantom"
+    },
+    {
+      "key": "t-unl",
+      "label": "Unlimited Dragapult (Pidgeot / Rotom V)",
+      "cards": 60,
+      "strategy": "phantom"
+    },
+    {
+      "key": "g30",
+      "label": "Unlimited 60 (Ambipom Hand Fling)",
+      "cards": 60,
+      "strategy": "celebration"
+    },
+    {
+      "key": "l60",
+      "label": "Chris Brewer Lucario Hariyama",
+      "cards": 60,
+      "strategy": "aura"
+    },
+    {
+      "key": "mill",
+      "label": "Mill",
+      "cards": 60,
+      "strategy": "mill"
+    },
+    {
+      "key": "doll",
+      "label": "Doll",
+      "cards": 60,
+      "strategy": "doll"
+    },
+    {
+      "key": "celebi",
+      "label": "Celebi Mill",
+      "cards": 60,
+      "strategy": "roast"
+    },
+    {
+      "key": "two-forest",
+      "label": "\u4e8c\u68ee\u6797",
+      "cards": 60,
+      "strategy": "roast"
+    },
+    {
+      "key": "kecleon",
+      "label": "Kecleon",
+      "cards": 60,
+      "strategy": "kecleon"
+    },
+    {
+      "key": "starmie",
+      "label": "Mega Starmie",
+      "cards": 60,
+      "strategy": "starmie"
+    },
+    {
+      "key": "thorns",
+      "label": "Iron Thorns",
+      "cards": 60,
+      "strategy": "thorns"
+    }
+  ],
+  "archived": [
+    {
+      "key": "a",
+      "label": "Carpet Set A (Dondozo / Staraptor)",
+      "id": "seed-a",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "b",
+      "label": "Carpet Set B (Walrein / Pikachu shock)",
+      "id": "seed-b",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "c",
+      "label": "Set C (Clefairy / Mewtwo)",
+      "id": "seed-c",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "d",
+      "label": "Set D (Charm Ogerpon)",
+      "id": "seed-d",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "e",
+      "label": "Carpet Set E (Walrein / Iris)",
+      "id": "seed-e",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "c"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "f",
+      "label": "Carpet Set F (Staraptor / Gengar)",
+      "id": "seed-f",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "c"
+      ],
+      "archived": true,
+      "error": null
+    },
+    {
+      "key": "s",
+      "label": "Set S (Floragato hunter)",
+      "id": "seed-s",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    }
+  ],
+  "not_list": [
+    {
+      "key": "spare",
+      "label": "Spare Cards",
+      "id": "seed-spare",
+      "kind": "spare",
+      "cards": 4,
+      "presets": [
+        "b"
+      ],
+      "archived": true,
+      "error": null
+    }
+  ],
+  "short": [
+    {
+      "key": "t",
+      "label": "Set T (Dragapult ex)",
+      "id": "seed-t",
+      "kind": "list",
+      "cards": 30,
+      "presets": [
+        "s30"
+      ],
+      "archived": false,
+      "error": null
+    }
+  ],
+  "weights": {
+    "h": 0.10587037665422465,
+    "g": 0.05564981336952834,
+    "d60": 0.10977265015269766,
+    "c60": 0.02867322701051918,
+    "s60": 0.03172718018323719,
+    "m60": 0.05972175093315235,
+    "t60": 0.025619273837801153,
+    "t-meta": 0.051238547675602306,
+    "t-unl": 0.016627078384798107,
+    "l60": 0.019172039362063114,
+    "g30": 0.024940617577197146,
+    "mill": 0.13081099423142178,
+    "celebi": 0.05242619613165932,
+    "doll": 0.07108924329826942,
+    "two-forest": 0.05055989141499831,
+    "kecleon": 0.07295554801493044,
+    "starmie": 0.0836443841194435,
+    "thorns": 0.00950118764845605
+  },
+  "zero_wr": {
+    "h": 0.22,
+    "g": 0.59,
+    "d60": 0.19125,
+    "c60": 0.78875,
+    "s60": 0.76625,
+    "m60": 0.56,
+    "t60": 0.81125,
+    "t-meta": 0.6225,
+    "t-unl": 0.8775,
+    "l60": 0.85875,
+    "g30": 0.81625,
+    "mill": 0.03625,
+    "celebi": 0.61375,
+    "doll": 0.47625,
+    "two-forest": 0.6275,
+    "kecleon": 0.4625,
+    "starmie": 0.38375,
+    "thorns": 0.93
+  },
+  "active": [
+    "mill",
+    "d60",
+    "h",
+    "starmie",
+    "kecleon",
+    "doll",
+    "m60",
+    "g",
+    "celebi",
+    "t-meta",
+    "two-forest",
+    "s60",
+    "c60"
+  ],
+  "active_weight": 0.9041398031896845,
+  "parked": [
+    {
+      "key": "t60",
+      "weight": 0.025619273837801153,
+      "wr": 0.81125,
+      "a_wins": 328,
+      "b_wins": 321
+    },
+    {
+      "key": "g30",
+      "weight": 0.024940617577197146,
+      "wr": 0.81625,
+      "a_wins": 326,
+      "b_wins": 327
+    },
+    {
+      "key": "l60",
+      "weight": 0.019172039362063114,
+      "wr": 0.85875,
+      "a_wins": 343,
+      "b_wins": 344
+    },
+    {
+      "key": "t-unl",
+      "weight": 0.016627078384798107,
+      "wr": 0.8775,
+      "a_wins": 346,
+      "b_wins": 356
+    },
+    {
+      "key": "thorns",
+      "weight": 0.00950118764845605,
+      "wr": 0.93,
+      "a_wins": 373,
+      "b_wins": 371
+    }
+  ],
+  "path": [],
+  "rounds": [],
+  "best_count": 1,
+  "best_list": [
+    "Igglybuff",
+    "Igglybuff",
+    "Igglybuff",
+    "Mime Jr.",
+    "Mime Jr.",
+    "Slumbering Forest",
+    "Battle Cage",
+    "Battle Cage",
+    "Battle Cage",
+    "Manaphy",
+    "Switch",
+    "Sableye",
+    "Sableye",
+    "Darkness Energy",
+    "Darkness Energy",
+    "Darkness Energy",
+    "Darkness Energy",
+    "Darkness Energy",
+    "Energy Search",
+    "Puzzle of Time",
+    "Puzzle of Time",
+    "Puzzle of Time",
+    "Puzzle of Time",
+    "VS Seeker",
+    "VS Seeker",
+    "VS Seeker",
+    "VS Seeker",
+    "Team Rocket's Handiwork",
+    "Team Rocket's Handiwork",
+    "Team Rocket's Handiwork",
+    "Team Rocket's Handiwork",
+    "Rescue Carrier",
+    "Rescue Carrier",
+    "Robo Substitute Team Flare Gear",
+    "Robo Substitute Team Flare Gear",
+    "Robo Substitute Team Flare Gear",
+    "Robo Substitute Team Flare Gear",
+    "Lillie's Pok\u00e9 Doll",
+    "Lillie's Pok\u00e9 Doll",
+    "Lillie's Pok\u00e9 Doll",
+    "Lillie's Pok\u00e9 Doll",
+    "Snorlax Doll",
+    "Snorlax Doll",
+    "Cursed Shovel",
+    "Cursed Shovel",
+    "Cursed Shovel",
+    "Life Dew",
+    "Nincada",
+    "Shedinja",
+    "Field Blower",
+    "Level Ball",
+    "Level Ball",
+    "Buddy-Buddy Poffin",
+    "Buddy-Buddy Poffin",
+    "Arven",
+    "Team Rocket's Petrel",
+    "Lillie's Determination",
+    "Lillie's Determination",
+    "Lillie's Determination",
+    "Lillie's Determination"
+  ],
+  "best_weighted": 0.4387593315235833,
+  "decision": "Kept the starting list, 1 Team Rocket's Petrel. Weighted 43.88%. Every added Petrel count was lower under the locked list's weights. The path took the best cut at each count on this seed, so those counts sit a little high.",
+  "cells": {
+    "20261210|400|a|c60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 314,
+      "games": 400,
+      "wr": 0.785,
+      "events": {
+        "petrel": 320,
+        "puzzle_retrieve": 988,
+        "puzzle_pair": 512,
+        "junk_hunt": 1394,
+        "vs_seeker": 760,
+        "energy_search_hit": 139,
+        "darkness_prized_games": 171
+      },
+      "reasons": {
+        "foe_decked": 314,
+        "turn_prizes": 15,
+        "empty": 53,
+        "prizes": 18
+      }
+    },
+    "20261210|400|a|celebi|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 252,
+      "games": 400,
+      "wr": 0.63,
+      "events": {
+        "petrel": 273,
+        "puzzle_retrieve": 2599,
+        "puzzle_pair": 1325,
+        "junk_hunt": 3928,
+        "vs_seeker": 1079,
+        "energy_search_hit": 63,
+        "darkness_prized_games": 174
+      },
+      "reasons": {
+        "foe_decked": 252,
+        "decked": 133,
+        "turn_hp": 11,
+        "turn_prizes": 4
+      }
+    },
+    "20261210|400|a|d60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 71,
+      "games": 400,
+      "wr": 0.1775,
+      "events": {
+        "petrel": 324,
+        "puzzle_retrieve": 729,
+        "puzzle_pair": 384,
+        "junk_hunt": 540,
+        "vs_seeker": 871,
+        "energy_search_hit": 145,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "empty": 255,
+        "foe_decked": 69,
+        "prizes": 17,
+        "turn_prizes": 57,
+        "foe_no_basic": 2
+      }
+    },
+    "20261210|400|a|doll|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 202,
+      "games": 400,
+      "wr": 0.505,
+      "events": {
+        "petrel": 385,
+        "puzzle_retrieve": 4193,
+        "puzzle_pair": 2194,
+        "junk_hunt": 5934,
+        "vs_seeker": 1168,
+        "energy_search_hit": 59,
+        "darkness_prized_games": 164
+      },
+      "reasons": {
+        "decked": 141,
+        "turn_hp": 73,
+        "foe_decked": 158,
+        "tie": 19,
+        "turn_prizes": 9
+      }
+    },
+    "20261210|400|a|g30|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 326,
+      "games": 400,
+      "wr": 0.815,
+      "events": {
+        "petrel": 412,
+        "puzzle_retrieve": 2496,
+        "puzzle_pair": 1420,
+        "junk_hunt": 3798,
+        "vs_seeker": 1077,
+        "energy_search_hit": 68,
+        "darkness_prized_games": 185
+      },
+      "reasons": {
+        "foe_decked": 324,
+        "turn_hp": 58,
+        "turn_prizes": 15,
+        "empty": 2,
+        "prizes": 1
+      }
+    },
+    "20261210|400|a|g|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 255,
+      "games": 400,
+      "wr": 0.6375,
+      "events": {
+        "petrel": 416,
+        "puzzle_retrieve": 1283,
+        "puzzle_pair": 671,
+        "junk_hunt": 1804,
+        "vs_seeker": 1019,
+        "energy_search_hit": 138,
+        "darkness_prized_games": 165
+      },
+      "reasons": {
+        "foe_decked": 255,
+        "turn_prizes": 54,
+        "prizes": 41,
+        "empty": 50
+      }
+    },
+    "20261210|400|a|h|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 72,
+      "games": 400,
+      "wr": 0.18,
+      "events": {
+        "petrel": 429,
+        "puzzle_retrieve": 2183,
+        "puzzle_pair": 1116,
+        "junk_hunt": 3088,
+        "vs_seeker": 1421,
+        "energy_search_hit": 109,
+        "darkness_prized_games": 166
+      },
+      "reasons": {
+        "turn_prizes": 304,
+        "turn_hp": 14,
+        "foe_decked": 66,
+        "empty": 13,
+        "prizes": 3
+      }
+    },
+    "20261210|400|a|kecleon|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 181,
+      "games": 400,
+      "wr": 0.4525,
+      "events": {
+        "petrel": 348,
+        "puzzle_retrieve": 1142,
+        "puzzle_pair": 598,
+        "junk_hunt": 1442,
+        "vs_seeker": 889,
+        "energy_search_hit": 130,
+        "darkness_prized_games": 163
+      },
+      "reasons": {
+        "foe_decked": 181,
+        "turn_prizes": 69,
+        "empty": 91,
+        "prizes": 55,
+        "turn_hp": 4
+      }
+    },
+    "20261210|400|a|l60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 343,
+      "games": 400,
+      "wr": 0.8575,
+      "events": {
+        "petrel": 221,
+        "puzzle_retrieve": 690,
+        "puzzle_pair": 365,
+        "junk_hunt": 1290,
+        "vs_seeker": 565,
+        "energy_search_hit": 95,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 343,
+        "empty": 45,
+        "prizes": 10,
+        "turn_hp": 1,
+        "turn_prizes": 1
+      }
+    },
+    "20261210|400|a|m60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 221,
+      "games": 400,
+      "wr": 0.5525,
+      "events": {
+        "petrel": 238,
+        "puzzle_retrieve": 614,
+        "puzzle_pair": 317,
+        "junk_hunt": 964,
+        "vs_seeker": 575,
+        "energy_search_hit": 87,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 221,
+        "prizes": 69,
+        "empty": 106,
+        "turn_prizes": 4
+      }
+    },
+    "20261210|400|a|mill|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 14,
+      "games": 400,
+      "wr": 0.035,
+      "events": {
+        "petrel": 230,
+        "puzzle_retrieve": 1834,
+        "puzzle_pair": 936,
+        "junk_hunt": 2978,
+        "vs_seeker": 735,
+        "energy_search_hit": 103,
+        "darkness_prized_games": 170
+      },
+      "reasons": {
+        "decked": 386,
+        "foe_decked": 14
+      }
+    },
+    "20261210|400|a|s60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 309,
+      "games": 400,
+      "wr": 0.7725,
+      "events": {
+        "petrel": 419,
+        "puzzle_retrieve": 1428,
+        "puzzle_pair": 753,
+        "junk_hunt": 2032,
+        "vs_seeker": 1171,
+        "energy_search_hit": 137,
+        "darkness_prized_games": 167
+      },
+      "reasons": {
+        "foe_decked": 309,
+        "turn_prizes": 59,
+        "turn_hp": 12,
+        "empty": 10,
+        "prizes": 10
+      }
+    },
+    "20261210|400|a|starmie|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 148,
+      "games": 400,
+      "wr": 0.37,
+      "events": {
+        "petrel": 301,
+        "puzzle_retrieve": 884,
+        "puzzle_pair": 460,
+        "junk_hunt": 1160,
+        "vs_seeker": 710,
+        "energy_search_hit": 93,
+        "darkness_prized_games": 139
+      },
+      "reasons": {
+        "foe_decked": 148,
+        "prizes": 77,
+        "empty": 144,
+        "turn_prizes": 31
+      }
+    },
+    "20261210|400|a|t-meta|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 247,
+      "games": 400,
+      "wr": 0.6175,
+      "events": {
+        "petrel": 272,
+        "puzzle_retrieve": 916,
+        "puzzle_pair": 478,
+        "junk_hunt": 1446,
+        "vs_seeker": 627,
+        "energy_search_hit": 107,
+        "darkness_prized_games": 160
+      },
+      "reasons": {
+        "foe_decked": 246,
+        "prizes": 57,
+        "empty": 75,
+        "turn_prizes": 18,
+        "turn_hp": 4
+      }
+    },
+    "20261210|400|a|t-unl|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 346,
+      "games": 400,
+      "wr": 0.865,
+      "events": {
+        "petrel": 335,
+        "puzzle_retrieve": 1004,
+        "puzzle_pair": 534,
+        "junk_hunt": 1834,
+        "vs_seeker": 747,
+        "energy_search_hit": 109,
+        "darkness_prized_games": 156
+      },
+      "reasons": {
+        "foe_decked": 346,
+        "prizes": 23,
+        "empty": 27,
+        "turn_prizes": 2,
+        "turn_hp": 2
+      }
+    },
+    "20261210|400|a|t60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 328,
+      "games": 400,
+      "wr": 0.82,
+      "events": {
+        "petrel": 313,
+        "puzzle_retrieve": 835,
+        "puzzle_pair": 428,
+        "junk_hunt": 1342,
+        "vs_seeker": 672,
+        "energy_search_hit": 97,
+        "darkness_prized_games": 164
+      },
+      "reasons": {
+        "foe_decked": 328,
+        "empty": 47,
+        "prizes": 17,
+        "turn_prizes": 6,
+        "turn_hp": 2
+      }
+    },
+    "20261210|400|a|thorns|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 373,
+      "games": 400,
+      "wr": 0.9325,
+      "events": {
+        "petrel": 385,
+        "puzzle_retrieve": 1041,
+        "puzzle_pair": 540,
+        "junk_hunt": 1696,
+        "vs_seeker": 907,
+        "energy_search_hit": 160,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 368,
+        "empty": 16,
+        "turn_hp": 5,
+        "foe_no_basic": 5,
+        "turn_prizes": 5,
+        "prizes": 1
+      }
+    },
+    "20261210|400|a|two-forest|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 244,
+      "games": 400,
+      "wr": 0.61,
+      "events": {
+        "petrel": 290,
+        "puzzle_retrieve": 2636,
+        "puzzle_pair": 1339,
+        "junk_hunt": 3834,
+        "vs_seeker": 1036,
+        "energy_search_hit": 60,
+        "darkness_prized_games": 172
+      },
+      "reasons": {
+        "foe_decked": 244,
+        "decked": 138,
+        "turn_hp": 14,
+        "turn_prizes": 4
+      }
+    },
+    "20261210|400|b|c60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 317,
+      "games": 400,
+      "wr": 0.7925,
+      "events": {
+        "petrel": 261,
+        "puzzle_retrieve": 797,
+        "puzzle_pair": 415,
+        "junk_hunt": 1386,
+        "vs_seeker": 788,
+        "energy_search_hit": 107,
+        "darkness_prized_games": 167
+      },
+      "reasons": {
+        "foe_decked": 317,
+        "empty": 64,
+        "prizes": 13,
+        "turn_prizes": 6
+      }
+    },
+    "20261210|400|b|celebi|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 239,
+      "games": 400,
+      "wr": 0.5975,
+      "events": {
+        "petrel": 313,
+        "puzzle_retrieve": 2531,
+        "puzzle_pair": 1282,
+        "junk_hunt": 3802,
+        "vs_seeker": 971,
+        "energy_search_hit": 60,
+        "darkness_prized_games": 196
+      },
+      "reasons": {
+        "foe_decked": 238,
+        "decked": 148,
+        "turn_hp": 8,
+        "turn_prizes": 5,
+        "foe_no_basic": 1
+      }
+    },
+    "20261210|400|b|d60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 82,
+      "games": 400,
+      "wr": 0.205,
+      "events": {
+        "petrel": 326,
+        "puzzle_retrieve": 792,
+        "puzzle_pair": 413,
+        "junk_hunt": 614,
+        "vs_seeker": 882,
+        "energy_search_hit": 166,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "prizes": 19,
+        "empty": 235,
+        "turn_prizes": 64,
+        "foe_decked": 81,
+        "foe_no_basic": 1
+      }
+    },
+    "20261210|400|b|doll|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 179,
+      "games": 400,
+      "wr": 0.4475,
+      "events": {
+        "petrel": 372,
+        "puzzle_retrieve": 3733,
+        "puzzle_pair": 1943,
+        "junk_hunt": 5416,
+        "vs_seeker": 1262,
+        "energy_search_hit": 40,
+        "darkness_prized_games": 171
+      },
+      "reasons": {
+        "foe_decked": 141,
+        "turn_hp": 73,
+        "decked": 158,
+        "tie": 19,
+        "turn_prizes": 9
+      }
+    },
+    "20261210|400|b|g30|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 327,
+      "games": 400,
+      "wr": 0.8175,
+      "events": {
+        "petrel": 387,
+        "puzzle_retrieve": 1950,
+        "puzzle_pair": 1106,
+        "junk_hunt": 3320,
+        "vs_seeker": 1200,
+        "energy_search_hit": 97,
+        "darkness_prized_games": 179
+      },
+      "reasons": {
+        "foe_decked": 324,
+        "turn_hp": 54,
+        "turn_prizes": 13,
+        "prizes": 4,
+        "empty": 5
+      }
+    },
+    "20261210|400|b|g|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 217,
+      "games": 400,
+      "wr": 0.5425,
+      "events": {
+        "petrel": 329,
+        "puzzle_retrieve": 1074,
+        "puzzle_pair": 555,
+        "junk_hunt": 1636,
+        "vs_seeker": 965,
+        "energy_search_hit": 142,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 217,
+        "prizes": 51,
+        "turn_prizes": 65,
+        "empty": 65,
+        "turn_hp": 2
+      }
+    },
+    "20261210|400|b|h|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 104,
+      "games": 400,
+      "wr": 0.26,
+      "events": {
+        "petrel": 446,
+        "puzzle_retrieve": 2348,
+        "puzzle_pair": 1204,
+        "junk_hunt": 3134,
+        "vs_seeker": 1309,
+        "energy_search_hit": 125,
+        "darkness_prized_games": 151
+      },
+      "reasons": {
+        "empty": 14,
+        "foe_decked": 98,
+        "turn_hp": 18,
+        "turn_prizes": 266,
+        "tie": 1,
+        "prizes": 2,
+        "no_basic": 1
+      }
+    },
+    "20261210|400|b|kecleon|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 189,
+      "games": 400,
+      "wr": 0.4725,
+      "events": {
+        "petrel": 361,
+        "puzzle_retrieve": 1078,
+        "puzzle_pair": 557,
+        "junk_hunt": 1356,
+        "vs_seeker": 858,
+        "energy_search_hit": 132,
+        "darkness_prized_games": 181
+      },
+      "reasons": {
+        "prizes": 46,
+        "foe_decked": 189,
+        "turn_prizes": 82,
+        "empty": 79,
+        "turn_hp": 4
+      }
+    },
+    "20261210|400|b|l60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 344,
+      "games": 400,
+      "wr": 0.86,
+      "events": {
+        "petrel": 287,
+        "puzzle_retrieve": 746,
+        "puzzle_pair": 397,
+        "junk_hunt": 1280,
+        "vs_seeker": 627,
+        "energy_search_hit": 95,
+        "darkness_prized_games": 166
+      },
+      "reasons": {
+        "foe_decked": 344,
+        "empty": 43,
+        "prizes": 8,
+        "turn_prizes": 3,
+        "turn_hp": 2
+      }
+    },
+    "20261210|400|b|m60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 227,
+      "games": 400,
+      "wr": 0.5675,
+      "events": {
+        "petrel": 272,
+        "puzzle_retrieve": 612,
+        "puzzle_pair": 315,
+        "junk_hunt": 1002,
+        "vs_seeker": 602,
+        "energy_search_hit": 106,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 227,
+        "empty": 103,
+        "prizes": 64,
+        "turn_prizes": 6
+      }
+    },
+    "20261210|400|b|mill|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 15,
+      "games": 400,
+      "wr": 0.0375,
+      "events": {
+        "petrel": 237,
+        "puzzle_retrieve": 1662,
+        "puzzle_pair": 843,
+        "junk_hunt": 2658,
+        "vs_seeker": 740,
+        "energy_search_hit": 97,
+        "darkness_prized_games": 173
+      },
+      "reasons": {
+        "decked": 385,
+        "foe_decked": 15
+      }
+    },
+    "20261210|400|b|s60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 304,
+      "games": 400,
+      "wr": 0.76,
+      "events": {
+        "petrel": 428,
+        "puzzle_retrieve": 1418,
+        "puzzle_pair": 739,
+        "junk_hunt": 1946,
+        "vs_seeker": 1069,
+        "energy_search_hit": 136,
+        "darkness_prized_games": 166
+      },
+      "reasons": {
+        "foe_decked": 304,
+        "turn_prizes": 59,
+        "empty": 18,
+        "prizes": 7,
+        "turn_hp": 12
+      }
+    },
+    "20261210|400|b|starmie|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 159,
+      "games": 400,
+      "wr": 0.3975,
+      "events": {
+        "petrel": 268,
+        "puzzle_retrieve": 785,
+        "puzzle_pair": 412,
+        "junk_hunt": 1092,
+        "vs_seeker": 736,
+        "energy_search_hit": 100,
+        "darkness_prized_games": 173
+      },
+      "reasons": {
+        "foe_decked": 158,
+        "empty": 130,
+        "turn_prizes": 24,
+        "prizes": 87,
+        "turn_hp": 1
+      }
+    },
+    "20261210|400|b|t-meta|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 251,
+      "games": 400,
+      "wr": 0.6275,
+      "events": {
+        "petrel": 285,
+        "puzzle_retrieve": 832,
+        "puzzle_pair": 430,
+        "junk_hunt": 1354,
+        "vs_seeker": 658,
+        "energy_search_hit": 101,
+        "darkness_prized_games": 181
+      },
+      "reasons": {
+        "foe_decked": 251,
+        "empty": 75,
+        "turn_hp": 10,
+        "prizes": 51,
+        "turn_prizes": 13
+      }
+    },
+    "20261210|400|b|t-unl|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 356,
+      "games": 400,
+      "wr": 0.89,
+      "events": {
+        "petrel": 355,
+        "puzzle_retrieve": 960,
+        "puzzle_pair": 497,
+        "junk_hunt": 1874,
+        "vs_seeker": 851,
+        "energy_search_hit": 126,
+        "darkness_prized_games": 158
+      },
+      "reasons": {
+        "foe_decked": 356,
+        "prizes": 25,
+        "empty": 14,
+        "turn_hp": 2,
+        "turn_prizes": 3
+      }
+    },
+    "20261210|400|b|t60|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 321,
+      "games": 400,
+      "wr": 0.8025,
+      "events": {
+        "petrel": 310,
+        "puzzle_retrieve": 864,
+        "puzzle_pair": 441,
+        "junk_hunt": 1454,
+        "vs_seeker": 708,
+        "energy_search_hit": 99,
+        "darkness_prized_games": 175
+      },
+      "reasons": {
+        "foe_decked": 321,
+        "empty": 50,
+        "turn_prizes": 6,
+        "prizes": 23
+      }
+    },
+    "20261210|400|b|thorns|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 371,
+      "games": 400,
+      "wr": 0.9275,
+      "events": {
+        "petrel": 336,
+        "puzzle_retrieve": 1118,
+        "puzzle_pair": 585,
+        "junk_hunt": 1728,
+        "vs_seeker": 813,
+        "energy_search_hit": 129,
+        "darkness_prized_games": 183
+      },
+      "reasons": {
+        "foe_decked": 368,
+        "empty": 13,
+        "turn_prizes": 9,
+        "turn_hp": 5,
+        "foe_no_basic": 3,
+        "prizes": 2
+      }
+    },
+    "20261210|400|b|two-forest|Igglybuff/Igglybuff/Igglybuff/Mime Jr./Mime Jr./Slumbering Forest/Battle Cage/Battle Cage/Battle Cage/Manaphy/Switch/Sableye/Sableye/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Darkness Energy/Energy Search/Puzzle of Time/Puzzle of Time/Puzzle of Time/Puzzle of Time/VS Seeker/VS Seeker/VS Seeker/VS Seeker/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Team Rocket's Handiwork/Rescue Carrier/Rescue Carrier/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Robo Substitute Team Flare Gear/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Lillie's Pok\u00e9 Doll/Snorlax Doll/Snorlax Doll/Cursed Shovel/Cursed Shovel/Cursed Shovel/Life Dew/Nincada/Shedinja/Field Blower/Level Ball/Level Ball/Buddy-Buddy Poffin/Buddy-Buddy Poffin/Arven/Team Rocket's Petrel/Lillie's Determination/Lillie's Determination/Lillie's Determination/Lillie's Determination": {
+      "wins": 258,
+      "games": 400,
+      "wr": 0.645,
+      "events": {
+        "petrel": 317,
+        "puzzle_retrieve": 2721,
+        "puzzle_pair": 1374,
+        "junk_hunt": 3980,
+        "vs_seeker": 1036,
+        "energy_search_hit": 71,
+        "darkness_prized_games": 181
+      },
+      "reasons": {
+        "foe_decked": 257,
+        "turn_hp": 6,
+        "decked": 134,
+        "turn_prizes": 3
+      }
+    }
+  }
+}
