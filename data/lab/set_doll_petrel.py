@@ -1055,11 +1055,11 @@ def main() -> None:
     print(f"kept count {best['count']} at {best['weighted']:.4f}", flush=True)
 
 
-def _paradox(best, views_by_count, labels) -> str:
+def _paradox(best, views_by_count, labels, parked) -> str:
     """Score the reverse cut on the kept list's own loss weights.
 
-    Parked foes were not replayed after the start, so this uses only the foes
-    played on both lists. That prefix is not the full field.
+    Parked foes were not replayed after the start. They stay at the stored
+    start rate on both lists, so only the active foes were played on both.
     """
     kept_count = best["count"]
     played = [count for count in views_by_count if count != kept_count and count < kept_count]
@@ -1090,9 +1090,11 @@ def _paradox(best, views_by_count, labels) -> str:
     gap_se = _gap_se(kept_view, hybrid, weights, chosen)
     up, down = _contrib(kept_view, hybrid, weights, chosen, labels)
     left_out = [foe for foe in ranked if foe not in chosen]
+    played = [foe for foe in foes if foe not in parked]
+    promoted = [foe for foe in chosen if foe in parked]
     note = (
-        f"悖论提升 check, on the {len(foes)} foes played at both count {kept_count} and count {reverse_count}. "
-        f"This leaves out any foe the original search parked, so it is not the full field. "
+        f"悖论提升 check, on the {len(played)} foes played at both count {kept_count} and count {reverse_count}. "
+        f"The {len(foes) - len(played)} parked foes stay at their stored start rates on both lists. "
         f"Pretend count {kept_count} is the start. Its loss weights, renormalized on these foes, "
         f"score that list at {_pct(kept_rate)} and the reverse list at {_pct(reverse_rate)} "
         f"({_pp(gap)}, gap SE {_pct(gap_se)}, {_ratio(gap, gap_se)} combined standard errors). "
@@ -1102,6 +1104,11 @@ def _paradox(best, views_by_count, labels) -> str:
     )
     if left_out:
         note += " Foes in the vector but outside that prefix: " + ", ".join(labels[foe] for foe in left_out) + "."
+    if promoted:
+        return note + (
+            " This vector pulls " + ", ".join(labels[foe] for foe in promoted)
+            + " into its prefix without a cell at either count, so it is not a finished check."
+        )
     if gap > 0:
         note += " The reverse rate is higher, so this prefix is a 悖论提升. The keeper stays the locked-start weights."
     else:
@@ -1168,7 +1175,7 @@ def _publish(
         )
     paradox = ""
     if complete and views_by_count is not None:
-        paradox = " " + _paradox(best, views_by_count, labels)
+        paradox = " " + _paradox(best, views_by_count, labels, parked)
     if best["count"] == start_copies:
         decision = (
             f"Kept the starting list, {start_copies} Team Rocket's Petrel. Weighted {_pct(best['weighted'])}. "
