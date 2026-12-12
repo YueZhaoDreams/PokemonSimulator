@@ -127,6 +127,7 @@ def test_one_energy_short_of_phantom_dive_still_plays_penny():
     game = _game()
     _arm_dragapult(game, ["Fire Energy"], hand=["Psychic Energy"])
     me = _mew_board(game, damage=0, energy=True, hand=["Penny", "Iono"])
+    me.deck = [_add(me, "Hop") for _ in range(10)]
     assert me.card(game._pick_trainer(me)).name == "Penny"
 
 

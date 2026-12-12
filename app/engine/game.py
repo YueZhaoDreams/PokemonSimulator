@@ -2446,7 +2446,11 @@ class Game:
                 # board. The generic picker would send the wrong Bench Pokémon.
                 score -= 40
             elif name == "iono":
-                score += 10 if len(me.hand) <= 3 else 2
+                if self._iono_refills_deck(me, hand_after=len(me.hand) - 1, deck=len(me.deck)):
+                    # Below a gust that takes the last Prize (48), above Penny (34) and Boss (30).
+                    score += 40
+                else:
+                    score += 10 if len(me.hand) <= 3 else 2
             elif name == "hilda":
                 if strat.name == "mill":
                     # Mill scores this against Wally and Level Ball.
@@ -15037,6 +15041,14 @@ class Game:
         scored.sort()
         return scored[0][1]
 
+    def _iono_refills_deck(self, me: Player, hand_after: int, deck: int) -> bool:
+        """Iono shuffles the hand into the deck, then draws one card per remaining Prize card.
+
+        With 5 or fewer cards left in the deck, it is the play that keeps the deck from running
+        out whenever the hand it shuffles in is larger than the draw.
+        """
+        return deck <= 5 and hand_after > len(me.prizes)
+
     def _iono(self, me: Player, foe: Player) -> None:
         """Printed Iono: shuffle hands; draw 1 per remaining Prize card."""
         me.deck.extend(me.hand)
@@ -17104,7 +17116,7 @@ class Game:
         foe = self.players["b" if who == "a" else "a"]
         forbid = {"junk arm"} if exclude_self else set()
         collapse = self._mew_petrel_collapse(
-            me, foe, source=list(me.discard), from_discard=True, forbid=forbid
+            me, foe, source=list(me.discard), from_discard=True, forbid=forbid, played="junk"
         )
         fodder = self._mew_junk_fodder(me)
         if collapse is None or len(fodder) < discard_n or discard_n <= 0:
@@ -17135,6 +17147,17 @@ class Game:
         self._bump(f"junk_arm_into:{found_name}")
         self._log(f"{me.name} Junk Arm takes {found_name}")
 
+    def _junk_arm_discard_count(self, me: Player) -> int:
+        """Printed Junk Arm discard, read from the card in hand or discard."""
+        for i in (*me.hand, *me.discard):
+            card = me.card(i)
+            if card.name.lower() != "junk arm":
+                continue
+            spec = next((e for e in parse_trainer_effects(card.text or "") if e.get("kind") == "junk_arm"), None)
+            if spec is not None:
+                return int(spec.get("discard") or 0)
+        return 0
+
     def _mew_petrel_collapse(
         self,
         me: Player,
@@ -17143,6 +17166,7 @@ class Game:
         source: list[int] | None = None,
         from_discard: bool = False,
         forbid: set[str] | None = None,
+        played: str | None = None,
     ) -> tuple[float, str] | None:
         """The Trainer Petrel collapses into, and the score for playing Petrel to get it.
 
@@ -17294,8 +17318,26 @@ class Game:
             if cape_later or self._mew_wants_balloon_tutor(me) or self._mew_wants_max_potion_tutor(me):
                 offer(arven, 7.5)
         iono = by_name.get("iono")
-        if iono is not None and len(me.hand) <= 3:
-            offer(iono, 8.5 if len(me.hand) <= 2 else 7)
+        # The Supporter waits until next turn and is not shuffled back in.
+        # Petrel or Junk Arm leaves with its discard cost. A second Petrel stays.
+        # The draw happens only when a card is left after Iono comes out of the deck.
+        if from_discard:
+            arm_pending = played != "junk" and any(me.card(i).name.lower() == "junk arm" for i in me.hand)
+            leaving = self._junk_arm_discard_count(me) + (1 if arm_pending else 0)
+            cards_left = len(me.deck)
+        else:
+            leaving = 1 if played != "petrel" and "team rocket's petrel" in hand else 0
+            cards_left = len(me.deck) - 1
+        arriving = 1 if cards_left > 0 else 0
+        shuffled = max(0, len(me.hand) - leaving + arriving)
+        next_deck = max(0, cards_left - arriving)
+        # An empty deck ends the turn on the draw, before this Supporter is played.
+        # A gust that takes the last Prize stays ahead of the refill, as it does in hand.
+        if iono is not None and cards_left > 0 and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
+            behind_last_prize = gust_score >= 48 and boss is not None
+            offer(iono, 8.9 if behind_last_prize else 9.5)
+        elif iono is not None and cards_left > 0 and shuffled <= 3:
+            offer(iono, 8.5 if shuffled <= 2 else 7)
         research = by_name.get("professor's research")
         if research is not None and len(me.hand) <= 2:
             offer(research, 6)
@@ -17324,7 +17366,7 @@ class Game:
             return
         if self.strats[who].name in {"mew_baby", "baby"}:
             foe = self.players["b" if who == "a" else "a"]
-            collapse = self._mew_petrel_collapse(me, foe)
+            collapse = self._mew_petrel_collapse(me, foe, played="petrel")
             if collapse is None:
                 self._bump("petrel_whiff")
                 return

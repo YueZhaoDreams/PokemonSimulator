@@ -121,7 +121,7 @@ def test_doll_list_is_the_locked_60():
     assert names.count("Igglybuff") == 3
     assert names.count("Smoochum") == 0
     assert names.count("Mime Jr.") == 2
-    assert names.count("Slumbering Forest") == 1
+    assert names.count("Slumbering Forest") == 2
     assert names.count("Energy Search") == 1
     assert names.count("Battle Cage") == 3
     assert names.count("Manaphy") == 1
@@ -130,7 +130,7 @@ def test_doll_list_is_the_locked_60():
     assert names.count("Arven") == 1
     assert names.count("Team Rocket's Petrel") == 1
     assert names.count("Sableye") == 2
-    assert names.count("Darkness Energy") == 5
+    assert names.count("Darkness Energy") == 4
     assert names.count("Lillie's Determination") == 4
     assert names.count("Dark Patch") == 0
     assert names.count("Puzzle of Time") == 4

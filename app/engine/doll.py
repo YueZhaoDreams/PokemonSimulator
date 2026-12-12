@@ -13,7 +13,17 @@ Lillie's Determination shuffles the hand and draws 6, or 8 when exactly 6
 Prize cards remain. It is played when the doll supply is about to run out.
 When Sableye cannot pay Junk Hunt and Darkness Energy is still in the deck,
 Arven and Petrel take Energy Search. VS Seeker takes Arven or Petrel from
-the discard ahead of Handiwork, and the Energy Search is played from hand.
+the discard ahead of Handiwork only when that Supporter would take Energy
+Search, and the Energy Search is played from hand.
+Petrel's one Trainer search finishes the recycle loop first: Puzzle of Time
+until two are in hand, then VS Seeker. A Stadium that is already in the
+discard waits there once that loop can take it. Puzzle of Time then takes
+the Stadium this position would play. Against a deck that needs Battle Cage
+to stop bench damage or Demolish, that Stadium is Battle Cage. Against every
+other deck, Slumbering Forest scores high when a sleep attack or a sleep
+ability is about to be used, and it stays the Stadium while a Sweet Sleeping
+Face is in play. When the opponent's Stadium covers Forest, or no Stadium is
+up, a Puzzle of Time pair takes Forest back from the discard first.
 Items, Stadiums, Arven, and Petrel outrank it. Handiwork yields on that turn.
 Igglybuff's Sleepy Voice flips one coin from the Bench or the Active Spot.
 Heads puts the opponent's Active Pokémon to sleep, and that use ends the turn.
@@ -574,22 +584,162 @@ def _face_asleep(game, me) -> bool:
     return bool(me.active and _asleep(me.active) and game._sweet_face(me.card(me.active.card_i)))
 
 
-def _stadium_name(game, me) -> str | None:
-    """The Stadium this position would play, when that card is still in the deck."""
+def _face_in_play(game, me) -> bool:
+    return any(game._sweet_face(me.card(mon.card_i)) for mon in me.in_play())
+
+
+def _in_discard(me, name: str) -> bool:
+    want = name.lower()
+    return any(me.card(i).name.lower() == want for i in me.discard)
+
+
+def _puzzle_copies(me, zone) -> int:
+    return sum(1 for i in zone if me.card(i).name.lower() == "puzzle of time")
+
+
+def _junk_hunt_payable(game, me) -> bool:
+    return any(
+        me.card(mon.card_i).name.lower() == "sableye" and _can_pay(game, me, mon, "Junk Hunt")
+        for mon in me.in_play()
+    )
+
+
+def _recycle_ready(game, me) -> bool:
+    """The loop can take a Stadium from the discard without another deck search.
+
+    Two Puzzle of Time in hand play their printed pair. Junk Hunt can pick the
+    pair out of the discard when a Sableye can pay and at least one copy is there.
+    """
+    hand = _puzzle_copies(me, me.hand)
+    disc = _puzzle_copies(me, me.discard)
+    if hand >= 2:
+        return True
+    return _junk_hunt_payable(game, me) and disc >= 1 and hand + disc >= 2
+
+
+def _engine_held(me) -> bool:
+    """A tutor or the mill is already in hand, so the next retrieve can be the Stadium."""
+    names = {me.card(i).name.lower() for i in me.hand}
+    return bool(names & {"vs seeker", "team rocket's handiwork", "arven", "team rocket's petrel"})
+
+
+def _engine_tutor(me) -> str | None:
+    """Printed Petrel finds one Trainer. The recycle loop comes before another Stadium."""
+    if _puzzle_copies(me, me.hand) < 2 and _in_deck(me, "puzzle of time"):
+        return "Puzzle of Time"
+    if "vs seeker" not in {me.card(i).name.lower() for i in me.hand} and _in_deck(me, "vs seeker"):
+        return "VS Seeker"
+    return None
+
+
+def _cage_matchup(game, me) -> bool:
+    """Bench damage and Demolish are the decks Battle Cage is there to stop."""
+    return _spread(game, me) or _hard(game, me)
+
+
+def _cage_available(game, me) -> bool:
+    stadium = (game.stadium_name or "").lower()
+    if stadium == "battle cage":
+        return True
+    if any(me.card(i).name.lower() == "battle cage" for i in me.hand):
+        return True
+    return _in_deck(me, "battle cage")
+
+
+def _opponent(game, me):
+    players = getattr(game, "players", None)
+    if not players or not me.name:
+        return None
+    return players.get("b" if me.name == "A" else "a")
+
+
+def _applies_asleep(atk) -> bool:
+    return any(
+        eff.get("kind") == "status" and eff.get("status") == "asleep"
+        for eff in (atk.effects or [])
+    )
+
+
+def _chosen_attack(game, me, foe, mon):
+    if mon is None or _asleep(mon):
+        return None
+    card = me.card(mon.card_i)
+    legal = []
+    locked = mon.disabled_attack or getattr(mon, "disabled_self", None)
+    attached = game._energy_pool(me, mon)
+    for atk in card.attacks:
+        if atk.name == locked:
+            continue
+        if can_pay_energy(attached, game._attack_cost(me, mon, atk, foe)):
+            legal.append(atk)
+    by_name = {atk.name.lower(): atk for atk in legal}
+    name = card.name.lower()
+    if name == "mime jr." and "sleepy lost" in by_name:
+        return by_name["sleepy lost"]
+    if name == "smoochum" and "energy antics" in by_name:
+        return by_name["energy antics"]
+    if name == "cleffa" and "eeeeeeek" in by_name:
+        panic = not _hand_has_keepers(game, me)
+        # An empty Bench would end the game before the new six cards are played.
+        sacrifice = _dolls_running_out(game, me) and bool(me.bench)
+        if panic or sacrifice:
+            return by_name["eeeeeeek"]
+    if name == "sableye" and "junk hunt" in by_name and _discard_items(game, me) >= 2 and _hunt_worth(game, me):
+        return by_name["junk hunt"]
+    if name == "nincada" and "dig" in by_name:
+        return by_name["dig"]
+    return None
+
+
+def _incoming_attacker(game, me):
+    """The Pokémon that will attack after trainers. Retreat happens after them."""
+    if not me.active:
+        return None
+    idx = switch_idx(game, me)
+    if idx is None:
+        return me.active
+    incoming = me.bench[idx]
+    active = me.card(me.active.card_i)
+    if game._retreat_cost(me, me.active) == 0 and not game._proxy_cant_retreat(active):
+        return incoming
+    if (
+        me.card(incoming.card_i).name.lower() == "cleffa"
+        and len(me.bench) >= 2
+        and game._no_prize_proxy(active)
+    ):
+        return incoming
+    return me.active
+
+
+def _sleep_move_pending(game, me, foe) -> bool:
+    """A sleep attack or Sleepy Voice is the move this turn, so Forest has to be down first."""
+    if foe is None:
+        return False
+    atk = _chosen_attack(game, me, foe, _incoming_attacker(game, me))
+    if atk is not None and _applies_asleep(atk):
+        return True
+    return wants_sleepy_voice(game, me, foe)
+
+
+def _stadium_options(game, me) -> list[str]:
+    """Stadiums this position would play, first choice first. The copy may be in the deck or the discard."""
     stadium = (game.stadium_name or "").lower()
     hand = {me.card(i).name.lower() for i in me.hand}
     spread = _spread(game, me)
-    if "battle cage" not in hand and stadium != "battle cage" and (spread or _hard(game, me)) and _in_deck(me, "battle cage"):
-        return "Battle Cage"
-    cage_blocks_forest = spread and (stadium == "battle cage" or "battle cage" in hand)
+    cage_match = _cage_matchup(game, me)
+    foe = _opponent(game, me)
+    sleep_pending = _sleep_move_pending(game, me, foe)
+    options = []
+    if cage_match and "battle cage" not in hand and stadium != "battle cage" and _in_deck(me, "battle cage"):
+        options.append("Battle Cage")
+    forest_blocked = cage_match and _cage_available(game, me)
     if (
-        not cage_blocks_forest
+        not forest_blocked
         and "slumbering forest" not in hand
         and stadium != "slumbering forest"
-        and _face_asleep(game, me)
-        and _in_deck(me, "slumbering forest")
+        and (sleep_pending or _face_asleep(game, me) or _face_in_play(game, me))
     ):
-        return "Slumbering Forest"
+        options.append("Slumbering Forest")
     cage_blocks_market = (spread or _hard(game, me)) and stadium == "battle cage"
     forest_blocks_market = stadium == "slumbering forest" and _face_asleep(game, me)
     if (
@@ -599,10 +749,25 @@ def _stadium_name(game, me) -> str | None:
         and not forest_blocks_market
         and "black market" not in hand
         and stadium != "black market"
-        and _in_deck(me, "black market")
     ):
-        return "Black Market"
+        options.append("Black Market")
+    return options
+
+
+def _stadium_name(game, me) -> str | None:
+    """The Stadium this position would play, when that card is still in the deck."""
+    for name in _stadium_options(game, me):
+        if _in_deck(me, name):
+            return name
     return None
+
+
+def _petrel_stadium(game, me) -> str | None:
+    """A deck Stadium. Leave it in the discard once the recycle loop can take that same card."""
+    name = _stadium_name(game, me)
+    if name and _recycle_ready(game, me) and _in_discard(me, name):
+        return None
+    return name
 
 
 def _spare_items(game, me, foe) -> list[str]:
@@ -639,7 +804,10 @@ def _petrel_want(game, me, foe) -> str | None:
         and _in_deck(me, "energy search")
     ):
         return "Energy Search"
-    stadium = _stadium_name(game, me)
+    piece = _engine_tutor(me)
+    if piece:
+        return piece
+    stadium = _petrel_stadium(game, me)
     if stadium:
         return stadium
     if foe.deck and "team rocket's handiwork" not in hand and _in_deck(me, "team rocket's handiwork"):
@@ -709,6 +877,10 @@ def _petrel_score(game, me, foe) -> float:
         return 24
     if want == "Energy Search":
         return 20
+    if want == "Puzzle of Time":
+        return 26
+    if want == "VS Seeker":
+        return 20
     if want == "Battle Cage":
         return 32
     if want == "Slumbering Forest":
@@ -721,8 +893,6 @@ def _petrel_score(game, me, foe) -> float:
         return 20
     if want == "Arven":
         return 10
-    if want == "VS Seeker":
-        return 14
     return -12
 
 
@@ -785,6 +955,7 @@ def play_petrel(game, me, foe) -> None:
         return
     found_name = me.card(found).name
     game._bump("petrel")
+    game._bump(f"petrel_{me.name.lower()}")
     game._bump("doll_petrel")
     game._bump(f"petrel_into:{found_name}")
     if found_name.lower() == "energy search":
@@ -815,14 +986,17 @@ def trainer_score(game, me, foe, card) -> float:
     if name == "slumbering forest":
         if stadium == name:
             return -8
-        if spread and stadium == "battle cage":
-            return -20
-        if spread and any(me.card(i).name.lower() == "battle cage" for i in me.hand):
-            return -12
+        # Battle Cage keeps the slot against bench damage and Demolish.
+        if _cage_matchup(game, me) and _cage_available(game, me):
+            if stadium == "battle cage":
+                return -20
+            if any(me.card(i).name.lower() == "battle cage" for i in me.hand):
+                return -12
+            return -8
+        if _sleep_move_pending(game, me, foe):
+            return 36
         if face_asleep:
             return 24
-        if spread:
-            return -6
         if face_out:
             return 18
         return -8
@@ -915,34 +1089,7 @@ def trainer_score(game, me, foe, card) -> float:
 
 
 def choose_attack(game, me, foe):
-    if not me.active or _asleep(me.active):
-        return None
-    card = me.card(me.active.card_i)
-    legal = []
-    locked = me.active.disabled_attack or getattr(me.active, "disabled_self", None)
-    attached = game._energy_pool(me, me.active)
-    for atk in card.attacks:
-        if atk.name == locked:
-            continue
-        if can_pay_energy(attached, game._attack_cost(me, me.active, atk, foe)):
-            legal.append(atk)
-    by_name = {atk.name.lower(): atk for atk in legal}
-    name = card.name.lower()
-    if name == "mime jr." and "sleepy lost" in by_name:
-        return by_name["sleepy lost"]
-    if name == "smoochum" and "energy antics" in by_name:
-        return by_name["energy antics"]
-    if name == "cleffa" and "eeeeeeek" in by_name:
-        panic = not _hand_has_keepers(game, me)
-        # An empty Bench would end the game before the new six cards are played.
-        sacrifice = _dolls_running_out(game, me) and bool(me.bench)
-        if panic or sacrifice:
-            return by_name["eeeeeeek"]
-    if name == "sableye" and "junk hunt" in by_name and _discard_items(game, me) >= 2 and _hunt_worth(game, me):
-        return by_name["junk hunt"]
-    if name == "nincada" and "dig" in by_name:
-        return by_name["dig"]
-    return None
+    return _chosen_attack(game, me, foe, me.active)
 
 
 def promote_rank(game, player, index: int) -> tuple:
@@ -1002,6 +1149,7 @@ PUZZLE_PREFER = (
 
 def _puzzle_targets(game, me) -> list[int]:
     ranked = []
+    forest_back = False
     for i in me.discard:
         card_i = me.card(i)
         name = card_i.name.lower()
@@ -1012,6 +1160,15 @@ def _puzzle_targets(game, me) -> list[int]:
         rank = PUZZLE_PREFER.index(name) if name in PUZZLE_PREFER else 40
         if name == "energy search" and _wants_energy_search(game, me):
             rank = -1
+        recoverable = next((option for option in _stadium_options(game, me) if _in_discard(me, option)), None)
+        if recoverable and name == recoverable.lower():
+            if name == "slumbering forest" and game.stadium_owner is not me:
+                # One Forest comes back ahead of the loop. The other copy keeps its place in the pair.
+                if not forest_back:
+                    rank = -2
+                    forest_back = True
+            elif _engine_held(me):
+                rank = -0.5
         ranked.append((rank, i))
     ranked.sort()
     return [i for _, i in ranked]
@@ -1034,11 +1191,13 @@ def play_puzzle(game, me, card, pair_count: int) -> bool:
         me.hand.append(card_i)
         taken += 1
         game._bump("puzzle_retrieve")
+        game._bump(f"puzzle_retrieve_{me.name.lower()}")
     if taken == 0:
         me.discard.remove(second)
         me.hand.append(second)
         return False
     game._bump("puzzle_pair")
+    game._bump(f"puzzle_pair_{me.name.lower()}")
     return True
 
 

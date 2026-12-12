@@ -700,15 +700,24 @@ SET_L60_NAMES = (
 # Count 2's best cut is one Snorlax Doll at 45.73%, 0.23 points under count 1,
 # so the second Energy Search stays out. Slumbering Forest is one. Energy Search is one.
 # See data/lab/set-doll-energy-search.md.
+# Slumbering Forest (2026-12-11). Seed 20261210, 400 games each seat, both seats.
+# Weights are this one-Forest lock's own losses. The engine refills with Iono when
+# 5 or fewer cards remain in the deck and the hand is larger than the Prize draw,
+# and a Puzzle of Time pair takes Forest back when the opponent's Stadium is up.
+# Copies run through 4. Count 2 cuts one Darkness Energy: 43.73% → 44.62%
+# (+0.89 points, 1.58 combined standard errors).
+# Count 3 cuts Nincada at 44.41%. Count 4 cuts Energy Search at 43.80%.
+# Both sit under count 2. Darkness Energy is four. Slumbering Forest is two.
+# Putting the Darkness Energy back is not a 悖论提升. See data/lab/set-doll-forest.md.
 SET_DOLL_NAMES = (
     ["Igglybuff"] * 3
     + ["Mime Jr."] * 2
-    + ["Slumbering Forest"]
+    + ["Slumbering Forest"] * 2
     + ["Battle Cage"] * 3
     + ["Manaphy"]
     + ["Switch"]
     + ["Sableye"] * 2
-    + ["Darkness Energy"] * 5
+    + ["Darkness Energy"] * 4
     + ["Energy Search"]
     + ["Puzzle of Time"] * 4
     + ["VS Seeker"] * 4
@@ -6161,7 +6170,7 @@ def build_mill_deck() -> list[Card]:
 
 
 def build_doll_deck() -> list[Card]:
-    """Locked Doll 60. One Energy Search, one Slumbering Forest, five Darkness Energy.
+    """Locked Doll 60. One Energy Search, two Slumbering Forest, four Darkness Energy.
 
     Cleffa, Smoochum, and Crushing Hammer are out.
 
