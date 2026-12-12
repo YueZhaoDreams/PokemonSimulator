@@ -47,6 +47,7 @@ def _game(strat_b: str = "balanced") -> Game:
         "Life Dew",
         "Battle Cage",
         "Slumbering Forest",
+        "Slumbering Forest",
         "Mime Jr.",
         "Puzzle of Time",
         "Puzzle of Time",
@@ -371,6 +372,28 @@ def test_puzzle_takes_forest_back_first_once_their_stadium_covers_it():
     assert game.stadium_name == "Slumbering Forest"
     assert game.stadium_owner is me
     assert "Arven" in _names(game, "a", me.discard)
+
+
+def test_puzzle_pair_takes_one_forest_and_leaves_the_other_slot_for_the_loop():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Puzzle of Time", "Puzzle of Time"],
+        deck=["Darkness Energy"],
+    )
+    me.discard = [
+        _take(game, "a", "Slumbering Forest", set()),
+        _take(game, "a", "Slumbering Forest", set()),
+        _take(game, "a", "Team Rocket's Handiwork", set()),
+    ]
+    game._set_stadium(fallback_named("Sky Field"), owner=game.players["b"])
+    puzzle = next(me.card(i) for i in me.hand if me.card(i).name == "Puzzle of Time")
+    assert play_puzzle(game, me, puzzle, 2)
+    assert _names(game, "a", me.hand).count("Slumbering Forest") == 1
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.hand)
+    assert _names(game, "a", me.discard).count("Slumbering Forest") == 1
 
 
 def test_puzzle_keeps_the_loop_first_while_our_own_stadium_is_up():

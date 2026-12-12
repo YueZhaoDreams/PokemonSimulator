@@ -1149,6 +1149,7 @@ PUZZLE_PREFER = (
 
 def _puzzle_targets(game, me) -> list[int]:
     ranked = []
+    forest_back = False
     for i in me.discard:
         card_i = me.card(i)
         name = card_i.name.lower()
@@ -1162,8 +1163,10 @@ def _puzzle_targets(game, me) -> list[int]:
         recoverable = next((option for option in _stadium_options(game, me) if _in_discard(me, option)), None)
         if recoverable and name == recoverable.lower():
             if name == "slumbering forest" and game.stadium_owner is not me:
-                # Their Stadium covered Forest, or none is up. Forest comes back ahead of the rest of the loop.
-                rank = -2
+                # One Forest comes back ahead of the loop. The other copy keeps its place in the pair.
+                if not forest_back:
+                    rank = -2
+                    forest_back = True
             elif _engine_held(me):
                 rank = -0.5
         ranked.append((rank, i))
