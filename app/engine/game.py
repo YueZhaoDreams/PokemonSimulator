@@ -17318,19 +17318,23 @@ class Game:
             if cape_later or self._mew_wants_balloon_tutor(me) or self._mew_wants_max_potion_tutor(me):
                 offer(arven, 7.5)
         iono = by_name.get("iono")
-        # The Supporter waits until next turn, after one draw, and is not shuffled back in.
-        # Petrel or Junk Arm leaves with its discard cost. A second Petrel stays in the hand.
+        # The Supporter waits until next turn and is not shuffled back in.
+        # Petrel or Junk Arm leaves with its discard cost. A second Petrel stays.
+        # The draw happens only when a card is left after Iono comes out of the deck.
         if from_discard:
             arm_pending = played != "junk" and any(me.card(i).name.lower() == "junk arm" for i in me.hand)
             leaving = self._junk_arm_discard_count(me) + (1 if arm_pending else 0)
+            cards_left = len(me.deck)
         else:
             leaving = 1 if played != "petrel" and "team rocket's petrel" in hand else 0
-        shuffled = max(0, len(me.hand) - leaving + 1)
-        next_deck = len(me.deck) - (1 if from_discard else 2)
+            cards_left = len(me.deck) - 1
+        arriving = 1 if cards_left > 0 else 0
+        shuffled = max(0, len(me.hand) - leaving + arriving)
+        next_deck = max(0, cards_left - arriving)
         if iono is not None and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
             offer(iono, 9.5)
-        elif iono is not None and len(me.hand) <= 3:
-            offer(iono, 8.5 if len(me.hand) <= 2 else 7)
+        elif iono is not None and shuffled <= 3:
+            offer(iono, 8.5 if shuffled <= 2 else 7)
         research = by_name.get("professor's research")
         if research is not None and len(me.hand) <= 2:
             offer(research, 6)

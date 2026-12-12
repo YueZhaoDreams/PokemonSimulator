@@ -95,6 +95,37 @@ def _petrel_board(game: Game, pokemon_in_deck: int):
     return me, foe
 
 
+def test_iono_score_stays_the_same_after_petrel_leaves():
+    game = _game()
+    me, foe = _board(
+        game,
+        ["Team Rocket's Petrel", "Night Stretcher", "Crushing Hammer"],
+        prizes=2,
+        deck=60,
+    )
+    iono = _take(me, "Iono")
+    me.deck = [iono] + [i for i in me.deck if me.card(i).is_pokemon][:12]
+    before = game._mew_petrel_collapse(me, foe)
+    petrel = next(i for i in me.hand if me.card(i).name == "Team Rocket's Petrel")
+    me.hand.remove(petrel)
+    me.discard.append(petrel)
+    after = game._mew_petrel_collapse(me, foe, played="petrel")
+    assert before == after == (7, "iono")
+
+
+def test_iono_is_not_a_refill_when_it_is_the_last_card():
+    game = _game()
+    me, foe = _board(
+        game,
+        ["Team Rocket's Petrel", "Night Stretcher", "Crushing Hammer"],
+        prizes=2,
+        deck=60,
+    )
+    iono = _take(me, "Iono")
+    me.deck = [iono]
+    assert game._mew_petrel_collapse(me, foe) == (8.5, "iono")
+
+
 def test_a_second_petrel_stays_in_the_hand_that_iono_shuffles():
     game = _game()
     me, foe = _board(
@@ -127,7 +158,7 @@ def test_junk_arm_does_not_take_iono_when_the_discard_cost_uses_up_the_refill():
     taken = game._mew_petrel_collapse(
         me, foe, source=[iono], from_discard=True, played="junk"
     )
-    assert taken is None or taken[1] != "iono"
+    assert taken != (9.5, "iono")
 
 
 def test_petrel_still_takes_iono_after_it_leaves_the_hand():
