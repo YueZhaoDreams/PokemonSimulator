@@ -17331,9 +17331,12 @@ class Game:
         arriving = 1 if cards_left > 0 else 0
         shuffled = max(0, len(me.hand) - leaving + arriving)
         next_deck = max(0, cards_left - arriving)
-        if iono is not None and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
-            offer(iono, 9.5)
-        elif iono is not None and shuffled <= 3:
+        # An empty deck ends the turn on the draw, before this Supporter is played.
+        # A gust that takes the last Prize stays ahead of the refill, as it does in hand.
+        if iono is not None and cards_left > 0 and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
+            behind_last_prize = gust_score >= 48 and boss is not None
+            offer(iono, 8.9 if behind_last_prize else 9.5)
+        elif iono is not None and cards_left > 0 and shuffled <= 3:
             offer(iono, 8.5 if shuffled <= 2 else 7)
         research = by_name.get("professor's research")
         if research is not None and len(me.hand) <= 2:

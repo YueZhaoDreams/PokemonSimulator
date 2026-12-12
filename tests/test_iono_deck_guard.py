@@ -123,7 +123,16 @@ def test_iono_is_not_a_refill_when_it_is_the_last_card():
     )
     iono = _take(me, "Iono")
     me.deck = [iono]
-    assert game._mew_petrel_collapse(me, foe) == (8.5, "iono")
+    assert game._mew_petrel_collapse(me, foe) is None
+
+
+def test_a_last_prize_gust_beats_the_deck_out_iono():
+    game = _game()
+    me, foe = _petrel_board(game, pokemon_in_deck=4)
+    game._mew_gust_score = lambda _me, _foe: 48
+    me.cards.append(fallback_named("Boss's Orders"))
+    me.deck.append(len(me.cards) - 1)
+    assert game._mew_petrel_collapse(me, foe)[1] == "boss's orders"
 
 
 def test_a_second_petrel_stays_in_the_hand_that_iono_shuffles():
