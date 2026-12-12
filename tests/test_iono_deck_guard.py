@@ -95,6 +95,23 @@ def _petrel_board(game: Game, pokemon_in_deck: int):
     return me, foe
 
 
+def test_petrel_still_takes_iono_after_it_leaves_the_hand():
+    game = _game()
+    me, foe = _board(
+        game,
+        ["Team Rocket's Petrel", "Night Stretcher", "Crushing Hammer"],
+        prizes=2,
+        deck=60,
+    )
+    rest = [i for i in me.deck if me.card(i).is_pokemon]
+    me.deck = [_take(me, "Iono")] + rest[:4]
+    assert game._mew_petrel_collapse(me, foe)[1] == "iono"
+    petrel = next(i for i in me.hand if me.card(i).name == "Team Rocket's Petrel")
+    me.hand.remove(petrel)
+    me.discard.append(petrel)
+    assert game._mew_petrel_collapse(me, foe)[1] == "iono"
+
+
 def test_petrel_takes_iono_for_next_turn_when_the_deck_is_about_to_run_out():
     game = _game()
     me, foe = _petrel_board(game, pokemon_in_deck=4)

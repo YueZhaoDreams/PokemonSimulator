@@ -17306,9 +17306,14 @@ class Game:
             if cape_later or self._mew_wants_balloon_tutor(me) or self._mew_wants_max_potion_tutor(me):
                 offer(arven, 7.5)
         iono = by_name.get("iono")
-        # The Supporter found here is played next turn, after one more draw from the deck.
+        # Played next turn, after one more draw. While Petrel is still in hand it stands
+        # in for that draw. Once Petrel is discarded, the draw is counted on its own.
+        if from_discard or "team rocket's petrel" in hand:
+            shuffled = len(me.hand)
+        else:
+            shuffled = len(me.hand) + 1
         next_deck = len(me.deck) - (1 if from_discard else 2)
-        if iono is not None and self._iono_refills_deck(me, hand_after=len(me.hand), deck=next_deck):
+        if iono is not None and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
             offer(iono, 9.5)
         elif iono is not None and len(me.hand) <= 3:
             offer(iono, 8.5 if len(me.hand) <= 2 else 7)
