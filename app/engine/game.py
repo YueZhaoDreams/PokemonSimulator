@@ -17116,7 +17116,7 @@ class Game:
         foe = self.players["b" if who == "a" else "a"]
         forbid = {"junk arm"} if exclude_self else set()
         collapse = self._mew_petrel_collapse(
-            me, foe, source=list(me.discard), from_discard=True, forbid=forbid
+            me, foe, source=list(me.discard), from_discard=True, forbid=forbid, played="junk"
         )
         fodder = self._mew_junk_fodder(me)
         if collapse is None or len(fodder) < discard_n or discard_n <= 0:
@@ -17147,6 +17147,17 @@ class Game:
         self._bump(f"junk_arm_into:{found_name}")
         self._log(f"{me.name} Junk Arm takes {found_name}")
 
+    def _junk_arm_discard_count(self, me: Player) -> int:
+        """Printed Junk Arm discard, read from the card in hand or discard."""
+        for i in (*me.hand, *me.discard):
+            card = me.card(i)
+            if card.name.lower() != "junk arm":
+                continue
+            spec = next((e for e in parse_trainer_effects(card.text or "") if e.get("kind") == "junk_arm"), None)
+            if spec is not None:
+                return int(spec.get("discard") or 0)
+        return 0
+
     def _mew_petrel_collapse(
         self,
         me: Player,
@@ -17155,6 +17166,7 @@ class Game:
         source: list[int] | None = None,
         from_discard: bool = False,
         forbid: set[str] | None = None,
+        played: str | None = None,
     ) -> tuple[float, str] | None:
         """The Trainer Petrel collapses into, and the score for playing Petrel to get it.
 
@@ -17306,12 +17318,14 @@ class Game:
             if cape_later or self._mew_wants_balloon_tutor(me) or self._mew_wants_max_potion_tutor(me):
                 offer(arven, 7.5)
         iono = by_name.get("iono")
-        # Played next turn, after one more draw. While Petrel is still in hand it stands
-        # in for that draw. Once Petrel is discarded, the draw is counted on its own.
-        if from_discard or "team rocket's petrel" in hand:
-            shuffled = len(me.hand)
+        # The Supporter waits until next turn, after one draw, and is not shuffled back in.
+        # Petrel or Junk Arm leaves with its discard cost. A second Petrel stays in the hand.
+        if from_discard:
+            arm_pending = played != "junk" and any(me.card(i).name.lower() == "junk arm" for i in me.hand)
+            leaving = self._junk_arm_discard_count(me) + (1 if arm_pending else 0)
         else:
-            shuffled = len(me.hand) + 1
+            leaving = 1 if played != "petrel" and "team rocket's petrel" in hand else 0
+        shuffled = max(0, len(me.hand) - leaving + 1)
         next_deck = len(me.deck) - (1 if from_discard else 2)
         if iono is not None and self._iono_refills_deck(me, hand_after=shuffled, deck=next_deck):
             offer(iono, 9.5)
@@ -17345,7 +17359,7 @@ class Game:
             return
         if self.strats[who].name in {"mew_baby", "baby"}:
             foe = self.players["b" if who == "a" else "a"]
-            collapse = self._mew_petrel_collapse(me, foe)
+            collapse = self._mew_petrel_collapse(me, foe, played="petrel")
             if collapse is None:
                 self._bump("petrel_whiff")
                 return
