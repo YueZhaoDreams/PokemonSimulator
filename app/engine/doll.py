@@ -22,7 +22,8 @@ the Stadium this position would play. Against a deck that needs Battle Cage
 to stop bench damage or Demolish, that Stadium is Battle Cage. Against every
 other deck, Slumbering Forest scores high when a sleep attack or a sleep
 ability is about to be used, and it stays the Stadium while a Sweet Sleeping
-Face is in play.
+Face is in play. When the opponent's Stadium covers Forest, or no Stadium is
+up, a Puzzle of Time pair takes Forest back from the discard first.
 Items, Stadiums, Arven, and Petrel outrank it. Handiwork yields on that turn.
 Igglybuff's Sleepy Voice flips one coin from the Bench or the Active Spot.
 Heads puts the opponent's Active Pokémon to sleep, and that use ends the turn.
@@ -1159,8 +1160,12 @@ def _puzzle_targets(game, me) -> list[int]:
         if name == "energy search" and _wants_energy_search(game, me):
             rank = -1
         recoverable = next((option for option in _stadium_options(game, me) if _in_discard(me, option)), None)
-        if recoverable and name == recoverable.lower() and _engine_held(me):
-            rank = -0.5
+        if recoverable and name == recoverable.lower():
+            if name == "slumbering forest" and game.stadium_owner is not me:
+                # Their Stadium covered Forest, or none is up. Forest comes back ahead of the rest of the loop.
+                rank = -2
+            elif _engine_held(me):
+                rank = -0.5
         ranked.append((rank, i))
     ranked.sort()
     return [i for _, i in ranked]

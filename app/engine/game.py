@@ -2446,7 +2446,11 @@ class Game:
                 # board. The generic picker would send the wrong Bench Pokémon.
                 score -= 40
             elif name == "iono":
-                score += 10 if len(me.hand) <= 3 else 2
+                if self._iono_refills_deck(me, hand_after=len(me.hand) - 1, deck=len(me.deck)):
+                    # Below a gust that takes the last Prize (48), above Penny (34) and Boss (30).
+                    score += 40
+                else:
+                    score += 10 if len(me.hand) <= 3 else 2
             elif name == "hilda":
                 if strat.name == "mill":
                     # Mill scores this against Wally and Level Ball.
@@ -15037,6 +15041,14 @@ class Game:
         scored.sort()
         return scored[0][1]
 
+    def _iono_refills_deck(self, me: Player, hand_after: int, deck: int) -> bool:
+        """Iono shuffles the hand into the deck, then draws one card per remaining Prize card.
+
+        With 5 or fewer cards left in the deck, it is the play that keeps the deck from running
+        out whenever the hand it shuffles in is larger than the draw.
+        """
+        return deck <= 5 and hand_after > len(me.prizes)
+
     def _iono(self, me: Player, foe: Player) -> None:
         """Printed Iono: shuffle hands; draw 1 per remaining Prize card."""
         me.deck.extend(me.hand)
@@ -17294,7 +17306,11 @@ class Game:
             if cape_later or self._mew_wants_balloon_tutor(me) or self._mew_wants_max_potion_tutor(me):
                 offer(arven, 7.5)
         iono = by_name.get("iono")
-        if iono is not None and len(me.hand) <= 3:
+        # The Supporter found here is played next turn, after one more draw from the deck.
+        next_deck = len(me.deck) - (1 if from_discard else 2)
+        if iono is not None and self._iono_refills_deck(me, hand_after=len(me.hand), deck=next_deck):
+            offer(iono, 9.5)
+        elif iono is not None and len(me.hand) <= 3:
             offer(iono, 8.5 if len(me.hand) <= 2 else 7)
         research = by_name.get("professor's research")
         if research is not None and len(me.hand) <= 2:

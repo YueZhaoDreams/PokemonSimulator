@@ -346,6 +346,54 @@ def test_puzzle_takes_slumbering_forest_once_the_engine_is_in_hand():
     assert "Team Rocket's Handiwork" in _names(game, "a", me.discard)
 
 
+def test_puzzle_takes_forest_back_first_once_their_stadium_covers_it():
+    forest_text = fallback_named("Slumbering Forest").text
+    assert forest_text == (
+        "If a Pokémon is Asleep, its owner flips 2 coins instead of 1 for that Special Condition "
+        "between turns. If either of them is tails, that Pokémon is still Asleep."
+    )
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Puzzle of Time", "Puzzle of Time"],
+        deck=["Darkness Energy"],
+    )
+    me.discard = [
+        _take(game, "a", "Slumbering Forest", set()),
+        _take(game, "a", "Team Rocket's Handiwork", set()),
+        _take(game, "a", "Arven", set()),
+    ]
+    foe = game.players["b"]
+    game._set_stadium(fallback_named("Sky Field"), owner=foe)
+    game._play_trainers(me, foe, "a")
+    assert game.stadium_name == "Slumbering Forest"
+    assert game.stadium_owner is me
+    assert "Arven" in _names(game, "a", me.discard)
+
+
+def test_puzzle_keeps_the_loop_first_while_our_own_stadium_is_up():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Puzzle of Time", "Puzzle of Time"],
+        deck=["Darkness Energy"],
+    )
+    me.discard = [
+        _take(game, "a", "Slumbering Forest", set()),
+        _take(game, "a", "Team Rocket's Handiwork", set()),
+        _take(game, "a", "Arven", set()),
+    ]
+    game._set_stadium(fallback_named("Battle Cage"), owner=me)
+    puzzle = next(me.card(i) for i in me.hand if me.card(i).name == "Puzzle of Time")
+    assert play_puzzle(game, me, puzzle, 1)
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.hand)
+    assert "Slumbering Forest" in _names(game, "a", me.discard)
+
+
 def test_handiwork_plays_when_petrel_would_only_find_arven():
     game = _game()
     me = _seat(

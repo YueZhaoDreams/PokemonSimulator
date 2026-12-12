@@ -147,7 +147,8 @@ def test_one_or_two_short_of_research_only_when_the_hand_would_be_discarded():
 def test_petrel_fetches_colress_once_the_benches_reach_research():
     game = _game()
     me, foe = _ready(game, 4, 4, ["Team Rocket's Petrel"])
-    me.deck = [_take(me, name) for name in ("Colress", "Iono", "Professor's Research")]
+    pokemon = [i for i in me.deck if me.card(i).is_pokemon]
+    me.deck = [_take(me, name) for name in ("Colress", "Iono", "Professor's Research")] + pokemon
     assert game._mew_petrel_collapse(me, foe)[1] == "colress"
 
     game = _game()
