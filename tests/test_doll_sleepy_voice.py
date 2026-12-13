@@ -116,7 +116,16 @@ def test_default_igglybuff_stays_bouncy_circle():
     assert sleepy.attacks == []
     assert sleepy.abilities[0].name == "Sleepy Voice"
     assert sleepy.abilities[0].text == _TEXT
-    assert not wants_pokemon(_game(), _game().players["a"], bouncy)
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Cleffa",
+        hand=[],
+        deck=[],
+        bench=["Lillie's Poké Doll", "Lillie's Poké Doll", "Lillie's Poké Doll"],
+    )
+    assert not wants_pokemon(game, me, bouncy)
 
 
 def _vs(foe_names: list[str], strat: str, rng=None) -> Game:
