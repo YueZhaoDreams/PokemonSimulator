@@ -5827,6 +5827,28 @@ _SHEDINJA = _pkm(
 )
 _SHEDINJA.text = _VESSEL_OF_LIFE
 _register(_SHEDINJA)
+# Platinum 97. Retreat is zero. Sing is one Colorless and puts the Defending
+# Pokémon to sleep. The printed weakness is Lightning +10; weakness_multiplier
+# only reads a ×2 value, so the +10 is not applied.
+_SING = "The Defending Pokémon is now Asleep."
+_RUN_AROUND = "You may switch Swablu with 1 of your Benched Pokémon."
+_SWABLU_PL = _pkm(
+    "Swablu",
+    "Basic",
+    ["Colorless"],
+    40,
+    [
+        _atk("Sing", ["Colorless"], 0, _SING),
+        _atk("Run Around", ["Colorless"], 10, _RUN_AROUND),
+    ],
+    retreat=0,
+    resistances=[{"type": "Fighting", "value": "-20"}],
+    catalog_id="pl1-97",
+    set_name="Platinum",
+    image="https://assets.tcgdex.net/en/pl/pl1/97/low.webp",
+)
+_SWABLU_PL.weaknesses = [{"type": "Lightning", "value": "+10"}]
+_register(_SWABLU_PL)
 
 _COLORFUL_WHIP = (
     "Reveal any number of Pokémon from your hand, and this attack does 30 damage "

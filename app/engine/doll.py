@@ -30,13 +30,53 @@ Heads puts the opponent's Active Pokémon to sleep, and that use ends the turn.
 The coin replaces an attack only when that attack cannot stop the hit, as with
 Demolish. Against every other deck, Eeeeeeek, Energy Antics, Sleepy Lost, and
 Junk Hunt stay. A turn with no attack still flips when their hit would land.
+Swablu is Platinum 97: retreat zero, and Sing is one Colorless that puts the
+Defending Pokémon to sleep. Sleep stops attacks only, so the line is on when
+the opponent's attacks mill, damage the Bench, or ignore effects on the
+Active, or when the list plays Boss's Orders. A Trainer mill such as
+Handiwork does not turn it on. The setup is one Swablu, one Darkness Energy
+on it, and Slumbering Forest in play. Searches go to those three first.
+Swablu waits in hand and is benched only on the turn it can come Active and
+sing, so Level Ball is its ball and the last Darkness Energy waits for it.
+When the opponent is awake, Swablu sings. If Mime Jr. is Asleep in front,
+Switch brings Swablu up, or Igglybuff's Sleepy Voice flips instead.
+While the opponent is Asleep, an awake Mime Jr. uses Sleepy Lost; with no
+awake Mime Jr., Swablu retreats for free behind a doll, Lillie's Poké Doll
+first. When the opponent wakes, the doll leaves by its own sentence and
+Swablu comes back up. Slumbering Forest stays ahead of Battle Cage on that line.
+Against Bench damage or Demolish, Forest takes the slot only while Swablu can
+sing: one in play can pay Sing, or a Darkness Energy in hand can pay it.
+Otherwise Battle Cage stays.
+Pichu is HeartGold & SoulSilver Playground. It is used while the deck still
+holds two or more Basics this list wants and the Bench has room for them.
+Pichu starts ahead of the walls and does not count toward the Sweet Sleeping
+Face cap. That cap is two against every deck but Demolish, so two Mime Jr. can
+take turns. While no Mime Jr. is in play or in hand and one is in the discard,
+Rescue Carrier takes it first, Arven and Petrel find Rescue Carrier, and a
+Puzzle of Time pair takes it first.
+With three or fewer Pokémon in play, every Basic Pokémon in hand is benched.
+Losing the board ends the game, so the copy caps and the Demolish holds wait.
+The check runs again after each one is benched, so the caps return once four
+are in play. Swablu still waits for the turn it sings.
 """
 
 from __future__ import annotations
 
-from app.engine.effects import can_pay_energy, parse_ability_effects
+import re
+
+from app.engine.effects import can_pay_energy, parse_ability_effects, parse_effects, parse_trainer_effects
 
 SPREAD = {"phantom", "starmie", "nuzzle"}
+# Attack effects that sleep stops: mill, Bench damage, ignoring effects on the
+# Active. Read from the opponent's printed attacks, not a strategy name.
+_PRESSURE = {
+    "mill_opponent",
+    "coin_mill_opponent",
+    "coin_mill_top",
+    "ignore_active_effects",
+    "bench_damage_counters",
+}
+_SING_PASS = object()
 KEEPERS = {
     "puzzle of time",
     "team rocket's handiwork",
@@ -77,16 +117,92 @@ def _spread(game, player) -> bool:
 def _face_cap(game, player) -> int:
     if _hard(game, player):
         return 0
-    if _spread(game, player):
-        return 1
     return 2
 
 
+def _playground(card) -> bool:
+    """Playground, read from the printed attack sentence."""
+    return any(
+        eff.get("kind") == "playground"
+        for atk in card.attacks
+        for eff in list(atk.effects or []) + list(parse_effects(atk.text or ""))
+    )
+
+
+def _counts_as_face(game, card) -> bool:
+    """A Sweet Sleeping Face wall. Pichu is the Playground setup, not a wall."""
+    return game._sweet_face(card) and not _playground(card)
+
+
 def _face_count(game, player, extra_hand: bool = True) -> int:
-    total = sum(1 for mon in player.in_play() if game._sweet_face(player.card(mon.card_i)))
+    total = sum(1 for mon in player.in_play() if _counts_as_face(game, player.card(mon.card_i)))
     if extra_hand:
-        total += sum(1 for i in player.hand if game._sweet_face(player.card(i)))
+        total += sum(1 for i in player.hand if _counts_as_face(game, player.card(i)))
     return total
+
+
+def _runs_playground(game, me) -> bool:
+    cache = game.__dict__.setdefault("_doll_playground_list", {})
+    key = id(me)
+    if key not in cache:
+        cache[key] = any(_playground(card) for card in me.cards)
+    return cache[key]
+
+
+def _playground_gain(game, me) -> int:
+    """How many Basics Playground would bench for this list now."""
+    if not _runs_playground(game, me):
+        return 0
+    room = _bench_room(game, me)
+    if room <= 0:
+        return 0
+    faces_left = max(0, _face_cap(game, me) - _face_count(game, me, extra_hand=False))
+    seen: set[str] = set()
+    gain = 0
+    for i in me.deck:
+        card = me.card(i)
+        if not (card.is_pokemon and card.is_basic) or _playground(card):
+            continue
+        name = card.name.lower()
+        face = _counts_as_face(game, card)
+        if face:
+            if faces_left <= 0:
+                continue
+        elif name in seen:
+            continue
+        if not wants_pokemon(game, me, card):
+            continue
+        seen.add(name)
+        if face:
+            faces_left -= 1
+        gain += 1
+    return min(gain, room)
+
+
+def _playground_worth(game, me) -> bool:
+    """Playground benches two or more Basics this list still wants."""
+    return _playground_gain(game, me) >= 2
+
+
+def _bench_playground_idx(game, me) -> int | None:
+    for idx, mon in enumerate(me.bench):
+        if _playground(me.card(mon.card_i)) and not _asleep(mon):
+            return idx
+    return None
+
+
+def _mime_missing(game, me) -> bool:
+    """No Mime Jr. in play or in hand, and one is in the discard pile."""
+    if any(me.card(mon.card_i).name.lower() == "mime jr." for mon in me.in_play()):
+        return False
+    if any(me.card(i).name.lower() == "mime jr." for i in me.hand):
+        return False
+    return any(me.card(i).name.lower() == "mime jr." for i in me.discard)
+
+
+def carrier_first(game, me) -> str | None:
+    """Rescue Carrier takes Mime Jr. first while no Mime Jr. is in play or in hand."""
+    return "mime jr." if _mime_missing(game, me) else None
 
 
 def _bench_room(game, player) -> int:
@@ -284,15 +400,40 @@ def benefit_sleepy_voice(game, me, foe, plan_attack: bool) -> bool:
 
 
 def wants_sleepy_voice(game, me, foe) -> bool:
-    """Doll spends the coin on Demolish. Eeeeeeek, Energy Antics, Sleepy Lost, and Junk Hunt stay ahead."""
-    return benefit_sleepy_voice(game, me, foe, choose_attack(game, me, foe) is not None)
+    """Doll spends the coin on Demolish. Eeeeeeek, Energy Antics, Sleepy Lost, and Junk Hunt stay ahead.
+
+    On the Sing line the coin is used while the opponent is awake and the Active
+    Pokémon has no attack this turn, as when Mime Jr. is still Asleep in front.
+    """
+    attack = choose_attack(game, me, foe)
+    if _sing_line(game, me) and foe.active and not _asleep(foe.active) and not _active_sings(game, me):
+        if me.active is None or _asleep(me.active) or attack is None:
+            return True
+    if _sing_actor(game, me) is not None:
+        return False
+    return benefit_sleepy_voice(game, me, foe, attack is not None)
+
+
+LAST_STAND = 3
+
+
+def _last_stand(game, player) -> bool:
+    """So few Pokémon are in play that losing the board outweighs a Prize card."""
+    return len(player.in_play()) <= LAST_STAND
 
 
 def wants_pokemon(game, player, card) -> bool:
     name = card.name.lower()
     copies = game._count_named_in_play(player, card.name)
+    # Swablu waits for the turn it sings, even while the board is thin.
+    if name == "swablu":
+        return _drop_swablu_now(game, player)
+    if card.is_pokemon and card.is_basic and _last_stand(game, player):
+        return True
     if _sleepy_voice(card):
         return copies < 1
+    if _playground(card):
+        return copies < 1 and _playground_worth(game, player)
     if name == "manaphy":
         if _hard(game, player):
             return False
@@ -313,6 +454,8 @@ def wants_pokemon(game, player, card) -> bool:
 
 
 def starter_score(game, card) -> float:
+    if _playground(card):
+        return 65
     if game._sweet_face(card):
         return {"mime jr.": 60, "smoochum": 50, "cleffa": 40}.get(card.name.lower(), 35)
     if card.name.lower() == "sableye":
@@ -326,8 +469,10 @@ def starter_score(game, card) -> float:
     return 0
 
 
-def bench_prio(game, card) -> tuple:
+def bench_prio(game, player, card) -> tuple:
     name = card.name.lower()
+    if name == "swablu" and _sing_line(game, player):
+        return (0, -1)
     if name == "manaphy":
         return (0, 0)
     if _sleepy_voice(card):
@@ -345,12 +490,21 @@ def search_prefer(game, me) -> list[str]:
     names = {me.card(mon.card_i).name.lower() for mon in me.in_play()}
     names |= {me.card(i).name.lower() for i in me.hand}
     prefer = []
+    pichu = next((me.card(i).name for i in me.deck if _playground(me.card(i))), None)
+    if pichu and pichu.lower() not in names and _playground_worth(game, me):
+        prefer.append(pichu)
     if _dolls_running_out(game, me) and "cleffa" not in names:
         prefer.append("Cleffa")
     if "igglybuff" not in names:
         prefer.append("Igglybuff")
     if not _hard(game, me) and "manaphy" not in names:
         prefer.append("Manaphy")
+    # A ball that benches Swablu is only aimed at it on the turn it sings.
+    if _drop_swablu_now(game, me, from_deck=True) and "swablu" not in names:
+        if prefer[:1] == ["Cleffa"]:
+            prefer.insert(1, "Swablu")
+        else:
+            prefer.insert(0, "Swablu")
     if _face_count(game, me) < _face_cap(game, me):
         for face in ("Mime Jr.", "Smoochum", "Cleffa"):
             if face not in prefer:
@@ -375,6 +529,18 @@ def level_ball_name(game, me) -> str | None:
     """
     in_play = {me.card(mon.card_i).name.lower() for mon in me.in_play()}
     in_hand = {me.card(i).name.lower() for i in me.hand}
+    if _sing_line(game, me) and "swablu" not in in_play and "swablu" not in in_hand:
+        cap = None
+        for i in (*me.hand, *me.deck):
+            ball = me.card(i)
+            if ball.name.lower() != "level ball":
+                continue
+            for eff in parse_trainer_effects(ball.text or ""):
+                if eff.get("kind") == "search_pokemon_max_hp":
+                    cap = int(eff["max_hp"])
+        swablu = next((me.card(i) for i in me.deck if me.card(i).name.lower() == "swablu"), None)
+        if swablu is not None and cap is not None and (swablu.hp or 0) <= cap:
+            return "Swablu"
     if "igglybuff" not in in_play and "igglybuff" not in in_hand:
         if any(me.card(i).name.lower() == "igglybuff" for i in me.deck):
             return "Igglybuff"
@@ -388,6 +554,16 @@ def level_ball_name(game, me) -> str | None:
 
 
 def energy_target(game, me):
+    # Sing is one Colorless. Darkness pays that. Pay it before Junk Hunt on this line.
+    if _sing_line(game, me):
+        unpaid = [
+            mon
+            for mon in me.in_play()
+            if me.card(mon.card_i).name.lower() == "swablu" and not _can_pay(game, me, mon, "Sing")
+        ]
+        if unpaid:
+            active = next((mon for mon in unpaid if mon is me.active), None)
+            return active or unpaid[0]
     # Dig is the attack while Nincada is stuck Active. Pay it before a Benched Sableye.
     if (
         me.active
@@ -403,6 +579,19 @@ def energy_target(game, me):
 
 def energy_card(game, me, target):
     name = me.card(target.card_i).name.lower()
+    if name == "swablu":
+        if _can_pay(game, me, target, "Sing"):
+            return None
+        for i in me.hand:
+            if me.card(i).name.lower() == "darkness energy":
+                game._bump("darkness_on_swablu")
+                game._bump(f"darkness_on_swablu_{me.name.lower()}")
+                return i
+        return None
+    # Swablu waits in hand for the turn it sings. Keep the last Darkness Energy for it.
+    darkness = sum(1 for i in me.hand if me.card(i).name.lower() == "darkness energy")
+    if darkness <= 1 and _swablu_held(game, me):
+        return None
     if name == "nincada":
         if _can_pay(game, me, target, "Dig"):
             return None
@@ -429,6 +618,8 @@ def _awake_face_idx(game, me):
     for idx, mon in enumerate(me.bench):
         card = me.card(mon.card_i)
         if not game._sweet_face(card) or _asleep(mon):
+            continue
+        if _playground(card) and not _playground_worth(game, me):
             continue
         name = card.name.lower()
         rank = {"mime jr.": 0, "smoochum": 1, "cleffa": 2}.get(name, 4)
@@ -461,6 +652,9 @@ def _doll_bench_idx(game, me):
 def switch_idx(game, me):
     if not me.active or not me.bench:
         return None
+    planned = _sing_switch(game, me)
+    if planned is not _SING_PASS:
+        return planned
     card = me.card(me.active.card_i)
     name = card.name.lower()
     asleep = _asleep(me.active)
@@ -486,6 +680,15 @@ def switch_idx(game, me):
         cleffa = _awake_cleffa_idx(game, me)
         if cleffa is not None:
             return cleffa
+    # Playground fills the Bench before the walls settle in.
+    if _playground_worth(game, me):
+        if _playground(card) and not asleep:
+            return None
+        pichu = _bench_playground_idx(game, me)
+        if pichu is not None:
+            return pichu
+    if _playground(card) and not asleep:
+        return _awake_face_idx(game, me)
     if _hard(game, me):
         if game._no_prize_proxy(card):
             return None
@@ -516,6 +719,14 @@ def retreat(game, me) -> None:
     if idx is None or not me.active:
         return
     active = me.card(me.active.card_i)
+    # On the Sing line a paid retreat is still worth it to reach Swablu or Mime Jr.
+    if _sing_line(game, me) and game._do_retreat_into(me, idx):
+        return
+    # A doll in front leaves by its own sentence: Lillie's goes to the bottom of
+    # the deck, the others are discarded. The promotion then picks the singer.
+    if _sing_line(game, me) and game._no_prize_proxy(active) and _proxy_leaves(game, me):
+        game._remove_proxy(me, me.active)
+        return
     if game._retreat_cost(me, me.active) == 0 and not game._proxy_cant_retreat(active):
         if game._do_retreat_into(me, idx):
             return
@@ -542,7 +753,9 @@ def _sableye_unpaid(game, me) -> bool:
 
 
 def _wants_energy_search(game, me) -> bool:
-    """Junk Hunt is unpaid, the hand has no Darkness Energy to attach, and one is still in the deck."""
+    """Sing or Junk Hunt is unpaid, the hand has no Darkness Energy to attach, and one is still in the deck."""
+    if _swablu_unpaid(game, me):
+        return _in_deck(me, "darkness energy")
     if not _sableye_unpaid(game, me):
         return False
     if any(me.card(i).name.lower() == "darkness energy" for i in me.hand):
@@ -660,6 +873,292 @@ def _applies_asleep(atk) -> bool:
     )
 
 
+def _attack_kinds(card) -> set[str]:
+    kinds: set[str] = set()
+    for atk in card.attacks:
+        for eff in list(atk.effects or []) + list(parse_effects(atk.text or "")):
+            kind = eff.get("kind")
+            if kind:
+                kinds.add(kind)
+    return kinds
+
+
+def _pressures(card) -> bool:
+    """An attack that mills, hits the Bench, or ignores the Active, or Boss's Orders.
+
+    Asleep stops attacks. A Trainer or an Ability still resolves, so those do not count.
+    """
+    if card.name.lower() == "boss's orders":
+        return True
+    return bool(_attack_kinds(card) & _PRESSURE)
+
+
+def _foe_pressured(game, me) -> bool:
+    foe = _opponent(game, me)
+    if foe is None:
+        return False
+    cached = getattr(game, "_sing_pressure", None)
+    if cached is not None and cached[0] is foe:
+        return cached[1]
+    hit = any(_pressures(card) for card in foe.cards)
+    game._sing_pressure = (foe, hit)
+    return hit
+
+
+def _have_swablu(game, me) -> bool:
+    idxs = list(me.hand) + list(me.deck) + list(me.discard)
+    idxs.extend(mon.card_i for mon in me.in_play())
+    return any(me.card(i).name.lower() == "swablu" for i in idxs)
+
+
+def _sing_line(game, me) -> bool:
+    """Swablu is in this list, and this foe is one Sing is there to stop."""
+    return _have_swablu(game, me) and _foe_pressured(game, me)
+
+
+def _named_in(me, zone, name: str) -> bool:
+    want = name.lower()
+    return any(me.card(i).name.lower() == want for i in zone)
+
+
+def _swablu_missing(game, me) -> bool:
+    """On the Sing line, with no Swablu in play or in hand."""
+    if not _sing_line(game, me):
+        return False
+    if any(me.card(mon.card_i).name.lower() == "swablu" for mon in me.in_play()):
+        return False
+    return not _named_in(me, me.hand, "swablu")
+
+
+def _swablu_unpaid(game, me) -> bool:
+    """Swablu is in play or held, none in play can pay Sing, and the hand has no Darkness Energy."""
+    if not _sing_line(game, me):
+        return False
+    swablus = [mon for mon in me.in_play() if me.card(mon.card_i).name.lower() == "swablu"]
+    if any(_can_pay(game, me, mon, "Sing") for mon in swablus):
+        return False
+    if not swablus and not _named_in(me, me.hand, "swablu"):
+        return False
+    return not _named_in(me, me.hand, "darkness energy")
+
+
+def _swablu_held(game, me) -> bool:
+    """On the Sing line, Swablu is in hand and none is in play."""
+    if not _sing_line(game, me):
+        return False
+    if any(me.card(mon.card_i).name.lower() == "swablu" for mon in me.in_play()):
+        return False
+    return _named_in(me, me.hand, "swablu")
+
+
+def _proxy_can_leave(game, me) -> bool:
+    """The doll in front has a sentence that takes it out of play this turn."""
+    if not me.active:
+        return False
+    eff = game._proxy_effect(me.card(me.active.card_i)) or {}
+    return bool(eff.get("tuck_bottom") or eff.get("may_discard"))
+
+
+def _proxy_leaves(game, me) -> bool:
+    """The doll in front can leave this turn, and a Benched Pokémon takes its place."""
+    return bool(me.bench) and _proxy_can_leave(game, me)
+
+
+def _active_leaves(game, me) -> bool:
+    """The Active Pokémon can make room for Swablu this turn: Switch, a free or paid retreat, or a doll leaving."""
+    from app.engine.game import ST_PARALYZED
+
+    if not me.active:
+        return True
+    if _named_in(me, me.hand, "switch") and not me.item_lock:
+        return True
+    if game._no_prize_proxy(me.card(me.active.card_i)):
+        return _proxy_can_leave(game, me)
+    if _asleep(me.active) or me.active.status & ST_PARALYZED:
+        return False
+    if me.retreated or me.active.retreat_locked:
+        return False
+    return len(me.active.energy) >= game._retreat_cost(me, me.active)
+
+
+def _drop_swablu_now(game, me, from_deck: bool = False) -> bool:
+    """Swablu leaves the hand only on the turn it sings.
+
+    The opponent is awake, a Bench spot is open, a Darkness Energy in hand can
+    still be attached this turn, and the Active Pokémon can make room.
+    """
+    if not _sing_line(game, me):
+        return False
+    if any(me.card(mon.card_i).name.lower() == "swablu" for mon in me.in_play()):
+        return False
+    if not from_deck and not _named_in(me, me.hand, "swablu"):
+        return False
+    if _foe_asleep(game, me) or _bench_room(game, me) <= 0:
+        return False
+    if me.energy_attached or not _named_in(me, me.hand, "darkness energy"):
+        return False
+    return _active_leaves(game, me)
+
+
+def _active_sings(game, me) -> bool:
+    """The Active Pokémon is an awake Swablu that can pay Sing."""
+    if not me.active or _asleep(me.active):
+        return False
+    if me.card(me.active.card_i).name.lower() != "swablu":
+        return False
+    return _can_pay(game, me, me.active, "Sing")
+
+
+def _forest_missing(game, me) -> bool:
+    """On the Sing line, Slumbering Forest is neither the Stadium nor in hand."""
+    if not _sing_line(game, me):
+        return False
+    if (game.stadium_name or "").lower() == "slumbering forest":
+        return False
+    return not _named_in(me, me.hand, "slumbering forest")
+
+
+def _swablu_ball(me) -> str | None:
+    """Level Ball, when its printed HP line finds the Swablu in the deck.
+
+    Level Ball puts it into the hand, where Swablu waits for the turn it sings.
+    Poffin would put it straight onto the Bench.
+    """
+    swablu = next((me.card(i) for i in me.deck if me.card(i).name.lower() == "swablu"), None)
+    if swablu is None:
+        return None
+    ball = next((me.card(i) for i in me.deck if me.card(i).name.lower() == "level ball"), None)
+    if ball is None:
+        return None
+    cap = re.search(r"(\d+) HP or less", ball.text or "")
+    if cap and (swablu.hp or 0) <= int(cap.group(1)):
+        return "Level Ball"
+    return None
+
+
+def _ball_in_hand(me) -> bool:
+    return _named_in(me, me.hand, "level ball")
+
+
+def _forest_available(game, me) -> bool:
+    if (game.stadium_name or "").lower() == "slumbering forest":
+        return True
+    for zone in (me.hand, me.deck, me.discard):
+        if any(me.card(i).name.lower() == "slumbering forest" for i in zone):
+            return True
+    return False
+
+
+def _swablu_controls(game, me) -> bool:
+    """Swablu can keep the opponent Asleep: one in play can pay Sing, or one in play or hand has a Darkness Energy in hand."""
+    if not _sing_line(game, me):
+        return False
+    swablus = [mon for mon in me.in_play() if me.card(mon.card_i).name.lower() == "swablu"]
+    if any(_can_pay(game, me, mon, "Sing") for mon in swablus):
+        return True
+    if not swablus and not _named_in(me, me.hand, "swablu"):
+        return False
+    return _named_in(me, me.hand, "darkness energy")
+
+
+def _forest_over_cage(game, me) -> bool:
+    """On the Sing line Slumbering Forest takes the Stadium slot while a copy can still be played.
+
+    Against Bench damage or Demolish, Forest takes it only while Swablu controls;
+    otherwise Battle Cage keeps the slot.
+    """
+    if not _sing_line(game, me) or not _forest_available(game, me):
+        return False
+    if _cage_matchup(game, me) and _cage_available(game, me):
+        return _swablu_controls(game, me)
+    return True
+
+
+def _foe_asleep(game, me) -> bool:
+    foe = _opponent(game, me)
+    return bool(foe and foe.active and _asleep(foe.active))
+
+
+def _awake_named(game, me, name: str):
+    want = name.lower()
+    found = []
+    for mon in me.in_play():
+        if me.card(mon.card_i).name.lower() != want or _asleep(mon):
+            continue
+        found.append(mon)
+    return found
+
+
+def _sing_actor(game, me):
+    """The Pokémon that attacks on this line. None when that attacker is not awake."""
+    if not _sing_line(game, me):
+        return None
+    if _foe_asleep(game, me):
+        found = _awake_named(game, me, "mime jr.")
+    else:
+        found = _awake_named(game, me, "swablu")
+    return found[0] if found else None
+
+
+def _bench_named(game, me, name: str, attack: str | None = None) -> int | None:
+    want = name.lower()
+    for idx, mon in enumerate(me.bench):
+        if me.card(mon.card_i).name.lower() != want or _asleep(mon):
+            continue
+        if attack is not None and not _can_pay(game, me, mon, attack):
+            continue
+        return idx
+    return None
+
+
+def _bench_doll(game, me) -> int | None:
+    """A Benched doll that can later leave by its own sentence. A deck-bottom doll before a discard doll."""
+    best = None
+    for idx, mon in enumerate(me.bench):
+        eff = game._proxy_effect(me.card(mon.card_i)) or {}
+        if eff.get("tuck_bottom"):
+            return idx
+        if best is None and eff.get("may_discard"):
+            best = idx
+    return best
+
+
+def _sing_switch(game, me):
+    """Bench index to take, None to stay, or _SING_PASS when this line has no move."""
+    if not _sing_line(game, me) or not me.active or not me.bench:
+        return _SING_PASS
+    active = me.card(me.active.card_i).name.lower()
+    if not _foe_asleep(game, me):
+        if active == "swablu":
+            return None
+        paid = _bench_named(game, me, "swablu", "Sing")
+        if paid is not None:
+            return paid
+        awake = _bench_named(game, me, "swablu")
+        if awake is not None:
+            return awake
+        return _SING_PASS
+    if active == "mime jr." and not _asleep(me.active):
+        return None
+    mime = _bench_named(game, me, "mime jr.")
+    if mime is not None:
+        return mime
+    # Mime cannot mill this turn. A doll takes the hit while the opponent sleeps.
+    # Lillie's goes first: its sentence puts it on the bottom of the deck later.
+    if game._no_prize_proxy(me.card(me.active.card_i)):
+        return None
+    doll = _bench_doll(game, me)
+    if doll is not None:
+        return doll
+    # Falling through would retreat into a face and give up the lock.
+    if active == "swablu":
+        return None
+    back = _bench_named(game, me, "swablu")
+    if back is not None:
+        return back
+    return None
+
+
 def _chosen_attack(game, me, foe, mon):
     if mon is None or _asleep(mon):
         return None
@@ -674,6 +1173,11 @@ def _chosen_attack(game, me, foe, mon):
             legal.append(atk)
     by_name = {atk.name.lower(): atk for atk in legal}
     name = card.name.lower()
+    if _playground(card):
+        # Pichu falls Asleep from its own sentence, so Sweet Sleeping Face covers it.
+        for atk in legal:
+            if any(eff.get("kind") == "playground" for eff in list(atk.effects or []) + list(parse_effects(atk.text or ""))):
+                return atk
     if name == "mime jr." and "sleepy lost" in by_name:
         return by_name["sleepy lost"]
     if name == "smoochum" and "energy antics" in by_name:
@@ -688,6 +1192,8 @@ def _chosen_attack(game, me, foe, mon):
         return by_name["junk hunt"]
     if name == "nincada" and "dig" in by_name:
         return by_name["dig"]
+    if name == "swablu" and "sing" in by_name:
+        return by_name["sing"]
     return None
 
 
@@ -729,15 +1235,22 @@ def _stadium_options(game, me) -> list[str]:
     cage_match = _cage_matchup(game, me)
     foe = _opponent(game, me)
     sleep_pending = _sleep_move_pending(game, me, foe)
+    sing = _forest_over_cage(game, me)
     options = []
-    if cage_match and "battle cage" not in hand and stadium != "battle cage" and _in_deck(me, "battle cage"):
+    if (
+        cage_match
+        and not sing
+        and "battle cage" not in hand
+        and stadium != "battle cage"
+        and _in_deck(me, "battle cage")
+    ):
         options.append("Battle Cage")
-    forest_blocked = cage_match and _cage_available(game, me)
+    forest_blocked = cage_match and _cage_available(game, me) and not sing
     if (
         not forest_blocked
         and "slumbering forest" not in hand
         and stadium != "slumbering forest"
-        and (sleep_pending or _face_asleep(game, me) or _face_in_play(game, me))
+        and (sleep_pending or _face_asleep(game, me) or _face_in_play(game, me) or sing)
     ):
         options.append("Slumbering Forest")
     cage_blocks_market = (spread or _hard(game, me)) and stadium == "battle cage"
@@ -770,9 +1283,26 @@ def _petrel_stadium(game, me) -> str | None:
     return name
 
 
+def _carrier_for_mime(me) -> bool:
+    """Mime Jr. is only in the discard pile, and Rescue Carrier is in the deck, not the hand."""
+    if any(me.card(mon.card_i).name.lower() == "mime jr." for mon in me.in_play()):
+        return False
+    hand = {me.card(i).name.lower() for i in me.hand}
+    if "mime jr." in hand or "rescue carrier" in hand:
+        return False
+    if not any(me.card(i).name.lower() == "mime jr." for i in me.discard):
+        return False
+    return _in_deck(me, "rescue carrier")
+
+
 def _spare_items(game, me, foe) -> list[str]:
     """Item half of Arven once a doll is already in hand."""
     prefer = []
+    ball = _swablu_ball(me) if _swablu_missing(game, me) and not _ball_in_hand(me) else None
+    if ball:
+        prefer.append(ball)
+    if _carrier_for_mime(me):
+        prefer.append("Rescue Carrier")
     if _wants_energy_search(game, me):
         prefer.append("Energy Search")
     if level_ball_name(game, me):
@@ -796,8 +1326,19 @@ def _spare_items(game, me, foe) -> list[str]:
 def _petrel_want(game, me, foe) -> str | None:
     """One Trainer. The hand keeps whichever Supporter was not played."""
     hand = {me.card(i).name.lower() for i in me.hand}
+    # Sing setup first: Swablu, then Slumbering Forest, then the Energy for Sing.
+    if _swablu_missing(game, me) and not _ball_in_hand(me):
+        ball = _swablu_ball(me)
+        if ball:
+            return ball
+    if _forest_missing(game, me) and _in_deck(me, "slumbering forest"):
+        return "Slumbering Forest"
+    if _swablu_unpaid(game, me) and "energy search" not in hand and _in_deck(me, "energy search"):
+        return "Energy Search"
     if _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck):
         return "doll"
+    if _carrier_for_mime(me):
+        return "Rescue Carrier"
     if (
         _wants_energy_search(game, me)
         and "energy search" not in hand
@@ -832,14 +1373,23 @@ def _petrel_want(game, me, foe) -> str | None:
 
 
 def _arven_score(game, me, foe) -> float:
-    """Added to the generic Supporter score. A doll in the hand outranks the mill."""
+    """Added to the generic Supporter score. A doll in the hand outranks the mill.
+
+    On the Sing line a ball for Swablu outranks the doll.
+    """
     doll = _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck)
     tool = _tool_name(game, me)
     spare = _spare_items(game, me, foe)
+    if _swablu_missing(game, me) and not _ball_in_hand(me) and _swablu_ball(me):
+        return 24
+    if _swablu_unpaid(game, me) and _in_deck(me, "energy search"):
+        return 23
     if doll:
         return 22
     if _wants_energy_search(game, me) and _in_deck(me, "energy search"):
         return 22
+    if _carrier_for_mime(me):
+        return 21
     if tool:
         return 12
     if spare:
@@ -873,8 +1423,14 @@ def _determination_score(game, me) -> float:
 
 def _petrel_score(game, me, foe) -> float:
     want = _petrel_want(game, me, foe)
+    if want in {"Buddy-Buddy Poffin", "Level Ball"}:
+        return 28
+    if want == "Slumbering Forest" and _forest_missing(game, me):
+        return 30
     if want == "doll":
         return 24
+    if want == "Rescue Carrier":
+        return 22
     if want == "Energy Search":
         return 20
     if want == "Puzzle of Time":
@@ -903,7 +1459,9 @@ def play_arven(game, me, foe) -> None:
     if tool:
         got = game._search(me, lambda c, tool=tool: c.name.lower() == tool.lower(), prefer=[tool], source="arven")
         found = got is not None or found
-    if _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck):
+    setup = _swablu_missing(game, me) and not _ball_in_hand(me) and _swablu_ball(me)
+    setup = setup or (_swablu_unpaid(game, me) and _in_deck(me, "energy search"))
+    if not setup and _need_doll(game, me) and any(_replayable_doll(game, me.card(i)) for i in me.deck):
         got = game._search(
             me,
             lambda c: _replayable_doll(game, c),
@@ -986,6 +1544,12 @@ def trainer_score(game, me, foe, card) -> float:
     if name == "slumbering forest":
         if stadium == name:
             return -8
+        # On the Sing line an Asleep attacker does not reach the damage, so Forest
+        # stays ahead of Battle Cage while a copy can still be played.
+        if _forest_over_cage(game, me):
+            if _sing_actor(game, me) is not None or _sleep_move_pending(game, me, foe):
+                return 36
+            return 28
         # Battle Cage keeps the slot against bench damage and Demolish.
         if _cage_matchup(game, me) and _cage_available(game, me):
             if stadium == "battle cage":
@@ -1003,6 +1567,8 @@ def trainer_score(game, me, foe, card) -> float:
     if name == "battle cage":
         if stadium == "battle cage":
             return -8
+        if _forest_over_cage(game, me):
+            return -12
         if spread or _hard(game, me):
             return 32
         if face_asleep:
@@ -1067,6 +1633,10 @@ def trainer_score(game, me, foe, card) -> float:
         have = "team rocket's handiwork" in discard
         return 13 if have else -6
     if name == "switch":
+        # Forest is 36 on this line. A doll play is 30. Switch has to land between
+        # them so the asleep attacker becomes Mime Jr. before another doll does.
+        if _sing_line(game, me) and switch_idx(game, me) is not None:
+            return 34
         return 26 if switch_idx(game, me) is not None else -20
     if name == "dark patch":
         energy = any(me.card(i).name.lower() == "darkness energy" for i in me.discard)
@@ -1095,6 +1665,13 @@ def choose_attack(game, me, foe):
 def promote_rank(game, player, index: int) -> tuple:
     mon = player.bench[index]
     card = player.card(mon.card_i)
+    if _sing_line(game, player):
+        foe_asleep = _foe_asleep(game, player)
+        awake = not _asleep(mon)
+        if foe_asleep and card.name.lower() == "mime jr." and awake:
+            return (-3, 0)
+        if card.name.lower() == "swablu" and awake:
+            return (-2, 0) if foe_asleep else (-3, 0)
     if (
         card.name.lower() == "sableye"
         and _can_pay(game, player, mon, "Junk Hunt")
@@ -1144,12 +1721,14 @@ PUZZLE_PREFER = (
     "mime jr.",
     "manaphy",
     "nincada",
+    "swablu",
 )
 
 
 def _puzzle_targets(game, me) -> list[int]:
     ranked = []
     forest_back = False
+    mime_back = False
     for i in me.discard:
         card_i = me.card(i)
         name = card_i.name.lower()
@@ -1160,10 +1739,18 @@ def _puzzle_targets(game, me) -> list[int]:
         rank = PUZZLE_PREFER.index(name) if name in PUZZLE_PREFER else 40
         if name == "energy search" and _wants_energy_search(game, me):
             rank = -1
+        if name == "mime jr." and not mime_back and _mime_missing(game, me):
+            # One Mime Jr. comes back first. The pair's other card keeps its place.
+            rank = -3
+            mime_back = True
         recoverable = next((option for option in _stadium_options(game, me) if _in_discard(me, option)), None)
         if recoverable and name == recoverable.lower():
-            if name == "slumbering forest" and game.stadium_owner is not me:
+            if name == "slumbering forest" and (
+                game.stadium_owner is not me
+                or (_forest_over_cage(game, me) and (game.stadium_name or "").lower() != name)
+            ):
                 # One Forest comes back ahead of the loop. The other copy keeps its place in the pair.
+                # On the Sing line it also comes back over our own Battle Cage.
                 if not forest_back:
                     rank = -2
                     forest_back = True

@@ -312,7 +312,7 @@ class Game:
         if strat.name == "doll":
             setup_proxy = any(self._setup_proxy(player.card(i)) for i in player.hand)
             limit = self._bench_limit(player) - (1 if setup_proxy else 0)
-            for card_i in sorted(remaining, key=lambda i: doll_ai.bench_prio(self, player.card(i))):
+            for card_i in sorted(remaining, key=lambda i: doll_ai.bench_prio(self, player, player.card(i))):
                 if len(player.bench) >= limit:
                     break
                 if not self._wants_in_play(player, player.card(card_i), strat):
@@ -1345,7 +1345,7 @@ class Game:
             if strat.name == "celebration":
                 return (self._celebration_bench_rank(name), -(card.hp or 0))
             if strat.name == "doll":
-                return doll_ai.bench_prio(self, card)
+                return doll_ai.bench_prio(self, me, card)
             if strat.name == "mill":
                 if name == "manaphy":
                     return (0, 0)
@@ -5109,7 +5109,9 @@ class Game:
         idx = self._switch_target_idx(me, who)
         if idx is None:
             idx = 0
-        me.active, me.bench[idx] = me.bench[idx], me.active
+        outgoing = me.active
+        me.active = me.bench[idx]
+        self._bench_outgoing(me, outgoing, idx)
 
     def _return_active_to_hand(self, me: Player) -> None:
         if not me.active:
@@ -6492,7 +6494,7 @@ class Game:
         if incoming is None:
             return False
         nxt = me.bench.pop(incoming)
-        me.bench.append(me.active)
+        self._bench_outgoing(me, me.active)
         me.active = nxt
         self._water_switch_used.add(who)
         self._bump("surfing_beach")
@@ -7422,6 +7424,7 @@ class Game:
         card_i = owner.deck.pop(0)
         owner.lost_zone.append(card_i)
         self._bump("sleepy_lost")
+        self._bump("sleepy_lost_" + ("a" if actor.name == "A" else "b"))
         self._log(f"{actor.name} puts {owner.card(card_i).name} in the Lost Zone")
 
     def _move_opponent_energy(self, foe: Player) -> None:
@@ -9137,7 +9140,7 @@ class Game:
             return
         idx = foe.bench.index(target)
         incoming = foe.bench.pop(idx)
-        foe.bench.append(foe.active)
+        self._bench_outgoing(foe, foe.active)
         foe.active = incoming
         self._bump("boss_orders")
         self._bump(f"boss_orders_{me.name.lower()}")
@@ -9335,11 +9338,14 @@ class Game:
         if count <= 0 or max_hp <= 0:
             return
         baby_order = ("igglybuff", "mime jr.", "budew", "elekid", "cleffa", "manaphy")
+        first = doll_ai.carrier_first(self, me) if self.strats[who].name == "doll" else None
 
         def rank(card_i: int) -> tuple:
             card = me.card(card_i)
             name = card.name.lower()
             hp = card.hp or 0
+            if first and name == first:
+                return (-1, 0, name)
             if self.strats[who].name in {"mew_baby", "baby"} and hp == 30:
                 idx = baby_order.index(name) if name in baby_order else len(baby_order)
                 return (0, idx, name)
@@ -11734,11 +11740,20 @@ class Game:
         if idx is None:
             return False
         incoming = me.bench.pop(idx)
-        me.bench.append(me.active)
+        self._bench_outgoing(me, me.active)
         me.active = incoming
         self._bump("switch")
         self._log(f"{me.name} Switch into {me.card(incoming.card_i).name}")
         return True
+
+    @staticmethod
+    def _bench_outgoing(owner: Player, mon: Pokemon, idx: int | None = None) -> None:
+        """The Active Pokémon goes to the Bench. A Benched Pokémon has no Special Conditions."""
+        mon.status = 0
+        if idx is None:
+            owner.bench.append(mon)
+        else:
+            owner.bench[idx] = mon
 
     def _do_retreat_into(self, me: Player, incoming_idx: int) -> bool:
         if not me.active or incoming_idx < 0 or incoming_idx >= len(me.bench):
@@ -11756,7 +11771,7 @@ class Game:
         for _ in range(cost):
             me.discard.append(me.active.energy.pop())
         incoming = me.bench.pop(incoming_idx)
-        me.bench.append(me.active)
+        self._bench_outgoing(me, me.active)
         me.active = incoming
         me.retreated = True
         self._bump("retreat")
@@ -13001,7 +13016,7 @@ class Game:
         idx = foe.bench.index(pick)
         outgoing = foe.active
         foe.active = foe.bench.pop(idx)
-        foe.bench.append(outgoing)
+        self._bench_outgoing(foe, outgoing)
         self._bump("glittering_star")
         self._log(f"Glittering Star Pattern gusts {foe.card(foe.active.card_i).name}")
         return True
