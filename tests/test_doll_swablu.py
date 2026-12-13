@@ -396,6 +396,8 @@ def test_swablu_waits_in_hand_until_the_turn_it_sings():
     swablu = next(me.card(i) for i in me.hand if me.card(i).name == "Swablu")
     me.active.status |= ST_ASLEEP
     assert not wants_pokemon(game, me, swablu)
+    me.bench.clear()
+    assert not wants_pokemon(game, me, swablu)
 
     me.hand.append(_take(me, "Switch", set(me.hand) | {me.active.card_i}))
     assert wants_pokemon(game, me, swablu)

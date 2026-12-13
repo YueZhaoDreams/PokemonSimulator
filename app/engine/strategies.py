@@ -915,6 +915,7 @@ STRATEGY_LIBRARY = {
             "While no Mime Jr. is in play or in hand and one is in the discard, Rescue Carrier takes it first, "
             "Arven and Petrel find Rescue Carrier, and a Puzzle of Time pair takes it first. "
             "With three or fewer Pokémon in play, every Basic Pokémon in hand is benched, past the copy caps. "
+            "The caps return once a fourth Pokémon is in play. Swablu still waits for the turn it sings. "
             "Battle Cage stays up against spread instead of covering it with Slumbering Forest. "
             "Junk Hunt retrieves Item dolls and skips Snorlax Doll. "
             "Life Dew is the single prize-cut tool. Cleffa is the HeartGold & SoulSilver Eeeeeeek print. "

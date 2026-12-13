@@ -56,6 +56,8 @@ Rescue Carrier takes it first, Arven and Petrel find Rescue Carrier, and a
 Puzzle of Time pair takes it first.
 With three or fewer Pokémon in play, every Basic Pokémon in hand is benched.
 Losing the board ends the game, so the copy caps and the Demolish holds wait.
+The check runs again after each one is benched, so the caps return once four
+are in play. Swablu still waits for the turn it sings.
 """
 
 from __future__ import annotations
@@ -423,6 +425,9 @@ def _last_stand(game, player) -> bool:
 def wants_pokemon(game, player, card) -> bool:
     name = card.name.lower()
     copies = game._count_named_in_play(player, card.name)
+    # Swablu waits for the turn it sings, even while the board is thin.
+    if name == "swablu":
+        return _drop_swablu_now(game, player)
     if card.is_pokemon and card.is_basic and _last_stand(game, player):
         return True
     if _sleepy_voice(card):
@@ -445,8 +450,6 @@ def wants_pokemon(game, player, card) -> bool:
             return False
         shed = any(player.card(mon.card_i).name.lower() == "shedinja" for mon in player.in_play())
         return copies < 1 and not shed and _dolls_in_play(game, player) >= 2
-    if name == "swablu":
-        return _drop_swablu_now(game, player)
     return False
 
 
