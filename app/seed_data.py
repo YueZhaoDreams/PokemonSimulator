@@ -1379,6 +1379,15 @@ _register(
 )
 _register(_trn("Beach Court", "stadium", "The Retreat Cost of each Basic Pokémon in play (both yours and your opponent's) is Colorless less."))
 _register(_trn("Arven", "supporter", "Search your deck for an Item card and a Pokémon Tool card, reveal them, and put them into your hand. Then, shuffle your deck."))
+# Crimson Invasion 95. The last sentence blanks the effect unless this Supporter was played from the hand.
+_register(
+    _trn(
+        "Gladion",
+        "supporter",
+        "Look at your face-down Prize cards and put 1 of them into your hand. Then, shuffle this Gladion into your remaining Prize cards and put them back face down. If you didn't play this Gladion from your hand, it does nothing.",
+        catalog_id="sm4-95",
+    )
+)
 _register(
     _trn(
         "Acerola",

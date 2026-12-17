@@ -2601,7 +2601,15 @@ class Game:
         attached = self._energy_pool(me, me.active)
         return any(atk.damage >= min_damage and can_pay_energy(attached, atk.cost) for atk in card.attacks)
 
-    def _resolve_trainer(self, me: Player, foe: Player, card: Card, who: str = "a", card_i: int | None = None) -> None:
+    def _resolve_trainer(
+        self,
+        me: Player,
+        foe: Player,
+        card: Card,
+        who: str = "a",
+        card_i: int | None = None,
+        played_from_hand: bool = True,
+    ) -> None:
         name = card.name.lower()
         if name == "hop":
             amount = 0
@@ -2905,7 +2913,9 @@ class Game:
         else:
             handled = False
             for eff in parse_trainer_effects(card.text or ""):
-                self._resolve_parsed_trainer(me, foe, who, card, card_i, eff)
+                self._resolve_parsed_trainer(
+                    me, foe, who, card, card_i, eff, played_from_hand=played_from_hand
+                )
                 handled = True
             if not handled:
                 self._draw(me, 1)
@@ -7754,6 +7764,72 @@ class Game:
         else:
             self._bump("hisuian_heavy_ball_miss")
         self.rng.shuffle(me.prizes)
+
+    def _gladion(
+        self,
+        me: Player,
+        who: str,
+        card_i: int | None,
+        eff: dict,
+        played_from_hand: bool,
+    ) -> None:
+        """Put the printed count of prizes into the hand, then shuffle this card into the rest.
+
+        The count is the effect dict. The last sentence does nothing when this card
+        was not played from the hand. Doll's score picks which prize; the same turn
+        plays whatever came to the hand.
+        """
+        side = me.name.lower()
+        if eff.get("from_hand_only") and not played_from_hand:
+            self._bump("gladion_not_from_hand")
+            self._bump(f"gladion_not_from_hand_{side}")
+            return
+        count = int(eff.get("count") or 0)
+        foe = self.players["b" if who == "a" else "a"]
+
+        def _miss() -> None:
+            self._bump("gladion_miss")
+            self._bump(f"gladion_miss_{side}")
+
+        if count <= 0 or card_i is None:
+            _miss()
+            return
+        picked: list[int] = []
+        for _ in range(count):
+            choice = doll_ai.gladion_prize(self, me, foe)
+            if choice is None or choice not in me.prizes:
+                break
+            me.prizes.remove(choice)
+            me.hand.append(choice)
+            picked.append(choice)
+        if len(picked) < count:
+            for choice in picked:
+                if choice in me.hand:
+                    me.hand.remove(choice)
+                me.prizes.append(choice)
+            _miss()
+            return
+        for zone in (me.discard, me.hand, me.deck, me.lost_zone):
+            if card_i in zone:
+                zone.remove(card_i)
+                break
+        else:
+            for choice in picked:
+                if choice in me.hand:
+                    me.hand.remove(choice)
+                me.prizes.append(choice)
+            _miss()
+            return
+        me.prizes.append(card_i)
+        self.rng.shuffle(me.prizes)
+        self._bump("gladion")
+        self._bump(f"gladion_{side}")
+        names = []
+        for choice in picked:
+            name = me.card(choice).name
+            names.append(name)
+            self._bump(f"gladion_into_{side}:{name}")
+        self._log(f"{me.name} Gladion takes {', '.join(names)}")
 
     def _heavy_ball_basic(self, me: Player, who: str) -> int | None:
         if self.strats[who].name == "roast":
@@ -17953,6 +18029,7 @@ class Game:
         card: Card,
         card_i: int | None,
         eff: dict,
+        played_from_hand: bool = True,
     ) -> None:
         kind = eff.get("kind")
         if kind == "puzzle_of_time":
@@ -18023,6 +18100,8 @@ class Game:
             self._level_ball(me, who, int(eff.get("max_hp") or 0))
         elif kind == "hisuian_heavy_ball":
             self._hisuian_heavy_ball(me, who, card_i)
+        elif kind == "gladion":
+            self._gladion(me, who, card_i, eff, played_from_hand)
         elif kind == "search_basic_stage1_stage2":
             self._dawn(me, who)
         elif kind == "search_evolution_pokemon":

@@ -1,0 +1,251 @@
+"""Gladion on Doll. Crimson Invasion 95.
+
+The printed sentence looks at the face-down Prize cards, puts 1 into the hand,
+shuffles Gladion into the prizes that remain, and does nothing when Gladion
+was not played from the hand. Doll takes Life Dew first, then a Pokémon whose
+copies are all in the prizes, then Slumbering Forest. The same turn plays the
+card that came to hand.
+"""
+
+from random import Random
+
+from app.engine.doll import gladion_prize, gladion_score
+from app.engine.effects import parse_trainer_effects
+from app.engine.game import Game, Pokemon
+from app.engine.models import standard_60_rules
+from app.engine.strategies import StrategySpec
+from app.seed_data import fallback_named
+
+GLADION = (
+    "Look at your face-down Prize cards and put 1 of them into your hand. "
+    "Then, shuffle this Gladion into your remaining Prize cards and put them back face down. "
+    "If you didn't play this Gladion from your hand, it does nothing."
+)
+
+
+class _Rng:
+    def __init__(self) -> None:
+        self.shuffles = 0
+        self._rng = Random(1)
+
+    def random(self) -> float:
+        return self._rng.random()
+
+    def shuffle(self, seq) -> None:
+        self.shuffles += 1
+        self._rng.shuffle(seq)
+
+    def randint(self, a: int, b: int) -> int:
+        return self._rng.randint(a, b)
+
+
+def _cards(*names: str):
+    out = [fallback_named(name) for name in names]
+    while len(out) < 60:
+        out.append(fallback_named("Darkness Energy"))
+    return out
+
+
+def _game(strat_b: str = "mill") -> Game:
+    pile = _cards(
+        "Sableye",
+        "Gladion",
+        "Life Dew",
+        "Mime Jr.",
+        "Slumbering Forest",
+        "Lillie's Poké Doll",
+        "Lillie's Poké Doll",
+        "Team Rocket's Handiwork",
+        "Puzzle of Time",
+        "Darkness Energy",
+    )
+    # The padded Darkness Energy names collide with the one named above.
+    # Swap the Call of Legends Mime Jr. in so Sweet Sleeping Face is the print.
+    for i, card in enumerate(pile):
+        if card.name == "Mime Jr.":
+            pile[i] = fallback_named("mime jr. col")
+            break
+    return Game(
+        pile,
+        _cards("Sableye"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict(strat_b),
+        Random(1),
+    )
+
+
+def _take(game: Game, who: str, name: str, used: set[int]) -> int:
+    player = game.players[who]
+    for i, card in enumerate(player.cards):
+        if i in used or card.name != name:
+            continue
+        used.add(i)
+        return i
+    raise AssertionError(name)
+
+
+def _seat(game: Game, who: str, *, active: str, hand: list[str], deck: list[str], prizes: list[str]):
+    used: set[int] = set()
+    player = game.players[who]
+    player.active = Pokemon(card_i=_take(game, who, active, used))
+    player.bench = []
+    player.hand = [_take(game, who, name, used) for name in hand]
+    player.deck = [_take(game, who, name, used) for name in deck]
+    player.discard = []
+    player.prizes = [_take(game, who, name, used) for name in prizes]
+    player.supporter_used = False
+    return player
+
+
+def _names(game: Game, who: str, idxs) -> list[str]:
+    player = game.players[who]
+    return [player.card(i).name for i in idxs]
+
+
+def test_printed_sentence_parses_the_count_and_the_hand_clause():
+    card = fallback_named("Gladion")
+    assert card.text == GLADION
+    assert card.is_supporter
+    assert parse_trainer_effects(card.text) == [
+        {"kind": "gladion", "count": 1, "from_hand_only": True}
+    ]
+
+
+def test_life_dew_comes_out_of_prizes_and_attaches():
+    game = _game()
+    game.rng = _Rng()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+        prizes=["Life Dew", "Puzzle of Time", "Darkness Energy"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert me.active.tool is not None
+    assert me.card(me.active.tool).name == "Life Dew"
+    assert "Life Dew" not in _names(game, "a", me.prizes)
+    assert "Gladion" in _names(game, "a", me.prizes)
+    assert len(me.prizes) == 3
+    assert game.events.get("gladion") == 1
+    assert game.events.get("gladion_into_a:Life Dew") == 1
+    assert game.rng.shuffles == 1
+
+
+def test_life_dew_outranks_a_pokemon_that_is_entirely_in_the_prizes():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+        prizes=["Life Dew", "Mime Jr.", "Puzzle of Time"],
+    )
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[0]
+    game._play_trainers(me, game.players["b"], "a")
+    assert me.card(me.active.tool).name == "Life Dew"
+    assert "Mime Jr." in _names(game, "a", me.prizes)
+
+
+def test_a_fully_prized_pokemon_is_benched_ahead_of_forest():
+    game = _game("mill")
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+        prizes=["Slumbering Forest", "Mime Jr.", "Puzzle of Time"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    game._play_basics(me)
+    assert any(me.card(mon.card_i).name == "Mime Jr." for mon in me.in_play())
+    assert "Slumbering Forest" in _names(game, "a", me.prizes)
+    assert game.events.get("gladion_into_a:Mime Jr.") == 1
+
+
+def test_forest_is_played_the_same_turn_when_it_is_the_prize():
+    game = _game("mill")
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Lillie's Poké Doll", "Sableye"],
+        prizes=["Slumbering Forest", "Puzzle of Time", "Darkness Energy"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.stadium_name == "Slumbering Forest"
+    assert "Gladion" in _names(game, "a", me.prizes)
+    assert game.events.get("gladion_into_a:Slumbering Forest") == 1
+
+
+def test_a_duplicate_prize_does_not_spend_the_supporter():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion", "Team Rocket's Handiwork"],
+        deck=["Darkness Energy", "Lillie's Poké Doll", "Life Dew"],
+        prizes=["Darkness Energy", "Lillie's Poké Doll", "Puzzle of Time"],
+    )
+    assert gladion_score(game, me, game.players["b"]) < 0
+    game._play_trainers(me, game.players["b"], "a")
+    assert "Gladion" in _names(game, "a", me.hand)
+    assert "Team Rocket's Handiwork" not in _names(game, "a", me.hand)
+    assert game.events.get("gladion", 0) == 0
+
+
+def test_not_from_hand_does_nothing():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Lillie's Poké Doll"],
+        deck=["Darkness Energy"],
+        prizes=["Life Dew", "Mime Jr.", "Puzzle of Time"],
+    )
+    used = set(me.hand) | set(me.deck) | set(me.prizes) | {me.active.card_i}
+    gladion = next(i for i, card in enumerate(me.cards) if card.name == "Gladion" and i not in used)
+    me.discard = [gladion]
+    before = list(me.prizes)
+    eff = parse_trainer_effects(GLADION)[0]
+    game._resolve_parsed_trainer(
+        me, game.players["b"], "a", me.card(gladion), gladion, eff, played_from_hand=False
+    )
+    assert me.prizes == before
+    assert me.discard == [gladion]
+    assert game.events.get("gladion_not_from_hand") == 1
+    assert game.events.get("gladion", 0) == 0
+
+
+def test_the_count_comes_from_the_effect_not_a_hardcoded_one():
+    game = _game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=[],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+        prizes=["Life Dew", "Mime Jr.", "Puzzle of Time"],
+    )
+    used = set(me.deck) | set(me.prizes) | {me.active.card_i}
+    gladion = next(i for i, card in enumerate(me.cards) if card.name == "Gladion" and i not in used)
+    me.discard = [gladion]
+    game._gladion(
+        me,
+        "a",
+        gladion,
+        {"kind": "gladion", "count": 2, "from_hand_only": True},
+        True,
+    )
+    taken = set(_names(game, "a", me.hand))
+    assert taken == {"Life Dew", "Mime Jr."}
+    assert "Gladion" in _names(game, "a", me.prizes)
+    assert len(me.prizes) == 2
+    assert game.events.get("gladion") == 1

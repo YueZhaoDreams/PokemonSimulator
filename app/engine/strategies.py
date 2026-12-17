@@ -955,6 +955,12 @@ STRATEGY_LIBRARY = {
             "Black Market is played for a Sableye that has, or can attach, Darkness Energy. "
             "It does not replace Battle Cage against spread, or Slumbering Forest while a face is Asleep. "
             "With Black Market in play, Life Dew stays off Sableye. "
+            "Gladion looks at the face-down Prize cards, puts one into the hand, and is shuffled into the rest. "
+            "Doll takes Life Dew when that one copy is prized, then a Pokémon whose copies are all prized, "
+            "then Slumbering Forest when that stadium is not already reachable. "
+            "A Darkness Energy, a replayable doll, Battle Cage, Energy Search, Cursed Shovel, "
+            "a Puzzle of Time that completes a pair, Switch, or Handiwork is next, and only when no copy is reachable. "
+            "The card that comes to hand is played by the same turn. "
             "The measured pilot is this spec. The deck does not select it by itself."
         ),
         prefer_damage=0.2,
