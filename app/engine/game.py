@@ -1835,20 +1835,28 @@ class Game:
                 # when Terapagos ex needs the bench spot.
                 self._forced_bounce_target = self._mew_penny_target(me, foe) or self._mew_tera_slot_bounce(me)
                 forced_bounce = True
-            elif strat.name == "kecleon" and self._is_bounce_supporter(card):
+            elif strat.name == "kecleon" and (
+                self._is_bounce_supporter(card) or self._is_scoop_net(card)
+            ):
                 # Penny: "Put 1 of your Basic Pokémon and all attached cards into your hand."
                 # Scoop Up Cyclone: "Put 1 of your Pokémon and all attached cards into your hand."
+                # Scoop Up Net: "Put 1 of your Pokémon that isn't a Pokémon V or a Pokémon-GX
+                # into your hand. (Discard all attached cards.)"
                 # Hoopa-EX comes back so Scoundrel Ring can search again. Jirachi-EX comes
                 # back so Stellar Guidance can search a Supporter. Penny then takes a
                 # damaged Basic. Cyclone takes a damaged Pokémon that is not Basic.
+                # Net uses that same replay order and discards the attached cards.
                 effects = parse_trainer_effects(card.text or "")
-                any_pokemon = any(
-                    eff.get("kind") == "return_pokemon_to_hand" and not eff.get("basic_only")
-                    for eff in effects
-                )
-                self._forced_bounce_target = (
-                    self._kecleon_cyclone_target(me) if any_pokemon else self._kecleon_penny_target(me)
-                )
+                if any(eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in effects):
+                    self._forced_bounce_target = self._kecleon_net_target(me)
+                else:
+                    any_pokemon = any(
+                        eff.get("kind") == "return_pokemon_to_hand" and not eff.get("basic_only")
+                        for eff in effects
+                    )
+                    self._forced_bounce_target = (
+                        self._kecleon_cyclone_target(me) if any_pokemon else self._kecleon_penny_target(me)
+                    )
                 forced_bounce = True
             try:
                 self._resolve_trainer(me, foe, card, who=who, card_i=found)
@@ -4809,6 +4817,14 @@ class Game:
         if name == "teammates":
             return 40.0 if ko else -50.0
         if name == "arven":
+            # Finding Scoop Up Net also finds a Tool, and the Item does not spend
+            # the Supporter the way Penny does. Above Penny, below Teammates.
+            if (
+                "scoop up net" in deck_names
+                and "scoop up net" not in hand_names
+                and self._kecleon_net_target(me) is not None
+            ):
+                return 28.0
             return 22.0
         if "boss" in name:
             return -30.0 if ko else (6.0 if foe.bench else -8.0)
@@ -4874,6 +4890,9 @@ class Game:
             # Item, so it does not spend the Supporter. Above Arven when the
             # printed line has a Pokémon to return.
             return 30.0 if self._kecleon_cyclone_target(me) is not None else -20.0
+        if any(eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")):
+            # Item. Same replay as Cyclone, and the attached cards go to the discard.
+            return 30.0 if self._kecleon_net_target(me) is not None else -20.0
         if name == "energy retrieval":
             basics = sum(1 for i in me.discard if is_basic_energy(me.card(i)))
             return 10.0 if basics else -15.0
@@ -4958,6 +4977,22 @@ class Game:
 
         return max(damaged, key=lambda mon: (adds(mon), mon.damage))
 
+    def _is_scoop_net(self, card: Card) -> bool:
+        return any(
+            eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")
+        )
+
+    def _kecleon_net_target(self, me: Player) -> Pokemon | None:
+        """Scoop Up Net returns one non-V, non-GX Pokémon and discards its attachments.
+
+        Replay Hoopa-EX while another Pokémon-EX is in the deck, then Jirachi-EX
+        while a Supporter is in the deck. That is the same order as Scoop Up Cyclone.
+        """
+        target = self._kecleon_cyclone_target(me)
+        if target is None or not self._scoop_legal(me.card(target.card_i)):
+            return None
+        return target
+
     def _jirachi_supporter_prefer(self, me: Player, foe: Player) -> list[str]:
         """Stellar Guidance picks the Supporter the board can play."""
         deck = {me.card(i).name.lower() for i in me.deck}
@@ -4972,6 +5007,14 @@ class Game:
             add("VS Seeker")
         if me.ko_since_opp_turn:
             add("Teammates")
+        # Arven finds Scoop Up Net and a Tool. Penny finds neither, and it spends
+        # the same Supporter. Prefer Arven while the Net is still in the deck.
+        if (
+            "scoop up net" in deck
+            and "scoop up net" not in {me.card(i).name.lower() for i in me.hand}
+            and self._kecleon_net_target(me) is not None
+        ):
+            add("Arven")
         if self._kecleon_penny_target(me) is not None and not me.supporter_used:
             add("Penny")
         add("Arven")
@@ -12771,20 +12814,25 @@ class Game:
             )
             tool_prefer = ["Counter Gain", "Rescue Scarf"] if scarf_on else ["Rescue Scarf", "Counter Gain"]
             self._search(me, self._is_tool_card, prefer=tool_prefer, source="arven")
+            item_prefer = [
+                "Energy Loto",
+                "Poké Radar",
+                "Nest Ball",
+                "VS Seeker",
+                "Switch",
+                "Energy Retrieval",
+                "Special Charge",
+                "Battle Compressor",
+                "Ultra Ball",
+            ]
+            if self._kecleon_net_target(me) is not None and any(
+                me.card(i).name.lower() == "scoop up net" for i in me.deck
+            ):
+                item_prefer = ["Scoop Up Net", *item_prefer]
             self._search(
                 me,
                 lambda c: c.is_item and not self._is_tool_card(c),
-                prefer=[
-                    "Energy Loto",
-                    "Poké Radar",
-                    "Nest Ball",
-                    "VS Seeker",
-                    "Switch",
-                    "Energy Retrieval",
-                    "Special Charge",
-                    "Battle Compressor",
-                    "Ultra Ball",
-                ],
+                prefer=item_prefer,
                 source="arven",
             )
             self._bump("arven")
@@ -18156,7 +18204,17 @@ class Game:
             self._log(f"{me.name} Puzzle retrieves {me.card(card_i).name}")
 
     def _scoop_up_net(self, me: Player, who: str) -> None:
-        target = self._enriching_on_scoopable(me)
+        target = None
+        prefer = self._forced_bounce_target
+        if (
+            prefer is not None
+            and prefer in me.in_play()
+            and self._scoop_legal(me.card(prefer.card_i))
+            and len(me.in_play()) >= 2
+        ):
+            target = prefer
+        if target is None:
+            target = self._enriching_on_scoopable(me)
         if target is None:
             for mon in list(me.in_play()):
                 card = me.card(mon.card_i)
