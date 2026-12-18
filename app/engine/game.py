@@ -7835,6 +7835,26 @@ class Game:
             names.append(name)
             self._bump(f"gladion_into_{side}:{name}")
         self._log(f"{me.name} Gladion takes {', '.join(names)}")
+        # The trainer loop is still going. Bench a Basic now, while the spot
+        # this choice required is still open.
+        strat = self.strats[who]
+        for choice in picked:
+            if choice not in me.hand:
+                continue
+            card = me.card(choice)
+            if not self._is_playable_pokemon(card) or not self._wants_in_play(me, card, strat):
+                continue
+            if me.active is None:
+                me.hand.remove(choice)
+                me.active = Pokemon(card_i=choice, played_turn=self.turn)
+                self._bump(f"saw_play:{card.name}")
+                self._log(f"{me.name} promotes {card.name}")
+            elif self._bench_room_for(me, card):
+                me.hand.remove(choice)
+                me.bench.append(Pokemon(card_i=choice, played_turn=self.turn))
+                self._bump(f"saw_play:{card.name}")
+                self._log(f"{me.name} benches {card.name}")
+                self._on_benched(me, me.bench[-1], from_hand=True)
 
     def _heavy_ball_basic(self, me: Player, who: str) -> int | None:
         if self.strats[who].name == "roast":

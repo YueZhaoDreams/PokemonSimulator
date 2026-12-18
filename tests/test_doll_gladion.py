@@ -285,6 +285,39 @@ def test_a_prized_puzzle_completes_the_pair():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_a_prized_basic_is_benched_before_a_later_doll_takes_the_spot():
+    pile = _cards(
+        "Sableye",
+        "Gladion",
+        "Mime Jr.",
+        "Slumbering Forest",
+        "Lillie's Poké Doll",
+        "Manaphy",
+        "Igglybuff",
+        "Nincada",
+        "Shedinja",
+    )
+    game = _game("mill")
+    game.players["a"].cards = pile
+    for i, card in enumerate(game.players["a"].cards):
+        if card.name == "Mime Jr.":
+            game.players["a"].cards[i] = fallback_named("mime jr. col")
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion", "Lillie's Poké Doll"],
+        deck=["Darkness Energy"],
+        prizes=["Mime Jr.", "Slumbering Forest"],
+    )
+    used = {me.active.card_i, *me.hand, *me.deck, *me.prizes}
+    for name in ("Manaphy", "Igglybuff", "Nincada", "Shedinja"):
+        me.bench.append(Pokemon(card_i=_take(game, "a", name, used), played_turn=0))
+    game._play_trainers(me, game.players["b"], "a")
+    assert any(me.card(mon.card_i).name == "Mime Jr." for mon in me.bench)
+    assert "Lillie's Poké Doll" in _names(game, "a", me.hand)
+
+
 def test_a_prized_swablu_stays_when_this_turn_will_not_bench_it():
     pile = _cards("Swablu", "Gladion", "Slumbering Forest", "Mime Jr.", "Sableye")
     game = _game("mill")
@@ -381,8 +414,8 @@ def test_the_count_comes_from_the_effect_not_a_hardcoded_one():
         {"kind": "gladion", "count": 2, "from_hand_only": True},
         True,
     )
-    taken = set(_names(game, "a", me.hand))
-    assert taken == {"Life Dew", "Mime Jr."}
+    assert set(_names(game, "a", me.hand)) == {"Life Dew"}
+    assert any(me.card(mon.card_i).name == "Mime Jr." for mon in me.bench)
     assert "Gladion" in _names(game, "a", me.prizes)
     assert len(me.prizes) == 2
     assert game.events.get("gladion") == 1
