@@ -167,6 +167,62 @@ def test_a_fully_prized_pokemon_is_benched_ahead_of_forest():
     assert game.events.get("gladion_into_a:Mime Jr.") == 1
 
 
+def test_prized_forest_comes_out_over_battle_cage_when_swablu_can_sing():
+    pile = _cards(
+        "Swablu",
+        "Gladion",
+        "Battle Cage",
+        "Slumbering Forest",
+        "Team Rocket's Handiwork",
+        "Darkness Energy",
+    )
+    game = Game(
+        pile,
+        _cards("Boss's Orders"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict("nuzzle"),
+        Random(1),
+    )
+    me = _seat(
+        game,
+        "a",
+        active="Swablu",
+        hand=["Gladion", "Battle Cage"],
+        deck=["Darkness Energy"],
+        prizes=["Slumbering Forest", "Team Rocket's Handiwork", "Darkness Energy"],
+    )
+    me.active.energy.append(me.deck.pop())
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[0]
+
+
+def test_prized_forest_stays_when_battle_cage_is_up_and_swablu_cannot_sing():
+    pile = _cards(
+        "Swablu",
+        "Gladion",
+        "Battle Cage",
+        "Slumbering Forest",
+        "Team Rocket's Handiwork",
+    )
+    game = Game(
+        pile,
+        _cards("Boss's Orders"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict("nuzzle"),
+        Random(1),
+    )
+    me = _seat(
+        game,
+        "a",
+        active="Swablu",
+        hand=["Gladion", "Battle Cage"],
+        deck=["Darkness Energy"],
+        prizes=["Slumbering Forest", "Team Rocket's Handiwork", "Darkness Energy"],
+    )
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
+
+
 def test_forest_is_played_the_same_turn_when_it_is_the_prize():
     game = _game("mill")
     me = _seat(

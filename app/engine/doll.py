@@ -1557,12 +1557,17 @@ def _reachable(game, me, name: str) -> bool:
 
 
 def _forest_wanted(game, me) -> bool:
-    """Slumbering Forest is the sleep stadium. A cage matchup keeps Battle Cage."""
+    """Slumbering Forest is the sleep stadium.
+
+    A cage matchup keeps Battle Cage unless Swablu can pay Sing. This copy may
+    be the one in the prizes, so the check does not require a Forest that is
+    already in hand or in the deck.
+    """
     if not _cage_matchup(game, me):
         return True
     if _forest_over_cage(game, me):
         return True
-    if not _sing_line(game, me) or _cage_available(game, me):
+    if not _sing_line(game, me):
         return False
     return _swablu_controls(game, me)
 
