@@ -366,6 +366,75 @@ def test_forest_is_played_the_same_turn_when_it_is_the_prize():
     assert game.events.get("gladion_into_a:Slumbering Forest") == 1
 
 
+def _cage_game() -> Game:
+    pile = _cards(
+        "Sableye",
+        "Team Rocket's Petrel",
+        "Lillie's Poké Doll",
+        "Battle Cage",
+        "Team Rocket's Handiwork",
+        "Life Dew",
+        "Puzzle of Time",
+        "Gladion",
+    )
+    return Game(
+        pile,
+        _cards("Boss's Orders"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict("phantom"),
+        Random(1),
+    )
+
+
+def test_petrel_takes_battle_cage_when_gladion_only_finds_a_key_card():
+    game = _cage_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Team Rocket's Petrel", "Lillie's Poké Doll", "Gladion"],
+        deck=["Battle Cage"],
+        prizes=["Team Rocket's Handiwork", "Darkness Energy"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("petrel_into:Battle Cage") == 1
+    assert game.stadium_name == "Battle Cage"
+    assert "Gladion" in _names(game, "a", me.hand)
+
+
+def test_gladion_still_takes_life_dew_ahead_of_petrels_battle_cage():
+    game = _cage_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Team Rocket's Petrel", "Lillie's Poké Doll", "Gladion"],
+        deck=["Battle Cage"],
+        prizes=["Life Dew", "Team Rocket's Handiwork"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert me.active.tool is not None
+    assert me.card(me.active.tool).name == "Life Dew"
+    assert "Team Rocket's Petrel" in _names(game, "a", me.hand)
+    assert game.stadium_name != "Battle Cage"
+
+
+def test_gladion_still_plays_a_key_card_when_it_is_the_only_supporter():
+    game = _cage_game()
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion", "Lillie's Poké Doll"],
+        deck=["Battle Cage"],
+        prizes=["Team Rocket's Handiwork", "Puzzle of Time"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("gladion_into_a:Team Rocket's Handiwork") == 1
+    assert "Team Rocket's Handiwork" in _names(game, "a", me.hand)
+
+
 def test_a_duplicate_prize_does_not_spend_the_supporter():
     game = _game()
     me = _seat(

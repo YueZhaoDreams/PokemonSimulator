@@ -1684,12 +1684,18 @@ def gladion_prize(game, me, foe, pool: list[int] | None = None) -> int | None:
 
 
 def gladion_score(game, me, foe) -> float:
-    """Play Gladion when the best prize is a key card. A duplicate is not."""
+    """Play Gladion when the best prize is a key card. A duplicate is not.
+
+    A key prize sits just under Petrel's Battle Cage search. Life Dew, a
+    Pokémon this turn will play, and Slumbering Forest stay above that search.
+    """
     if not me.prizes:
         return -30.0
     best = max(_prize_need(game, me, foe, me.card(i), i)[0] for i in me.prizes)
     if best < GLADION_PLAY:
         return -16.0
+    if best == GLADION_KEY:
+        return float(GLADION_KEY - 1)
     return float(best)
 
 
