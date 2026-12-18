@@ -85,7 +85,7 @@ WORKERS = int(os.environ.get("DOLL_GLADION_WORKERS", str(os.cpu_count() or 2)))
 INCOMING = "Gladion"
 COPY_CAP = 4
 SUBJECT = "doll"
-ENGINE_TAG = "gladion-cri95-key"
+ENGINE_TAG = "gladion-cri95-snorlax-all"
 GLADION = (
     "Look at your face-down Prize cards and put 1 of them into your hand. "
     "Then, shuffle this Gladion into your remaining Prize cards and put them back face down. "

@@ -909,7 +909,7 @@ STRATEGY_LIBRARY = {
         description=(
             "Doll lock. Go first. Item dolls are played from the hand onto an open Bench. "
             "Level Ball puts a Pokémon of at most the HP in its sentence into the hand, including Shedinja. "
-            "One Snorlax Doll is benched during setup. "
+            "Each Snorlax Doll in the opening hand is benched during setup. "
             "Sweet Sleeping Face stays at two, and none against Demolish. Pichu does not count toward it. "
             "Pichu's Playground is used while the deck holds two or more Basics this list wants and the Bench has room. "
             "While no Mime Jr. is in play or in hand and one is in the discard, Rescue Carrier takes it first, "

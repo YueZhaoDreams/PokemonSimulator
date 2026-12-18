@@ -341,11 +341,15 @@ def test_doll_goes_first_even_when_the_caller_says_otherwise():
     assert both.first == "a"
 
 
-def test_doll_opening_benches_one_snorlax_doll():
+def test_doll_opening_benches_every_snorlax_doll():
     cards = [fallback_named("Darkness Energy")] * 60
-    cards[59] = fallback_named("cleffa hgss")
+    cards[59] = fallback_named("mime jr. col")
     cards[58] = fallback_named("Snorlax Doll")
     cards[57] = fallback_named("Snorlax Doll")
+    cards[56] = fallback_named("Manaphy")
+    cards[55] = fallback_named("igglybuff sleepy")
+    cards[54] = fallback_named("cleffa hgss")
+    cards[53] = fallback_named("Sableye")
     game = Game(
         cards,
         list(cards),
@@ -355,9 +359,12 @@ def test_doll_opening_benches_one_snorlax_doll():
         _Still(0),
     )
     me = game.players["a"]
-    assert me.card(me.active.card_i).name == "Cleffa"
-    assert [me.card(mon.card_i).name for mon in me.bench] == ["Snorlax Doll"]
-    assert sum(1 for i in me.hand if me.card(i).name == "Snorlax Doll") == 1
+    bench = [me.card(mon.card_i).name for mon in me.bench]
+    assert me.card(me.active.card_i).name == "Mime Jr."
+    assert bench.count("Snorlax Doll") == 2
+    assert len(bench) == 5
+    assert sum(1 for i in me.hand if me.card(i).name == "Snorlax Doll") == 0
+    assert me.card(me.hand[0]).name == "Sableye"
 
 
 def test_eeeeeeek_shuffles_then_draws_once():

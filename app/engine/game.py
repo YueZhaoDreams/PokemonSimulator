@@ -295,9 +295,8 @@ class Game:
                     return (3, 0)
                 return (4, 0)
 
-            # Snorlax Doll is only played while setting up. Leave it one Bench spot.
-            setup_proxy = any(self._setup_proxy(player.card(i)) for i in player.hand)
-            limit = self._bench_limit(player) - (1 if setup_proxy else 0)
+            # Each Snorlax Doll in hand may enter only during setup, so hold a spot per copy.
+            limit = self._bench_limit(player) - self._setup_bench_hold(player)
             for card_i in sorted(remaining, key=bench_rank):
                 if len(player.bench) >= limit:
                     break
@@ -310,8 +309,7 @@ class Game:
             _capture_opening(player)
             return
         if strat.name == "doll":
-            setup_proxy = any(self._setup_proxy(player.card(i)) for i in player.hand)
-            limit = self._bench_limit(player) - (1 if setup_proxy else 0)
+            limit = self._bench_limit(player) - self._setup_bench_hold(player)
             for card_i in sorted(remaining, key=lambda i: doll_ai.bench_prio(self, player, player.card(i))):
                 if len(player.bench) >= limit:
                     break
@@ -7980,18 +7978,22 @@ class Game:
         self._on_benched(me, mon, from_hand=True)
         return True
 
+    def _setup_bench_hold(self, player: Player) -> int:
+        """Bench spots kept for setup-only proxies still in hand."""
+        held = sum(1 for i in player.hand if self._setup_proxy(player.card(i)))
+        return min(held, self._bench_limit(player))
+
     def _place_setup_proxy(self, player: Player) -> None:
-        """Snorlax Doll is played only while setting up, onto the Bench."""
-        if len(player.bench) >= self._bench_limit(player):
-            return
-        proxies = [i for i in player.hand if self._setup_proxy(player.card(i))]
-        if not proxies:
-            return
-        card_i = max(proxies, key=lambda i: self._proxy_hp(player.card(i)))
-        player.hand.remove(card_i)
-        player.bench.append(Pokemon(card_i=card_i, played_turn=0))
-        self._bump(f"saw_play:{player.card(card_i).name}")
-        self._bump("proxy_setup")
+        """Bench every setup-only proxy in hand that fits. Setup is the only time they enter."""
+        while len(player.bench) < self._bench_limit(player):
+            proxies = [i for i in player.hand if self._setup_proxy(player.card(i))]
+            if not proxies:
+                return
+            card_i = max(proxies, key=lambda i: self._proxy_hp(player.card(i)))
+            player.hand.remove(card_i)
+            player.bench.append(Pokemon(card_i=card_i, played_turn=0))
+            self._bump(f"saw_play:{player.card(card_i).name}")
+            self._bump("proxy_setup")
 
     def _fill_active(self, me: Player) -> None:
         if me.active is not None or not me.bench:
