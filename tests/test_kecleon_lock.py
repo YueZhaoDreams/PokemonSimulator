@@ -857,3 +857,96 @@ def test_doll_hold_waits_until_whip_can_be_paid():
     assert not game._kecleon_doll_hold_plays(me)
     game._play_basics(me)
     assert hoopa not in me.hand
+
+
+NET = (
+    "Put 1 of your Pokémon that isn't a Pokémon V or a Pokémon-GX into your hand. "
+    "(Discard all attached cards.)"
+)
+
+
+def test_scoop_up_net_sentence_discards_attachments_and_skips_v_and_gx():
+    card = fallback_named("Scoop Up Net")
+    assert card.trainer_kind == "item"
+    assert card.text == NET
+    assert "ace spec" not in [trait.lower() for trait in card.traits]
+    assert parse_trainer_effects(NET) == [
+        {"kind": "scoop_non_v_gx_to_hand", "discard_attached": True}
+    ]
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    energy = _idx(me, "Psychic Energy")
+    raikou = _idx(me, "Latias ex")
+    gx = _idx(me, "Fezandipiti ex")
+    me.cards[raikou] = fallback_named("Raikou V")
+    me.cards[gx] = fallback_named("Electrode-GX")
+    me.active = Pokemon(card_i=raikou, played_turn=0, energy=[energy])
+    me.bench = [Pokemon(card_i=gx, played_turn=0)]
+    me.hand = []
+    me.deck = []
+    me.discard = []
+    game._scoop_up_net(me, "a")
+    assert game.events.get("scoop_net_fail") == 1
+    assert raikou not in me.hand
+    assert gx not in me.hand
+    assert energy in me.active.energy
+    legal = kecleon
+    scarf = _idx(me, "Rescue Scarf")
+    me.active = Pokemon(card_i=legal, played_turn=0, energy=[energy], tool=scarf)
+    me.bench = [Pokemon(card_i=raikou, played_turn=0)]
+    game._scoop_up_net(me, "a")
+    assert legal in me.hand
+    assert energy in me.discard
+    assert scarf in me.discard
+    assert raikou not in me.hand
+    assert any(me.card(mon.card_i).name == "Raikou V" for mon in me.in_play())
+
+
+def test_kecleon_arven_finds_net_and_a_tool_then_bounces_hoopa():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    energy = _idx(me, "Prism Energy")
+    arven = _idx(me, "Arven")
+    net = _idx(me, "Energy Loto")
+    scarf = _idx(me, "Rescue Scarf")
+    mega = _idx(me, "M Gardevoir-EX")
+    me.cards[net] = fallback_named("Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0, energy=[energy])]
+    me.hand = [arven]
+    used = {kecleon, hoopa, energy, arven, net, scarf, mega}
+    me.deck = [net, scarf, mega] + [i for i in range(len(me.cards)) if i not in used]
+    me.discard = []
+    assert game._kecleon_net_target(me) is me.bench[0]
+    game._play_trainers(me, game.players["b"], "a")
+    assert arven in me.discard
+    assert net in me.discard
+    assert hoopa in me.hand
+    assert energy in me.discard
+    assert me.supporter_used
+    assert me.active is not None and me.active.tool is not None
+    assert game._is_tool_card(me.card(me.active.tool))
+    assert game.events.get("scoop_net") == 1
+    assert game.events.get("arven") == 1
+    game._play_basics(me)
+    assert any(me.card(mon.card_i).name == "Hoopa-EX" for mon in me.in_play())
+
+
+def test_jirachi_searches_arven_ahead_of_penny_for_scoop_up_net():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    net = _idx(me, "Energy Loto")
+    me.cards[net] = fallback_named("Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = []
+    used = {kecleon, hoopa}
+    me.deck = [net] + [i for i in range(len(me.cards)) if i not in used and i != net]
+    order = game._jirachi_supporter_prefer(me, game.players["b"])
+    assert order.index("Arven") < order.index("Penny")
