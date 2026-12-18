@@ -79,7 +79,6 @@ from app.seed_data import (
     build_roast_deck,
     build_roast_two_forest_deck,
     fallback_named,
-    SET_DOLL_NAMES,
 )
 
 SEED = 20261217
@@ -102,7 +101,35 @@ MD_DEST = HERE / "set-doll-gladion.md"
 ELAPSED_STAMP = Path("/tmp/set-doll-gladion-elapsed")
 
 # The locked list when this search started. Gladion is not in it.
-SEARCH_START = tuple(SET_DOLL_NAMES)
+# The lock moved to one Gladion and two Igglybuff after this sample.
+SEARCH_START = (
+    ["Igglybuff"] * 3
+    + ["Mime Jr."] * 2
+    + ["Slumbering Forest"] * 2
+    + ["Battle Cage"] * 3
+    + ["Manaphy"]
+    + ["Switch"]
+    + ["Sableye"] * 2
+    + ["Darkness Energy"] * 4
+    + ["Energy Search"]
+    + ["Puzzle of Time"] * 4
+    + ["VS Seeker"] * 4
+    + ["Team Rocket's Handiwork"] * 4
+    + ["Rescue Carrier"] * 2
+    + ["Robo Substitute Team Flare Gear"] * 4
+    + ["Lillie's Poké Doll"] * 4
+    + ["Snorlax Doll"] * 2
+    + ["Cursed Shovel"] * 3
+    + ["Life Dew"]
+    + ["Nincada"]
+    + ["Shedinja"]
+    + ["Field Blower"]
+    + ["Level Ball"] * 2
+    + ["Buddy-Buddy Poffin"] * 2
+    + ["Arven"]
+    + ["Team Rocket's Petrel"]
+    + ["Lillie's Determination"] * 4
+)
 
 STRATS = {
     "g": "g",

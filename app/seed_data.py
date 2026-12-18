@@ -709,8 +709,17 @@ SET_L60_NAMES = (
 # Count 3 cuts Nincada at 44.41%. Count 4 cuts Energy Search at 43.80%.
 # Both sit under count 2. Darkness Energy is four. Slumbering Forest is two.
 # Putting the Darkness Energy back is not a 悖论提升. See data/lab/set-doll-forest.md.
+# Gladion (2026-12-18). Seed 20261217, 400 games each seat, both seats.
+# Weights are this zero-Gladion lock's own losses. One copy cuts one Igglybuff:
+# 45.04% → 45.94% (+0.90 points, 1.58 combined standard errors).
+# Putting that Igglybuff back drops the rate 0.82 points, so the cut is not a 悖论提升.
+# It is the first finished cut that is not one, and copies 2–4 were not played.
+# Battle Cage, Energy Search, Shedinja, Manaphy, and Slumbering Forest did not finish:
+# each reverse vector pulled Set C into the 90% prefix, and Set C had no cell on that list.
+# Igglybuff is two. Gladion is one. See data/lab/set-doll-gladion.md.
 SET_DOLL_NAMES = (
-    ["Igglybuff"] * 3
+    ["Igglybuff"] * 2
+    + ["Gladion"]
     + ["Mime Jr."] * 2
     + ["Slumbering Forest"] * 2
     + ["Battle Cage"] * 3
@@ -6201,7 +6210,7 @@ def build_mill_deck() -> list[Card]:
 
 
 def build_doll_deck() -> list[Card]:
-    """Locked Doll 60. One Energy Search, two Slumbering Forest, four Darkness Energy.
+    """Locked Doll 60. One Gladion, two Igglybuff, four Darkness Energy.
 
     Cleffa, Smoochum, and Crushing Hammer are out.
 
