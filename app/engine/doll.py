@@ -1557,19 +1557,31 @@ def _reachable(game, me, name: str) -> bool:
 
 
 def _forest_wanted(game, me) -> bool:
-    """Slumbering Forest is the sleep stadium.
+    """True when this copy, once in hand, is a Forest the turn would play.
 
-    A cage matchup keeps Battle Cage unless Swablu can pay Sing. This copy may
-    be the one in the prizes, so the check does not require a Forest that is
-    already in hand or in the deck.
+    The play score is negative unless a sleep attack is pending, a Sweet
+    Sleeping Face is in play, or the Sing line is keeping Forest. A cage
+    matchup keeps Battle Cage unless Swablu can pay Sing.
     """
-    if not _cage_matchup(game, me):
-        return True
-    if _forest_over_cage(game, me):
-        return True
-    if not _sing_line(game, me):
+    stadium = (game.stadium_name or "").lower()
+    if stadium == "slumbering forest":
         return False
-    return _swablu_controls(game, me)
+    foe = _opponent(game, me)
+    would_over = False
+    if _sing_line(game, me):
+        if _cage_matchup(game, me) and _cage_available(game, me):
+            would_over = _swablu_controls(game, me)
+        else:
+            would_over = True
+    if would_over:
+        return True
+    if _cage_matchup(game, me) and _cage_available(game, me):
+        return False
+    if foe is not None and _sleep_move_pending(game, me, foe):
+        return True
+    if me.active and _asleep(me.active) and game._sweet_face(me.card(me.active.card_i)):
+        return True
+    return any(game._sweet_face(me.card(mon.card_i)) for mon in me.in_play())
 
 
 def _unpaid_darkness(game, me) -> bool:
@@ -1596,8 +1608,12 @@ def _key_now(game, me, foe, card) -> int:
             return 0
         if any(_replayable_doll(game, me.card(i)) for i in me.discard):
             return 0
+        if _bench_room(game, me) <= 0 and me.active is not None:
+            return 0
         return 7
     if name == "battle cage" and _cage_matchup(game, me) and (game.stadium_name or "").lower() != name:
+        if _forest_over_cage(game, me):
+            return 0
         return 6
     if name == "energy search" and _wants_energy_search(game, me):
         return 5

@@ -337,6 +337,19 @@ def test_a_prized_swablu_stays_when_this_turn_will_not_bench_it():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_a_quiet_board_leaves_forest_and_takes_handiwork():
+    game = _game("mill")
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Lillie's Poké Doll"],
+        prizes=["Slumbering Forest", "Team Rocket's Handiwork"],
+    )
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
+
+
 def test_forest_is_played_the_same_turn_when_it_is_the_prize():
     game = _game("mill")
     me = _seat(
