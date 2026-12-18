@@ -43,6 +43,26 @@ def test_all_paradox_keeps_the_largest_forward_minus_reverse():
     assert winner["forward"] - winner["reverse"] == 0.03
 
 
+def _pair(wins: int) -> dict:
+    cell = {"wins": wins, "games": 400, "events": {}, "reasons": {}}
+    return {"a": cell, "b": dict(cell)}
+
+
+def test_a_parked_foe_inside_the_prefix_is_not_finished():
+    view = {"played": _pair(400), "parked": _pair(0)}
+    score = glad._reverse_score(view, view, {"parked"}, {"played": "Played", "parked": "Parked"})
+    assert score["finished"] is False
+    assert score["paradox"] is False
+    assert "Parked" in score["note"]
+
+
+def test_a_parked_foe_outside_the_prefix_stays_a_finished_check():
+    view = {"played": _pair(0), "parked": _pair(400)}
+    score = glad._reverse_score(view, view, {"parked"}, {"played": "Played", "parked": "Parked"})
+    assert score["finished"] is True
+    assert "leaves out the parked foes: Parked" in score["note"]
+
+
 def test_unfinished_check_does_not_count_as_a_pass():
     rows = [
         _row("Field Blower", 0.50, paradox=False, finished=False, forward=0.04, reverse=0.0),

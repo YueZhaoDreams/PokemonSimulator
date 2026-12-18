@@ -239,6 +239,29 @@ def test_a_lone_prized_puzzle_does_not_beat_handiwork():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_gladion_in_the_discard_is_not_a_puzzle_target():
+    pile = _cards(
+        "Sableye",
+        "Gladion",
+        "Puzzle of Time",
+        "Puzzle of Time",
+        "Team Rocket's Handiwork",
+    )
+    game = _game()
+    game.players["a"].cards = pile
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion", "Puzzle of Time"],
+        deck=["Darkness Energy"],
+        prizes=["Team Rocket's Handiwork", "Puzzle of Time"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.events.get("gladion_into_a:Team Rocket's Handiwork") == 1
+    assert "Puzzle of Time" in _names(game, "a", me.prizes)
+
+
 def test_a_prized_puzzle_completes_the_pair():
     pile = _cards(
         "Gladion",

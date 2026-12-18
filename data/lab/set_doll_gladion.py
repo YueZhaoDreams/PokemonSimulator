@@ -1116,10 +1116,13 @@ def main() -> None:
 def _reverse_score(candidate_view, previous_view, parked, labels) -> dict:
     """负向提升 of putting the cut card back, on the candidate's own loss weights.
 
-    Parked foes have no cell on the candidate. The vector is only the foes
-    played on both lists.
+    Parked foes are in the weight vector at the stored start rate. If one of
+    them lands in the 90% prefix, the check is not finished: that foe has no
+    cell on this list. A prefix made only of foes played on both lists is
+    finished, and it says the parked foes are left out.
     """
-    played = [foe for foe in candidate_view if foe in previous_view and foe not in parked]
+    both = [foe for foe in candidate_view if foe in previous_view]
+    played = [foe for foe in both if foe not in parked]
     if not played:
         return {
             "finished": False,
@@ -1127,7 +1130,7 @@ def _reverse_score(candidate_view, previous_view, parked, labels) -> dict:
             "reverse": 0.0,
             "note": "No foe was played on both lists, so the reverse check is not finished.",
         }
-    raw = {foe: max(1e-6, 1.0 - _mean(candidate_view[foe])) for foe in played}
+    raw = {foe: max(1e-6, 1.0 - _mean(candidate_view[foe])) for foe in both}
     total = sum(raw.values())
     weights = {foe: value / total for foe, value in raw.items()}
     ranked = sorted(weights, key=lambda foe: (-weights[foe], foe))
@@ -1138,26 +1141,39 @@ def _reverse_score(candidate_view, previous_view, parked, labels) -> dict:
             break
         chosen.append(foe)
         covered += weights[foe]
-    hybrid = {foe: previous_view[foe] if foe in chosen else candidate_view[foe] for foe in played}
+    promoted = [foe for foe in chosen if foe in parked]
+    if promoted:
+        names = ", ".join(labels.get(foe, foe) for foe in promoted)
+        return {
+            "finished": False,
+            "paradox": False,
+            "reverse": 0.0,
+            "note": (
+                f"This vector pulls {names} into its 90% prefix without a cell on this list, "
+                "so the reverse check is not finished."
+            ),
+        }
+    hybrid = {foe: previous_view[foe] if foe in chosen else candidate_view[foe] for foe in both}
     kept_rate = _rate(candidate_view, weights)
     reverse_rate = _rate(hybrid, weights)
     gap = reverse_rate - kept_rate
     gap_se = _gap_se(candidate_view, hybrid, weights, chosen)
     up, down = _contrib(candidate_view, hybrid, weights, chosen, labels)
     left_out = [foe for foe in ranked if foe not in chosen]
-    parked_note = ", ".join(labels[foe] for foe in parked) if parked else "none"
+    parked_left = [foe for foe in parked if foe in both]
+    parked_note = ", ".join(labels.get(foe, foe) for foe in parked_left) if parked_left else "none"
     note = (
         f"悖论提升 check. 负向提升 is {_pp(gap)}. "
-        f"Weights are the loss rates of this list on the {len(played)} foes played on both lists. "
-        f"This leaves out the parked foes: {parked_note}. "
+        f"Weights are the loss rates of this list. The 90% prefix is the {len(played)} foes "
+        f"played on both lists and leaves out the parked foes: {parked_note}. "
         f"This list scores {_pct(kept_rate)} and the reverse list scores {_pct(reverse_rate)} "
         f"({_pp(gap)}, gap SE {_pct(gap_se)}, {_ratio(gap, gap_se)} combined standard errors). "
-        f"The 90% prefix covers {_pct(covered)}: {', '.join(labels[foe] for foe in chosen)}. "
+        f"The 90% prefix covers {_pct(covered)}: {', '.join(labels.get(foe, foe) for foe in chosen)}. "
         f"Largest reverse gains: {', '.join(up) if up else 'none'}. "
         f"Largest reverse losses: {', '.join(down) if down else 'none'}."
     )
     if left_out:
-        note += " Foes outside that prefix stay at this list's rate: " + ", ".join(labels[foe] for foe in left_out) + "."
+        note += " Foes outside that prefix stay at this list's rate: " + ", ".join(labels.get(foe, foe) for foe in left_out) + "."
     if gap > 0:
         note += " The reverse rate is higher, so this cut is a 悖论提升."
     else:

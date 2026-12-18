@@ -7792,6 +7792,11 @@ class Game:
         if count <= 0 or card_i is None:
             _miss()
             return
+        # This card is already in the discard. It leaves for the Prize cards
+        # after the choice, so it is not a Puzzle of Time target.
+        stashed = card_i in me.discard
+        if stashed:
+            me.discard.remove(card_i)
         picked: list[int] = []
         for _ in range(count):
             choice = doll_ai.gladion_prize(self, me, foe)
@@ -7800,6 +7805,8 @@ class Game:
             me.prizes.remove(choice)
             me.hand.append(choice)
             picked.append(choice)
+        if stashed:
+            me.discard.append(card_i)
         if len(picked) < count:
             for choice in picked:
                 if choice in me.hand:
