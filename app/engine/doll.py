@@ -47,6 +47,17 @@ Swablu comes back up. Slumbering Forest stays ahead of Battle Cage on that line.
 Against Bench damage or Demolish, Forest takes the slot only while Swablu can
 sing: one in play can pay Sing, or a Darkness Energy in hand can pay it.
 Otherwise Battle Cage stays.
+Gladion looks at the face-down Prize cards and puts one of them into the hand,
+then Gladion is shuffled into the prizes that remain. The look is the score.
+Life Dew comes first: it is the one copy, and it attaches on the same turn
+when a Pokémon can hold it. Next is a Pokémon whose every copy is in the
+prizes, which is benched by the usual play. Then Slumbering Forest, when that
+stadium is not already reachable and this matchup wants it. After those, a
+key card that is also missing everywhere else and can be used now: Darkness
+Energy for an unpaid attack, a replayable doll, Battle Cage, Energy Search,
+Cursed Shovel, a Puzzle of Time that completes a pair, Switch, or Handiwork.
+A copy that is already in the hand, the deck, the discard, or play stays put.
+The card that comes to hand is not given a second plan. The same turn plays it.
 Pichu is HeartGold & SoulSilver Playground. It is used while the deck still
 holds two or more Basics this list wants and the Bench has room for them.
 Pichu starts ahead of the walls and does not count toward the Sweet Sleeping
@@ -1522,8 +1533,179 @@ def play_petrel(game, me, foe) -> None:
     game._log(f"{me.name} Petrel takes {found_name}")
 
 
+# Gladion plays when the best prize is at least this. Lower bands are duplicates.
+GLADION_PLAY = 30
+GLADION_LIFE_DEW = 44
+GLADION_STUCK_POKEMON = 40
+GLADION_FOREST = 36
+GLADION_KEY = 32
+
+
+def _reachable(game, me, name: str) -> bool:
+    """A copy in the hand, the deck, the discard, play, an attachment, or the Stadium."""
+    want = name.lower()
+    if any(me.card(i).name.lower() == want for i in (*me.hand, *me.deck, *me.discard)):
+        return True
+    for mon in me.in_play():
+        if me.card(mon.card_i).name.lower() == want:
+            return True
+        if mon.tool is not None and me.card(mon.tool).name.lower() == want:
+            return True
+        if any(me.card(i).name.lower() == want for i in mon.energy):
+            return True
+    return (game.stadium_name or "").lower() == want
+
+
+def _forest_wanted(game, me) -> bool:
+    """True when this copy, once in hand, is a Forest the turn would play.
+
+    The play score is negative unless a sleep attack is pending, a Sweet
+    Sleeping Face is in play, or the Sing line is keeping Forest. A cage
+    matchup keeps Battle Cage unless Swablu can pay Sing.
+    """
+    stadium = (game.stadium_name or "").lower()
+    if stadium == "slumbering forest":
+        return False
+    foe = _opponent(game, me)
+    # A Battle Cage that is only in the prizes is the copy this choice can take.
+    # It keeps the slot unless Swablu can pay Sing.
+    cage_ready = _cage_available(game, me) or _named_in(me, me.prizes, "battle cage")
+    would_over = False
+    if _sing_line(game, me):
+        if _cage_matchup(game, me) and cage_ready:
+            would_over = _swablu_controls(game, me)
+        else:
+            would_over = True
+    if would_over:
+        return True
+    if _cage_matchup(game, me) and cage_ready:
+        return False
+    if foe is not None and _sleep_move_pending(game, me, foe):
+        return True
+    if me.active and _asleep(me.active) and game._sweet_face(me.card(me.active.card_i)):
+        return True
+    return any(game._sweet_face(me.card(mon.card_i)) for mon in me.in_play())
+
+
+def _unpaid_darkness(game, me) -> bool:
+    if _sableye_unpaid(game, me) or _swablu_unpaid(game, me):
+        return True
+    return bool(
+        me.active
+        and me.card(me.active.card_i).name.lower() == "nincada"
+        and not _can_pay(game, me, me.active, "Dig")
+    )
+
+
+def _key_now(game, me, foe, card) -> int:
+    """Rank inside the key band. Zero means this prize is not that band.
+
+    These are cards the same turn can use, or the only Handiwork, and no copy
+    is reachable. The caller already checked that.
+    """
+    name = card.name.lower()
+    if name == "darkness energy" and _unpaid_darkness(game, me):
+        return 8
+    if _replayable_doll(game, card):
+        if _dolls_in_hand(game, me) >= 1 or _replayable_in_deck(game, me) >= 1:
+            return 0
+        if any(_replayable_doll(game, me.card(i)) for i in me.discard):
+            return 0
+        if _bench_room(game, me) <= 0 and me.active is not None:
+            return 0
+        return 7
+    if name == "battle cage" and _cage_matchup(game, me) and (game.stadium_name or "").lower() != name:
+        if _forest_over_cage(game, me):
+            return 0
+        return 6
+    if name == "energy search" and _wants_energy_search(game, me):
+        return 5
+    if name == "cursed shovel" and tool_host(game, me, card) is not None:
+        return 4
+    if name == "puzzle of time" and _puzzle_targets(game, me) and _puzzle_copies(me, me.hand) == 1:
+        # The other copy is already in hand, so this prize completes a pair.
+        # One prized copy by itself cannot be played.
+        return 3
+    if name == "switch" and switch_idx(game, me) is not None:
+        return 2
+    if name == "team rocket's handiwork" and foe.deck:
+        return 1
+    return 0
+
+
+def _uses_prize_now(game, me, card) -> bool:
+    """True when the same turn benches this Basic or evolves this card."""
+    if not card.is_pokemon:
+        return False
+    who = "a" if me.name == "A" else "b"
+    if game._is_playable_pokemon(card):
+        strat = game.strats[who]
+        if not game._wants_in_play(me, card, strat):
+            return False
+        if me.active is None:
+            return True
+        return bool(game._bench_room_for(me, card))
+    if card.evolves_from:
+        return game._legal_evolve_target(me, who, card) is not None
+    return False
+
+
+def _prize_need(game, me, foe, card, index: int) -> tuple:
+    """Higher is taken first. The index breaks a remaining tie toward the earlier prize."""
+    name = card.name.lower()
+    # One Puzzle is already in hand. The prized copy is the other half of the pair,
+    # so "reachable" does not mean this prize can stay where it is.
+    if (
+        name == "puzzle of time"
+        and _puzzle_copies(me, me.hand) == 1
+        and _puzzle_copies(me, me.deck) == 0
+        and _puzzle_copies(me, me.discard) == 0
+        and _puzzle_targets(game, me)
+    ):
+        return (GLADION_KEY, 3, -index)
+    if name == "gladion" or _reachable(game, me, name):
+        return (0, 0, -index)
+    if name == "life dew":
+        host = 1 if tool_host(game, me, card) is not None else 0
+        return (GLADION_LIFE_DEW, host, -index)
+    if card.is_pokemon and _uses_prize_now(game, me, card):
+        return (GLADION_STUCK_POKEMON, int(starter_score(game, card)), -index)
+    if name == "slumbering forest" and _forest_wanted(game, me):
+        return (GLADION_FOREST, 0, -index)
+    rank = _key_now(game, me, foe, card)
+    if rank:
+        return (GLADION_KEY, rank, -index)
+    return (0, 0, -index)
+
+
+def gladion_prize(game, me, foe, pool: list[int] | None = None) -> int | None:
+    """The prize to put into the hand. None when that pool is empty."""
+    prizes = list(me.prizes if pool is None else pool)
+    if not prizes:
+        return None
+    return max(prizes, key=lambda i: _prize_need(game, me, foe, me.card(i), i))
+
+
+def gladion_score(game, me, foe) -> float:
+    """Play Gladion when the best prize is a key card. A duplicate is not.
+
+    A key prize sits just under Petrel's Battle Cage search. Life Dew, a
+    Pokémon this turn will play, and Slumbering Forest stay above that search.
+    """
+    if not me.prizes:
+        return -30.0
+    best = max(_prize_need(game, me, foe, me.card(i), i)[0] for i in me.prizes)
+    if best < GLADION_PLAY:
+        return -16.0
+    if best == GLADION_KEY:
+        return float(GLADION_KEY - 1)
+    return float(best)
+
+
 def trainer_score(game, me, foe, card) -> float:
     name = card.name.lower()
+    if name == "gladion":
+        return gladion_score(game, me, foe)
     if game._proxy_effect(card):
         eff = game._proxy_effect(card) or {}
         if eff.get("setup_only") or not eff.get("no_prize"):

@@ -295,9 +295,8 @@ class Game:
                     return (3, 0)
                 return (4, 0)
 
-            # Snorlax Doll is only played while setting up. Leave it one Bench spot.
-            setup_proxy = any(self._setup_proxy(player.card(i)) for i in player.hand)
-            limit = self._bench_limit(player) - (1 if setup_proxy else 0)
+            # Each Snorlax Doll in hand may enter only during setup, so hold a spot per copy.
+            limit = self._bench_limit(player) - self._setup_bench_hold(player)
             for card_i in sorted(remaining, key=bench_rank):
                 if len(player.bench) >= limit:
                     break
@@ -310,8 +309,7 @@ class Game:
             _capture_opening(player)
             return
         if strat.name == "doll":
-            setup_proxy = any(self._setup_proxy(player.card(i)) for i in player.hand)
-            limit = self._bench_limit(player) - (1 if setup_proxy else 0)
+            limit = self._bench_limit(player) - self._setup_bench_hold(player)
             for card_i in sorted(remaining, key=lambda i: doll_ai.bench_prio(self, player, player.card(i))):
                 if len(player.bench) >= limit:
                     break
@@ -2601,7 +2599,15 @@ class Game:
         attached = self._energy_pool(me, me.active)
         return any(atk.damage >= min_damage and can_pay_energy(attached, atk.cost) for atk in card.attacks)
 
-    def _resolve_trainer(self, me: Player, foe: Player, card: Card, who: str = "a", card_i: int | None = None) -> None:
+    def _resolve_trainer(
+        self,
+        me: Player,
+        foe: Player,
+        card: Card,
+        who: str = "a",
+        card_i: int | None = None,
+        played_from_hand: bool = True,
+    ) -> None:
         name = card.name.lower()
         if name == "hop":
             amount = 0
@@ -2905,7 +2911,9 @@ class Game:
         else:
             handled = False
             for eff in parse_trainer_effects(card.text or ""):
-                self._resolve_parsed_trainer(me, foe, who, card, card_i, eff)
+                self._resolve_parsed_trainer(
+                    me, foe, who, card, card_i, eff, played_from_hand=played_from_hand
+                )
                 handled = True
             if not handled:
                 self._draw(me, 1)
@@ -7755,6 +7763,99 @@ class Game:
             self._bump("hisuian_heavy_ball_miss")
         self.rng.shuffle(me.prizes)
 
+    def _gladion(
+        self,
+        me: Player,
+        who: str,
+        card_i: int | None,
+        eff: dict,
+        played_from_hand: bool,
+    ) -> None:
+        """Put the printed count of prizes into the hand, then shuffle this card into the rest.
+
+        The count is the effect dict. The last sentence does nothing when this card
+        was not played from the hand. Doll's score picks which prize; the same turn
+        plays whatever came to the hand.
+        """
+        side = me.name.lower()
+        if eff.get("from_hand_only") and not played_from_hand:
+            self._bump("gladion_not_from_hand")
+            self._bump(f"gladion_not_from_hand_{side}")
+            return
+        count = int(eff.get("count") or 0)
+        foe = self.players["b" if who == "a" else "a"]
+
+        def _miss() -> None:
+            self._bump("gladion_miss")
+            self._bump(f"gladion_miss_{side}")
+
+        if count <= 0 or card_i is None:
+            _miss()
+            return
+        # This card is already in the discard. It leaves for the Prize cards
+        # after the choice, so it is not a Puzzle of Time target.
+        stashed = card_i in me.discard
+        if stashed:
+            me.discard.remove(card_i)
+        picked: list[int] = []
+        for _ in range(count):
+            choice = doll_ai.gladion_prize(self, me, foe)
+            if choice is None or choice not in me.prizes:
+                break
+            me.prizes.remove(choice)
+            me.hand.append(choice)
+            picked.append(choice)
+        if stashed:
+            me.discard.append(card_i)
+        if len(picked) < count:
+            for choice in picked:
+                if choice in me.hand:
+                    me.hand.remove(choice)
+                me.prizes.append(choice)
+            _miss()
+            return
+        for zone in (me.discard, me.hand, me.deck, me.lost_zone):
+            if card_i in zone:
+                zone.remove(card_i)
+                break
+        else:
+            for choice in picked:
+                if choice in me.hand:
+                    me.hand.remove(choice)
+                me.prizes.append(choice)
+            _miss()
+            return
+        me.prizes.append(card_i)
+        self.rng.shuffle(me.prizes)
+        self._bump("gladion")
+        self._bump(f"gladion_{side}")
+        names = []
+        for choice in picked:
+            name = me.card(choice).name
+            names.append(name)
+            self._bump(f"gladion_into_{side}:{name}")
+        self._log(f"{me.name} Gladion takes {', '.join(names)}")
+        # The trainer loop is still going. Bench a Basic now, while the spot
+        # this choice required is still open.
+        strat = self.strats[who]
+        for choice in picked:
+            if choice not in me.hand:
+                continue
+            card = me.card(choice)
+            if not self._is_playable_pokemon(card) or not self._wants_in_play(me, card, strat):
+                continue
+            if me.active is None:
+                me.hand.remove(choice)
+                me.active = Pokemon(card_i=choice, played_turn=self.turn)
+                self._bump(f"saw_play:{card.name}")
+                self._log(f"{me.name} promotes {card.name}")
+            elif self._bench_room_for(me, card):
+                me.hand.remove(choice)
+                me.bench.append(Pokemon(card_i=choice, played_turn=self.turn))
+                self._bump(f"saw_play:{card.name}")
+                self._log(f"{me.name} benches {card.name}")
+                self._on_benched(me, me.bench[-1], from_hand=True)
+
     def _heavy_ball_basic(self, me: Player, who: str) -> int | None:
         if self.strats[who].name == "roast":
             best = self._roast_heavy_best(me)
@@ -7904,18 +8005,22 @@ class Game:
         self._on_benched(me, mon, from_hand=True)
         return True
 
+    def _setup_bench_hold(self, player: Player) -> int:
+        """Bench spots kept for setup-only proxies still in hand."""
+        held = sum(1 for i in player.hand if self._setup_proxy(player.card(i)))
+        return min(held, self._bench_limit(player))
+
     def _place_setup_proxy(self, player: Player) -> None:
-        """Snorlax Doll is played only while setting up, onto the Bench."""
-        if len(player.bench) >= self._bench_limit(player):
-            return
-        proxies = [i for i in player.hand if self._setup_proxy(player.card(i))]
-        if not proxies:
-            return
-        card_i = max(proxies, key=lambda i: self._proxy_hp(player.card(i)))
-        player.hand.remove(card_i)
-        player.bench.append(Pokemon(card_i=card_i, played_turn=0))
-        self._bump(f"saw_play:{player.card(card_i).name}")
-        self._bump("proxy_setup")
+        """Bench every setup-only proxy in hand that fits. Setup is the only time they enter."""
+        while len(player.bench) < self._bench_limit(player):
+            proxies = [i for i in player.hand if self._setup_proxy(player.card(i))]
+            if not proxies:
+                return
+            card_i = max(proxies, key=lambda i: self._proxy_hp(player.card(i)))
+            player.hand.remove(card_i)
+            player.bench.append(Pokemon(card_i=card_i, played_turn=0))
+            self._bump(f"saw_play:{player.card(card_i).name}")
+            self._bump("proxy_setup")
 
     def _fill_active(self, me: Player) -> None:
         if me.active is not None or not me.bench:
@@ -17953,6 +18058,7 @@ class Game:
         card: Card,
         card_i: int | None,
         eff: dict,
+        played_from_hand: bool = True,
     ) -> None:
         kind = eff.get("kind")
         if kind == "puzzle_of_time":
@@ -18023,6 +18129,8 @@ class Game:
             self._level_ball(me, who, int(eff.get("max_hp") or 0))
         elif kind == "hisuian_heavy_ball":
             self._hisuian_heavy_ball(me, who, card_i)
+        elif kind == "gladion":
+            self._gladion(me, who, card_i, eff, played_from_hand)
         elif kind == "search_basic_stage1_stage2":
             self._dawn(me, who)
         elif kind == "search_evolution_pokemon":

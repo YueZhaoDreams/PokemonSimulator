@@ -1517,6 +1517,18 @@ def parse_trainer_effects(text: str) -> list[dict[str, Any]]:
     ):
         effects.append({"kind": "search_basic_stage1_stage2"})
         return effects
+    # Crimson Invasion 95 Gladion. The count is the printed "put N of them".
+    # The last sentence blanks the effect when the card was not played from the hand.
+    gladion = re.search(
+        r"look at your face-down prize cards and put (\d+) of them into your hand\. "
+        r"then, shuffle this .+? into your remaining prize cards and put them back face down",
+        t,
+    )
+    if gladion:
+        effect = {"kind": "gladion", "count": int(gladion.group(1))}
+        if "didn't play this" in t and "from your hand" in t and "does nothing" in t:
+            effect["from_hand_only"] = True
+        return [effect]
     # Hisuian Heavy Ball (ASR 146): swap this card for a Basic in the face-down prizes.
     if "face-down prize" in t and "in its place" in t and "basic pokemon" in t:
         effects.append({"kind": "hisuian_heavy_ball"})

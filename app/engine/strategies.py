@@ -909,7 +909,7 @@ STRATEGY_LIBRARY = {
         description=(
             "Doll lock. Go first. Item dolls are played from the hand onto an open Bench. "
             "Level Ball puts a Pokémon of at most the HP in its sentence into the hand, including Shedinja. "
-            "One Snorlax Doll is benched during setup. "
+            "Each Snorlax Doll in the opening hand is benched during setup. "
             "Sweet Sleeping Face stays at two, and none against Demolish. Pichu does not count toward it. "
             "Pichu's Playground is used while the deck holds two or more Basics this list wants and the Bench has room. "
             "While no Mime Jr. is in play or in hand and one is in the discard, Rescue Carrier takes it first, "
@@ -955,6 +955,14 @@ STRATEGY_LIBRARY = {
             "Black Market is played for a Sableye that has, or can attach, Darkness Energy. "
             "It does not replace Battle Cage against spread, or Slumbering Forest while a face is Asleep. "
             "With Black Market in play, Life Dew stays off Sableye. "
+            "Gladion looks at the face-down Prize cards, puts one into the hand, and is shuffled into the rest. "
+            "Doll takes Life Dew when that one copy is prized, "
+            "then a Pokémon whose copies are all prized and that this turn will bench or evolve, "
+            "then Slumbering Forest when that copy is not already reachable. "
+            "On a cage matchup that is only while Swablu can pay Sing. "
+            "A Darkness Energy, a replayable doll, Battle Cage, Energy Search, Cursed Shovel, "
+            "a Puzzle of Time that completes a pair, Switch, or Handiwork is next, and only when no copy is reachable. "
+            "The card that comes to hand is played by the same turn. "
             "The measured pilot is this spec. The deck does not select it by itself."
         ),
         prefer_damage=0.2,

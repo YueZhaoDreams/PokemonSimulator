@@ -118,7 +118,8 @@ def test_doll_list_is_the_locked_60():
     names = list(SET_DOLL_NAMES)
     assert len(names) == 60
     assert names.count("Cleffa") == 0
-    assert names.count("Igglybuff") == 3
+    assert names.count("Igglybuff") == 2
+    assert names.count("Gladion") == 1
     assert names.count("Smoochum") == 0
     assert names.count("Mime Jr.") == 2
     assert names.count("Slumbering Forest") == 2
@@ -159,7 +160,7 @@ def test_doll_list_is_the_locked_60():
     assert [c.catalog_id for c in pile if c.name == "Mime Jr."] == ["col1-47"] * 2
     assert [c.attacks[0].name for c in pile if c.name == "Mime Jr."] == ["Sleepy Lost"] * 2
     iggly = [c for c in pile if c.name == "Igglybuff"]
-    assert len(iggly) == 3
+    assert len(iggly) == 2
     assert {c.catalog_id for c in iggly} == {"sm12-168"}
     assert iggly[0].hp == 60 and iggly[0].attacks == []
     assert iggly[0].abilities[0].name == "Sleepy Voice"
@@ -261,7 +262,9 @@ def test_doll_list_is_the_locked_60():
             "https://assets.tcgdex.net/en/xy/xy9/109/low.webp"
         ] * 4
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Level Ball"] == ["swsh5-129"] * 2
-        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Igglybuff"] == ["sm12-168"] * 3
+        assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Igglybuff"] == ["sm12-168"] * 2
+        gladion = [c for c in loaded["cards"] if c["name"] == "Gladion"]
+        assert len(gladion) == 1 and gladion[0]["catalog_id"] == "sm4-95"
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Smoochum"] == []
         assert [c["catalog_id"] for c in loaded["cards"] if c["name"] == "Black Market"] == []
     assert default_rule_presets_for("seed-doll") == ["s60"]
@@ -341,11 +344,15 @@ def test_doll_goes_first_even_when_the_caller_says_otherwise():
     assert both.first == "a"
 
 
-def test_doll_opening_benches_one_snorlax_doll():
+def test_doll_opening_benches_every_snorlax_doll():
     cards = [fallback_named("Darkness Energy")] * 60
-    cards[59] = fallback_named("cleffa hgss")
+    cards[59] = fallback_named("mime jr. col")
     cards[58] = fallback_named("Snorlax Doll")
     cards[57] = fallback_named("Snorlax Doll")
+    cards[56] = fallback_named("Manaphy")
+    cards[55] = fallback_named("igglybuff sleepy")
+    cards[54] = fallback_named("cleffa hgss")
+    cards[53] = fallback_named("Sableye")
     game = Game(
         cards,
         list(cards),
@@ -355,9 +362,12 @@ def test_doll_opening_benches_one_snorlax_doll():
         _Still(0),
     )
     me = game.players["a"]
-    assert me.card(me.active.card_i).name == "Cleffa"
-    assert [me.card(mon.card_i).name for mon in me.bench] == ["Snorlax Doll"]
-    assert sum(1 for i in me.hand if me.card(i).name == "Snorlax Doll") == 1
+    bench = [me.card(mon.card_i).name for mon in me.bench]
+    assert me.card(me.active.card_i).name == "Mime Jr."
+    assert bench.count("Snorlax Doll") == 2
+    assert len(bench) == 5
+    assert sum(1 for i in me.hand if me.card(i).name == "Snorlax Doll") == 0
+    assert me.card(me.hand[0]).name == "Sableye"
 
 
 def test_eeeeeeek_shuffles_then_draws_once():
