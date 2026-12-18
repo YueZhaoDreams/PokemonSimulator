@@ -1603,12 +1603,10 @@ def _key_now(game, me, foe, card) -> int:
         return 5
     if name == "cursed shovel" and tool_host(game, me, card) is not None:
         return 4
-    if name == "puzzle of time" and _puzzle_targets(game, me):
-        in_hand = _puzzle_copies(me, me.hand)
-        if in_hand == 1:
-            return 3
-        if in_hand == 0 and _puzzle_copies(me, me.deck) == 0 and _puzzle_copies(me, me.discard) == 0:
-            return 1
+    if name == "puzzle of time" and _puzzle_targets(game, me) and _puzzle_copies(me, me.hand) == 1:
+        # The other copy is already in hand, so this prize completes a pair.
+        # One prized copy by itself cannot be played.
+        return 3
     if name == "switch" and switch_idx(game, me) is not None:
         return 2
     if name == "team rocket's handiwork" and foe.deck:

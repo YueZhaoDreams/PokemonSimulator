@@ -223,6 +223,45 @@ def test_prized_forest_stays_when_battle_cage_is_up_and_swablu_cannot_sing():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_a_lone_prized_puzzle_does_not_beat_handiwork():
+    pile = _cards("Sableye", "Gladion", "Puzzle of Time", "Team Rocket's Handiwork", "Lillie's Poké Doll")
+    game = _game()
+    game.players["a"].cards = pile
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion"],
+        deck=["Lillie's Poké Doll"],
+        prizes=["Puzzle of Time", "Team Rocket's Handiwork"],
+    )
+    me.discard.append(me.deck.pop())
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
+
+
+def test_a_prized_puzzle_completes_the_pair():
+    pile = _cards(
+        "Gladion",
+        "Puzzle of Time",
+        "Puzzle of Time",
+        "Team Rocket's Handiwork",
+        "Lillie's Poké Doll",
+        "Sableye",
+    )
+    game = _game()
+    game.players["a"].cards = pile
+    me = _seat(
+        game,
+        "a",
+        active="Sableye",
+        hand=["Gladion", "Puzzle of Time"],
+        deck=["Lillie's Poké Doll"],
+        prizes=["Team Rocket's Handiwork", "Puzzle of Time"],
+    )
+    me.discard.append(me.deck.pop())
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
+
+
 def test_forest_is_played_the_same_turn_when_it_is_the_prize():
     game = _game("mill")
     me = _seat(
