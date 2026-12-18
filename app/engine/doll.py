@@ -1614,6 +1614,23 @@ def _key_now(game, me, foe, card) -> int:
     return 0
 
 
+def _uses_prize_now(game, me, card) -> bool:
+    """True when the same turn benches this Basic or evolves this card."""
+    if not card.is_pokemon:
+        return False
+    who = "a" if me.name == "A" else "b"
+    if game._is_playable_pokemon(card):
+        strat = game.strats[who]
+        if not game._wants_in_play(me, card, strat):
+            return False
+        if me.active is None:
+            return True
+        return bool(game._bench_room_for(me, card))
+    if card.evolves_from:
+        return game._legal_evolve_target(me, who, card) is not None
+    return False
+
+
 def _prize_need(game, me, foe, card, index: int) -> tuple:
     """Higher is taken first. The index breaks a remaining tie toward the earlier prize."""
     name = card.name.lower()
@@ -1632,7 +1649,7 @@ def _prize_need(game, me, foe, card, index: int) -> tuple:
     if name == "life dew":
         host = 1 if tool_host(game, me, card) is not None else 0
         return (GLADION_LIFE_DEW, host, -index)
-    if card.is_pokemon:
+    if card.is_pokemon and _uses_prize_now(game, me, card):
         return (GLADION_STUCK_POKEMON, int(starter_score(game, card)), -index)
     if name == "slumbering forest" and _forest_wanted(game, me):
         return (GLADION_FOREST, 0, -index)

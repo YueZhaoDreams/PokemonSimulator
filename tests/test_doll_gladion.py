@@ -285,6 +285,25 @@ def test_a_prized_puzzle_completes_the_pair():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_a_prized_swablu_stays_when_this_turn_will_not_bench_it():
+    pile = _cards("Swablu", "Gladion", "Slumbering Forest", "Mime Jr.", "Sableye")
+    game = _game("mill")
+    game.players["a"].cards = pile
+    for i, card in enumerate(game.players["a"].cards):
+        if card.name == "Mime Jr.":
+            game.players["a"].cards[i] = fallback_named("mime jr. col")
+            break
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Gladion"],
+        deck=["Darkness Energy", "Sableye"],
+        prizes=["Swablu", "Slumbering Forest"],
+    )
+    assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
+
+
 def test_forest_is_played_the_same_turn_when_it_is_the_prize():
     game = _game("mill")
     me = _seat(
