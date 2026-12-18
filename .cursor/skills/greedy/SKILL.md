@@ -1,11 +1,11 @@
 ---
 name: greedy
-description: Run a one-card greedy search on a 60-card list. Change the algorithm and strategy first, merge that through /fix-jira-issue, then measure. Every current 60-card deck that is not archived is measured once at 0 copies, weights are those loss rates, and later games keep only the foes whose weights sum to 90%. Every cut is checked for a 悖论提升. The keeper is the first cut in weighted-rate order that is not one. When every cut is one, the keeper is the largest 正向提升 minus 负向提升. Each kept win-rate change gets a written reason from the printed text, the foe table, the effect counters, and the end reasons. Use when the user invokes /greedy, asks for a greedy swap, or wants to try cards one copy at a time.
+description: Run a one-card greedy search on a 60-card list. Change the algorithm and strategy first, run /fix-jira-issue and leave that pull request open, then measure. Every current 60-card deck that is not archived is measured once at 0 copies, weights are those loss rates, and later games keep only the foes whose weights sum to 90%. Every cut is checked for a 悖论提升. The keeper is the first cut in weighted-rate order that is not one. When every cut is one, the keeper is the largest 正向提升 minus 负向提升. Each kept win-rate change gets a written reason from the printed text, the foe table, the effect counters, and the end reasons. Use when the user invokes /greedy, asks for a greedy swap, or wants to try cards one copy at a time.
 ---
 
 # Greedy
 
-Measure one copy in and one copy out. Change the algorithm and the strategy first, and merge that change through `/fix-jira-issue` before any measured game. Then record the sample. At each count, check every cut for a 悖论提升. Keep the first cut, in weighted-rate order, that is not one. When every finished cut is one, keep the cut with the largest 正向提升 minus 负向提升. Do not edit a locked list.
+Measure one copy in and one copy out. Change the algorithm and the strategy first, and run `/fix-jira-issue` on that change before any measured game. Do not merge that pull request. Then record the sample. At each count, check every cut for a 悖论提升. Keep the first cut, in weighted-rate order, that is not one. When every finished cut is one, keep the cut with the largest 正向提升 minus 负向提升. Do not edit a locked list.
 
 Follow the one-card loop in `data/lab/set_mill_hilda.py` and `data/lab/set-mill-hilda.md` for the shape of the path and for both seats. The per-list standard error is that script's formula. The gap standard error is not: `_gap_se` there is `sqrt(se_before^2 + se_after^2)`, and this skill does not use that once parked foes are held at their 0-copy rates. Sum the gap variance over the active set, as written under Weights. `data/lab/set_igglybuff_greedy.py` is the Hilda loop on a second list. `data/lab/set_doll_losses.py` supplies the end-reason buckets. `data/lab/set-mill-sleep.md` is one past weight vector, not the vector for this run. `data/lab/set_mill_doll.py` screens at 40 games and confirms at 120. This skill measures every cut at 400 and leaves that screen unused. Those older scripts also stop when the next copy fails to beat the list already kept, and they play a fixed foe list. This skill does neither.
 
@@ -19,7 +19,7 @@ Read those labs. Then name three things, and stop if any one is missing:
 
 If the engine does not execute the printed sentence of the card coming in, add that sentence before the first game. A win rate from an ignored sentence is not a result. Add a parser branch and a test that uses the exact printed wording, and run that test. Do not add a `strat.name ==` branch for the new card, and do not hardcode a look size into `app/engine/game.py`.
 
-The algorithm change and the strategy text land first. Run `/fix-jira-issue` on that change and merge it before the first measured game. A sample started on an unmerged algorithm is not this search. The printed-sentence test passes before that pull request. The search starts only after the merge.
+The algorithm change and the strategy text land first. Run `/fix-jira-issue` on that change and stop before merge. The pull request stays open. A sample started before that pull request is up is not this search. The printed-sentence test passes before that pull request. The search starts once the review loop on that pull request has finished. It does not wait for a merge.
 
 Quote the printed sentence from the catalog or the card text. A lab note, a memory of the line, or a strategy comment does not choose the cut.
 
