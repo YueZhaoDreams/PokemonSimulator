@@ -1039,7 +1039,8 @@ def main() -> None:
             )
         else:
             choice = (
-                f"No reverse check finished. Kept −{winner['cut']} by the weighted-rate order."
+                f"No reverse check finished. −{winner['cut']} leads the weighted-rate order, "
+                "and this count does not choose the list. The next count is not played."
             )
         reason = (
             f"{choice} Gladion at {_pct(winner['weighted'])} "
@@ -1073,17 +1074,17 @@ def main() -> None:
                 "other_reasons": other_reasons,
             }
         )
-        current = list(winner["names"])
-        current_view = winner_view
-        views_by_count[count] = winner_view
-        take = how == "first" or (
+        if how in {"first", "net"}:
+            current = list(winner["names"])
+            current_view = winner_view
+            views_by_count[count] = winner_view
+        if how == "first" or (
             how == "net" and winner["net"] > best.get("net", float("-inf")) and best.get("choice") != "first"
-        )
-        if take:
+        ):
             best = {
                 "count": count,
                 "weighted": winner["weighted"],
-                "names": list(current),
+                "names": list(winner["names"]),
                 "view": winner_view,
                 "choice": how,
                 "net": winner["net"],
@@ -1091,7 +1092,7 @@ def main() -> None:
                 "reverse": winner["reverse"],
                 "paradox_note": winner["paradox_note"],
             }
-        done = how == "first" or count == COPY_CAP
+        done = how in {"first", "unfinished"} or count == COPY_CAP
         _publish(
             started, field, labels, weights, active, parked, zero_cells, zero_view,
             path, rounds, best, best["view"],
@@ -1101,7 +1102,7 @@ def main() -> None:
             f"copy {count} kept −{winner['cut']} at {winner['weighted']:.4f} ({how})",
             flush=True,
         )
-        if how == "first":
+        if done:
             print(f"kept count {best['count']} at {best['weighted']:.4f}", flush=True)
             return
 
