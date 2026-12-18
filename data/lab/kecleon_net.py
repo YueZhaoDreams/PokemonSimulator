@@ -893,23 +893,82 @@ def _base_state(field: dict, start: list[str], started: float) -> dict:
         "path_cells": {},
         "note": (
             "The script records the sample. It does not assign SET_KECLEON_NAMES. "
-            "Each named card is one copy. The cut search keeps the best cut and continues."
+            "Scoop Up Net is measured from one copy through four. The cut search keeps "
+            "the best cut and continues, including a dip."
         ),
     }
 
 
-def _paradox(kept_count: int, kept_view: dict, reverse_view: dict | None, labels: dict[str, str], parked: list[str]) -> str:
+def _lead_foe(before: dict, after: dict, weights: dict[str, float], active: list[str]) -> tuple[str, float]:
+    """Foe with the largest weighted contribution from before to after."""
+    best_foe = active[0]
+    best_amount = -1e9
+    best_delta = 0.0
+    for foe in active:
+        delta = _mean(after[foe]) - _mean(before[foe])
+        amount = weights[foe] * delta
+        if amount > best_amount:
+            best_foe, best_amount, best_delta = foe, amount, delta
+    return best_foe, best_delta
+
+
+def _higher_count_note(
+    views_by_count: dict[int, dict],
+    weights: dict[str, float],
+    active: list[str],
+    labels: dict[str, str],
+) -> str:
+    """Say when a later count's gain over the start beats an earlier count, and which foe moved."""
+    if 0 not in views_by_count:
+        return ""
+    start = views_by_count[0]
+    bits = []
+    counts = sorted(count for count in views_by_count if count > 0)
+    for later in counts:
+        later_gap = _rate(views_by_count[later], weights) - _rate(start, weights)
+        later_foe, later_delta = _lead_foe(start, views_by_count[later], weights, active)
+        for earlier in counts:
+            if earlier >= later:
+                continue
+            earlier_gap = _rate(views_by_count[earlier], weights) - _rate(start, weights)
+            if later_gap <= earlier_gap + 1e-12:
+                continue
+            earlier_foe, earlier_delta = _lead_foe(start, views_by_count[earlier], weights, active)
+            if later_foe == earlier_foe:
+                why = (
+                    f"the same foe, {labels[later_foe]}, moved further "
+                    f"({_pp(earlier_delta)} at count {earlier}, {_pp(later_delta)} at count {later}, in the cell against the start)"
+                )
+            else:
+                why = (
+                    f"a different foe moved: {labels[later_foe]} {_pp(later_delta)} carries count {later} "
+                    f"and {labels[earlier_foe]} {_pp(earlier_delta)} carries count {earlier}"
+                )
+            bits.append(
+                f"Count {later} gained {_pp(later_gap)} over the start and count {earlier} gained {_pp(earlier_gap)}, because {why}."
+            )
+    return " ".join(bits)
+
+
+def _paradox(
+    kept_count: int,
+    kept_view: dict,
+    reverse_view: dict | None,
+    labels: dict[str, str],
+    parked: list[str],
+    active: list[str],
+) -> str:
     """Score one reverse copy on the kept list's own loss weights.
 
-    Parked foes were not replayed on the kept list, so they are left out.
-    A prefix made only of foes played on both lists can be reported.
+    Only foes played on both lists enter the vector. Parked foes have no
+    cell on the pretend start, so they stay out of the weights.
     """
     if kept_count <= 0 or reverse_view is None:
         return (
             "The kept list is the start, so there is no reverse cut. "
             "That is not a 悖论提升."
         )
-    foes = [foe for foe in kept_view if foe in reverse_view]
+    foes = [foe for foe in active if foe in kept_view and foe in reverse_view]
     raw = {foe: max(1e-6, 1.0 - _mean(kept_view[foe])) for foe in foes}
     total = sum(raw.values())
     weights = {foe: value / total for foe, value in raw.items()}
@@ -1231,7 +1290,10 @@ def main() -> None:
         if state["complete"]:
             kept_view = views_by_count[best_count]
             reverse_view = views_by_count.get(best_count - 1) if best_count > 0 else None
-            state["paradox"] = _paradox(best_count, kept_view, reverse_view, labels, parked)
+            state["paradox"] = _paradox(
+                best_count, kept_view, reverse_view, labels, parked, active
+            )
+            state["decision_foes"] = _higher_count_note(views_by_count, weights, active, labels)
             rates = [(label, _rate(view, weights)) for label, _names, view in views]
             winner = max(rates, key=lambda item: item[1])
             steps = [row for row in state["path"] if row["step"] != "0"]
@@ -1253,6 +1315,8 @@ def main() -> None:
                 f"{higher_sentence}{step_sentence} "
                 "Each step took the best cut on this seed, so that path sits a little high. "
                 "The script does not write the list into SET_KECLEON_NAMES. "
+                + state.get("decision_foes", "")
+                + " "
                 + state["paradox"]
             )
         _write(state)
