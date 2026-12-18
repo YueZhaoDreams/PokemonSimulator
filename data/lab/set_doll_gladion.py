@@ -3,8 +3,11 @@
 
 The start is the live lock. Gladion is zero. Each step adds one Gladion and
 tries every other card as that cut. One copy leaves, one Gladion comes in, and
-the list stays 60. The search stops at four. The script records the sample.
-It does not edit the lock.
+the list stays 60. Every cut is checked for a 悖论提升. The step keeps the
+first cut, in weighted-rate order, that is not one. When every finished cut is
+one, the step keeps the largest 正向提升 minus 负向提升. The next count is
+played only in that fallback. The script records the sample. It does not edit
+the lock.
 
 Gladion is Crimson Invasion 95. Look at your face-down Prize cards and put 1
 of them into your hand. Then shuffle this Gladion into the remaining Prize
@@ -652,6 +655,18 @@ def _step_key(row: dict) -> tuple:
     return (-row["weighted"], -row["worst"], -row["copies_before"], row["cut"])
 
 
+def _choose_cut(rows: list[dict]) -> tuple[dict, str]:
+    """First non-悖论提升 in rate order, else the largest 正向提升 minus 负向提升."""
+    ordered = sorted(rows, key=_step_key)
+    finished = [row for row in ordered if row.get("paradox_finished")]
+    plain = [row for row in finished if not row["paradox"]]
+    if plain:
+        return plain[0], "first"
+    if finished:
+        return min(finished, key=lambda row: (-(row["forward"] - row["reverse"]),) + _step_key(row)), "net"
+    return ordered[0], "unfinished"
+
+
 def _contrib(before, after, weights, active, labels, limit: int = 3) -> tuple[list[str], list[str]]:
     rows = []
     for foe in active:
@@ -678,14 +693,15 @@ def _into_line(view, weights) -> str:
     return ", ".join(f"{name} {_num(rate)}" for rate, name in rows[:6])
 
 
-def _reason_parts(cut: str, before, after, start, weights, active, labels, cuts) -> str:
+def _reason_parts(cut: str, before, after, start, weights, active, labels, cuts, kept_name: str | None = None) -> str:
     gap_prev = _rate(after, weights) - _rate(before, weights)
     gap_start = _rate(after, weights) - _rate(start, weights)
     se_prev = _gap_se(before, after, weights, active)
     se_start = _gap_se(start, after, weights, active)
     up, down = _contrib(before, after, weights, active, labels)
     by_mean = min(cuts, key=lambda row: (-row["unweighted"], -row["worst"], -row["copies_before"], row["cut"]))
-    kept_name = min(cuts, key=_step_key)["cut"]
+    if kept_name is None:
+        kept_name = min(cuts, key=_step_key)["cut"]
     mean_note = (
         f"The unweighted mean would keep −{by_mean['cut']} at {_pct(by_mean['unweighted'])}."
         if by_mean["cut"] != kept_name
@@ -824,22 +840,27 @@ def _markdown(state: dict) -> str:
         "",
         "## Path",
         "",
-        "The step keeps the best cut on this seed, so the path sits a little high. "
-        "A later count is built on the list that just added a copy, including when that count is below the one before it.",
+        "Each step keeps the first cut in weighted-rate order that is not a 悖论提升. "
+        "When every finished cut is one, the step keeps the largest 正向提升 minus 负向提升. "
+        "The next count is played only in that case. The kept cut on this seed sits a little high.",
         "",
-        "| Count | Cut | Weighted | ± | Mean | Worst | Δ start | Δ previous | Gladion | Handiwork | Dolls | Forest |",
-        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Count | Cut | Weighted | ± | Mean | Worst | Δ start | Δ previous | 正向 | 负向 | 悖论 | Gladion | Handiwork | Dolls | Forest |",
+        "| :--- | :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |",
         (
             f"| {state['start_copies']} | — | {_pct(state['zero_weighted'])} | {_pct(state['zero_se'])} | {_pct(state['zero_mean'])} | "
-            f"{labels[state['zero_worst_foe']]} {_pct(state['zero_worst'])} | +0.00 pp | — | "
+            f"{labels[state['zero_worst_foe']]} {_pct(state['zero_worst'])} | +0.00 pp | — | — | — | — | "
             f"{_num(state['zero_gladion'])} | {_num(state['zero_handiwork'])} | {_num(state['zero_dolls'])} | {_num(state['zero_forest'])} |"
         ),
     ]
     for step in state["path"]:
+        flag = "yes" if step.get("paradox") else "no"
+        if not step.get("paradox_finished", True):
+            flag = "unfinished"
         lines.append(
             f"| {step['count']} | {step['cut']} | {_pct(step['weighted'])} | {_pct(step['se'])} | "
             f"{_pct(step['unweighted'])} | {labels[step['worst_foe']]} {_pct(step['worst'])} | {_pp(step['delta_start'])} | "
-            f"{_pp(step['delta_prev'])} | {_num(step['gladion'])} | {_num(step['handiwork'])} | {_num(step['dolls'])} | {_num(step['forest'])} |"
+            f"{_pp(step['delta_prev'])} | {_pp(step.get('forward', 0.0))} | {_pp(step.get('reverse', 0.0))} | {flag} | "
+            f"{_num(step['gladion'])} | {_num(step['handiwork'])} | {_num(step['dolls'])} | {_num(step['forest'])} |"
         )
     lines += ["", "## Decision", ""]
     if state["complete"]:
@@ -851,7 +872,10 @@ def _markdown(state: dict) -> str:
             lines.append(f"- {name} ×{copies}")
         lines.append("")
     else:
-        lines.append("The cap is not finished. The decision waits until every count has a row.")
+        lines.append(
+            "No count yet kept a cut that is not a 悖论提升. "
+            "The decision waits for a later count, or for the largest 正向提升 minus 负向提升 at the cap."
+        )
         lines.append("")
     for rnd in state["rounds"]:
         lines += [
@@ -860,13 +884,17 @@ def _markdown(state: dict) -> str:
             f"List entering this step: weighted {_pct(rnd['entering'])} ± {_pct(rnd['entering_se'])}. "
             "Each row replaces one copy of that card with Gladion.",
             "",
-            "| Cut | Copies before | Weighted | ± | Mean | Worst | Δ previous | Gladion | Handiwork | Dolls | Forest |",
-            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+            "| Cut | Copies before | Weighted | ± | Mean | Worst | Δ previous | 正向 | 负向 | 悖论 | Gladion | Handiwork | Dolls | Forest |",
+            "| :--- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | :--- | ---: | ---: | ---: | ---: |",
         ]
         for row in rnd["rows"]:
+            flag = "yes" if row.get("paradox") else "no"
+            if not row.get("paradox_finished", True):
+                flag = "unfinished"
             lines.append(
                 f"| {row['cut']} | {row['copies_before']} | {_pct(row['weighted'])} | {_pct(row['se'])} | "
                 f"{_pct(row['unweighted'])} | {labels[row['worst_foe']]} {_pct(row['worst'])} | {_pp(row['delta_prev'])} | "
+                f"{_pp(row.get('forward', 0.0))} | {_pp(row.get('reverse', 0.0))} | {flag} | "
                 f"{_num(row['gladion'])} | {_num(row['handiwork'])} | {_num(row['dolls'])} | {_num(row['forest'])} |"
             )
         lines += ["", rnd["reason"], ""]
@@ -938,6 +966,11 @@ def main() -> None:
         "weighted": _rate(zero_view, weights),
         "names": list(base),
         "view": zero_view,
+        "choice": "start",
+        "net": float("-inf"),
+        "forward": 0.0,
+        "reverse": 0.0,
+        "paradox_note": "The kept list is the start, so there is no reverse cut. That is not a 悖论提升.",
     }
     views_by_count = {start_copies: zero_view}
     _publish(
@@ -962,16 +995,23 @@ def main() -> None:
             cells = _evaluate(names, active_foes, cache, f"{count} −{cut}")
             view = _view(cells, parked_cells)
             metrics = _row_metrics(view, weights, active, zero_view, current_view)
+            rev = _reverse_score(view, current_view, set(parked), labels)
             row = {
                 "cut": cut,
                 "copies_before": current.count(cut),
                 "names": names,
+                "forward": metrics["delta_prev"],
+                "reverse": rev["reverse"],
+                "net": metrics["delta_prev"] - rev["reverse"],
+                "paradox": rev["paradox"],
+                "paradox_finished": rev["finished"],
+                "paradox_note": rev["note"],
                 **metrics,
             }
             rows.append(row)
             measured.append((row, view))
         rows.sort(key=_step_key)
-        winner = rows[0]
+        winner, how = _choose_cut(rows)
         winner_view = next(view for row, view in measured if row is winner)
         other_reasons = []
         for row, view in measured:
@@ -983,19 +1023,41 @@ def main() -> None:
                 other_reasons.append(
                     f"−{row['cut']} moves {_pp(gap)} "
                     f"against the list entering this step, {_ratio(gap, gap_se)} combined standard errors. "
-                    + _reason_parts(row["cut"], current_view, view, zero_view, weights, active, labels, rows)
+                    + _reason_parts(
+                        row["cut"], current_view, view, zero_view, weights, active, labels, rows, winner["cut"]
+                    )
                 )
+        if how == "first":
+            choice = (
+                f"Kept −{winner['cut']} because it is the first cut in weighted-rate order "
+                "that is not a 悖论提升."
+            )
+        elif how == "net":
+            choice = (
+                f"Every finished cut is a 悖论提升. Kept −{winner['cut']} "
+                f"with the largest 正向提升 minus 负向提升, {_pp(winner['net'])}."
+            )
+        else:
+            choice = (
+                f"No reverse check finished. Kept −{winner['cut']} by the weighted-rate order."
+            )
         reason = (
-            f"Kept −{winner['cut']} for Gladion at {_pct(winner['weighted'])} "
-            f"({_pp(winner['delta_prev'])} against the previous count, "
+            f"{choice} Gladion at {_pct(winner['weighted'])} "
+            f"(正向提升 {_pp(winner['forward'])}, 负向提升 {_pp(winner['reverse'])}, "
+            f"{_pp(winner['delta_prev'])} against the previous count, "
             f"{_ratio(winner['delta_prev'], winner['gap_se_prev'])} combined standard errors).\n\n"
-            + _reason_parts(winner["cut"], current_view, winner_view, zero_view, weights, active, labels, rows)
+            + winner["paradox_note"]
+            + "\n\n"
+            + _reason_parts(
+                winner["cut"], current_view, winner_view, zero_view, weights, active, labels, rows, winner["cut"]
+            )
         )
         step = {
             "count": count,
             "cut": winner["cut"],
             "names": winner["names"],
-            **{key: winner[key] for key in winner if key not in {"cut", "names", "copies_before"}},
+            "choice": how,
+            **{key: winner[key] for key in winner if key not in {"cut", "names", "copies_before", "paradox_note"}},
         }
         path.append(step)
         rounds.append(
@@ -1003,7 +1065,10 @@ def main() -> None:
                 "count": count,
                 "entering": entering,
                 "entering_se": entering_se,
-                "rows": [{key: value for key, value in row.items() if key != "names"} for row in rows],
+                "rows": [
+                    {key: value for key, value in row.items() if key not in {"names", "paradox_note"}}
+                    for row in rows
+                ],
                 "reason": reason,
                 "other_reasons": other_reasons,
             }
@@ -1011,14 +1076,34 @@ def main() -> None:
         current = list(winner["names"])
         current_view = winner_view
         views_by_count[count] = winner_view
-        if winner["weighted"] > best["weighted"]:
-            best = {"count": count, "weighted": winner["weighted"], "names": list(current), "view": winner_view}
+        take = how == "first" or (
+            how == "net" and winner["net"] > best.get("net", float("-inf")) and best.get("choice") != "first"
+        )
+        if take:
+            best = {
+                "count": count,
+                "weighted": winner["weighted"],
+                "names": list(current),
+                "view": winner_view,
+                "choice": how,
+                "net": winner["net"],
+                "forward": winner["forward"],
+                "reverse": winner["reverse"],
+                "paradox_note": winner["paradox_note"],
+            }
+        done = how == "first" or count == COPY_CAP
         _publish(
             started, field, labels, weights, active, parked, zero_cells, zero_view,
-            path, rounds, best, current_view if best["count"] == count else best["view"],
-            complete=False, active_weight=active_weight, cache=cache, start_copies=start_copies,
+            path, rounds, best, best["view"],
+            complete=done, active_weight=active_weight, cache=cache, start_copies=start_copies,
         )
-        print(f"copy {count} kept −{winner['cut']} at {winner['weighted']:.4f}", flush=True)
+        print(
+            f"copy {count} kept −{winner['cut']} at {winner['weighted']:.4f} ({how})",
+            flush=True,
+        )
+        if how == "first":
+            print(f"kept count {best['count']} at {best['weighted']:.4f}", flush=True)
+            return
 
     _publish(
         started, field, labels, weights, active, parked, zero_cells, zero_view,
@@ -1028,26 +1113,21 @@ def main() -> None:
     print(f"kept count {best['count']} at {best['weighted']:.4f}", flush=True)
 
 
-def _paradox(best, views_by_count, labels, parked) -> str:
-    """Score one Gladion removed, on the kept list's own loss weights.
+def _reverse_score(candidate_view, previous_view, parked, labels) -> dict:
+    """负向提升 of putting the cut card back, on the candidate's own loss weights.
 
-    Parked foes have no cell on the kept list. The vector is only the foes
-    played at both counts, and it says so.
+    Parked foes have no cell on the candidate. The vector is only the foes
+    played on both lists.
     """
-    kept_count = best["count"]
-    earlier = [count for count in views_by_count if count != kept_count and count < kept_count]
-    if not earlier:
-        return (
-            "The kept list is the start, so there is no reverse cut. "
-            "That is not a 悖论提升."
-        )
-    reverse_count = max(earlier)
-    kept_view = best["view"]
-    reverse_view = views_by_count[reverse_count]
-    played = [foe for foe in kept_view if foe in reverse_view and foe not in parked]
+    played = [foe for foe in candidate_view if foe in previous_view and foe not in parked]
     if not played:
-        return "No foe was played on both lists, so the reverse check is not finished."
-    raw = {foe: max(1e-6, 1.0 - _mean(kept_view[foe])) for foe in played}
+        return {
+            "finished": False,
+            "paradox": False,
+            "reverse": 0.0,
+            "note": "No foe was played on both lists, so the reverse check is not finished.",
+        }
+    raw = {foe: max(1e-6, 1.0 - _mean(candidate_view[foe])) for foe in played}
     total = sum(raw.values())
     weights = {foe: value / total for foe, value in raw.items()}
     ranked = sorted(weights, key=lambda foe: (-weights[foe], foe))
@@ -1058,36 +1138,31 @@ def _paradox(best, views_by_count, labels, parked) -> str:
             break
         chosen.append(foe)
         covered += weights[foe]
-    hybrid = {foe: reverse_view[foe] if foe in chosen else kept_view[foe] for foe in played}
-    kept_rate = _rate(kept_view, weights)
+    hybrid = {foe: previous_view[foe] if foe in chosen else candidate_view[foe] for foe in played}
+    kept_rate = _rate(candidate_view, weights)
     reverse_rate = _rate(hybrid, weights)
     gap = reverse_rate - kept_rate
-    gap_se = _gap_se(kept_view, hybrid, weights, chosen)
-    up, down = _contrib(kept_view, hybrid, weights, chosen, labels)
+    gap_se = _gap_se(candidate_view, hybrid, weights, chosen)
+    up, down = _contrib(candidate_view, hybrid, weights, chosen, labels)
     left_out = [foe for foe in ranked if foe not in chosen]
     parked_note = ", ".join(labels[foe] for foe in parked) if parked else "none"
     note = (
-        f"悖论提升 check. Weights are the loss rates of count {kept_count} on the {len(played)} foes "
-        f"played at both that count and count {reverse_count}. This leaves out the parked foes: {parked_note}. "
-        f"That list scores {_pct(kept_rate)} and the reverse list scores {_pct(reverse_rate)} "
+        f"悖论提升 check. 负向提升 is {_pp(gap)}. "
+        f"Weights are the loss rates of this list on the {len(played)} foes played on both lists. "
+        f"This leaves out the parked foes: {parked_note}. "
+        f"This list scores {_pct(kept_rate)} and the reverse list scores {_pct(reverse_rate)} "
         f"({_pp(gap)}, gap SE {_pct(gap_se)}, {_ratio(gap, gap_se)} combined standard errors). "
         f"The 90% prefix covers {_pct(covered)}: {', '.join(labels[foe] for foe in chosen)}. "
         f"Largest reverse gains: {', '.join(up) if up else 'none'}. "
         f"Largest reverse losses: {', '.join(down) if down else 'none'}."
     )
     if left_out:
-        note += (
-            " Foes outside that prefix stay at the count "
-            + str(kept_count)
-            + " rate: "
-            + ", ".join(labels[foe] for foe in left_out)
-            + "."
-        )
+        note += " Foes outside that prefix stay at this list's rate: " + ", ".join(labels[foe] for foe in left_out) + "."
     if gap > 0:
-        note += " The reverse rate is higher, so this prefix is a 悖论提升. The keeper stays the locked-start weights."
+        note += " The reverse rate is higher, so this cut is a 悖论提升."
     else:
-        note += " The reverse rate is not higher, so this is not a 悖论提升."
-    return note
+        note += " The reverse rate is not higher, so this cut is not a 悖论提升."
+    return {"finished": True, "paradox": gap > 0, "reverse": gap, "note": note}
 
 
 def _publish(
@@ -1153,15 +1228,25 @@ def _publish(
             f" Count {probe['count']} played Gladion {_num(probe['gladion'])} times per game. "
             f"The locked start played it {_num(_event(zero_view, weights, 'gladion'))} times per game."
         )
-    paradox = ""
-    if complete and views_by_count is not None:
-        paradox = " " + _paradox(best, views_by_count, labels, parked)
-    if best["count"] == start_copies:
+    paradox = " " + best.get("paradox_note", "")
+    choice = best.get("choice", "start")
+    if choice == "start":
         decision = (
             f"Kept the starting list, {start_copies} Gladion. Weighted {_pct(best['weighted'])}. "
-            "Every added Gladion count was lower under the locked list's weights. "
-            "The path took the best cut at each count on this seed, so those counts sit a little high."
-            + higher
+            "No added count had a finished reverse check. "
+            "The qualifying cut on this seed sits a little high."
+            + played
+            + paradox
+        )
+    elif choice == "first":
+        start_rate = _rate(zero_view, weights)
+        decision = (
+            f"Kept {best['count']} Gladion. "
+            f"Weighted {_pct(best['weighted'])} against the locked start at {_pct(start_rate)} "
+            f"({_pp(best['weighted'] - start_rate)}). "
+            "This is the first cut, in weighted-rate order, that is not a 悖论提升. "
+            f"正向提升 {_pp(best.get('forward', 0.0))}, 负向提升 {_pp(best.get('reverse', 0.0))}. "
+            "The qualifying cut on this seed sits a little high."
             + played
             + paradox
         )
@@ -1171,7 +1256,10 @@ def _publish(
             f"Kept {best['count']} Gladion. "
             f"Weighted {_pct(best['weighted'])} against the locked start at {_pct(start_rate)} "
             f"({_pp(best['weighted'] - start_rate)}). "
-            "The path took the best cut at each count on this seed, so that gain sits a little high."
+            "Every finished cut was a 悖论提升. "
+            f"This count has the largest 正向提升 minus 负向提升, {_pp(best.get('net', 0.0))} "
+            f"(正向提升 {_pp(best.get('forward', 0.0))}, 负向提升 {_pp(best.get('reverse', 0.0))}). "
+            "The qualifying cut on this seed sits a little high."
             + higher
             + played
             + paradox
