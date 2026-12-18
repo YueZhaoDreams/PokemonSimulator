@@ -1567,15 +1567,18 @@ def _forest_wanted(game, me) -> bool:
     if stadium == "slumbering forest":
         return False
     foe = _opponent(game, me)
+    # A Battle Cage that is only in the prizes is the copy this choice can take.
+    # It keeps the slot unless Swablu can pay Sing.
+    cage_ready = _cage_available(game, me) or _named_in(me, me.prizes, "battle cage")
     would_over = False
     if _sing_line(game, me):
-        if _cage_matchup(game, me) and _cage_available(game, me):
+        if _cage_matchup(game, me) and cage_ready:
             would_over = _swablu_controls(game, me)
         else:
             would_over = True
     if would_over:
         return True
-    if _cage_matchup(game, me) and _cage_available(game, me):
+    if _cage_matchup(game, me) and cage_ready:
         return False
     if foe is not None and _sleep_move_pending(game, me, foe):
         return True

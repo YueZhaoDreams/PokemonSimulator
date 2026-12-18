@@ -337,6 +337,32 @@ def test_a_prized_swablu_stays_when_this_turn_will_not_bench_it():
     assert gladion_prize(game, me, game.players["b"]) == me.prizes[1]
 
 
+def test_a_prized_battle_cage_comes_out_ahead_of_forest():
+    pile = _cards("Mime Jr.", "Gladion", "Slumbering Forest", "Battle Cage", "Sableye")
+    game = Game(
+        pile,
+        _cards("Boss's Orders"),
+        standard_60_rules(),
+        StrategySpec.from_dict("doll"),
+        StrategySpec.from_dict("phantom"),
+        Random(1),
+    )
+    for i, card in enumerate(game.players["a"].cards):
+        if card.name == "Mime Jr.":
+            game.players["a"].cards[i] = fallback_named("mime jr. col")
+    me = _seat(
+        game,
+        "a",
+        active="Mime Jr.",
+        hand=["Gladion"],
+        deck=["Darkness Energy"],
+        prizes=["Slumbering Forest", "Battle Cage"],
+    )
+    game._play_trainers(me, game.players["b"], "a")
+    assert game.stadium_name == "Battle Cage"
+    assert "Slumbering Forest" in _names(game, "a", me.prizes)
+
+
 def test_a_quiet_board_leaves_forest_and_takes_handiwork():
     game = _game("mill")
     me = _seat(
