@@ -1,6 +1,7 @@
 """Locked Kecleon list and the printed sentences that list uses."""
 
 import json
+from dataclasses import replace
 from random import Random
 
 from app.engine.effects import (
@@ -11,7 +12,7 @@ from app.engine.effects import (
     parse_energy_effects,
     parse_trainer_effects,
 )
-from app.engine.game import ST_ASLEEP, Game, Pokemon
+from app.engine.game import ST_ASLEEP, ST_PARALYZED, Game, Pokemon
 from app.engine.legality import copy_violations
 from app.engine.models import standard_60_rules
 from app.engine.strategies import StrategySpec
@@ -64,6 +65,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert len(SET_KECLEON_NAMES) == 60
     assert SET_KECLEON_NAMES.count("Boss's Orders") == 1
     assert SET_KECLEON_NAMES.count("Poké Radar") == 3
+    assert SET_KECLEON_NAMES.count("Scoop Up Net") == 1
+    assert SET_KECLEON_NAMES.count("VS Seeker") == 0
     deck = build_kecleon_deck()
     assert [c.name for c in deck] == list(SET_KECLEON_NAMES)
     assert copy_violations(deck, standard_60_rules()) == []
@@ -92,6 +95,10 @@ def test_kecleon_list_is_sixty_and_named():
     assert pictures["Luxury Ball"]["image"] == luxury.image
     assert pictures["Energy Loto"]["catalog_id"] == "swsh10-140"
     assert pictures["Energy Loto"]["image"] == loto.image
+    net = fallback_named("Scoop Up Net")
+    assert pictures["Scoop Up Net"]["catalog_id"] == "swsh5-165"
+    assert pictures["Scoop Up Net"]["image"] == net.image
+    assert "VS Seeker" not in pictures
     ball = fallback_named("Dual Ball")
     assert pictures["Dual Ball"]["catalog_id"] == "ex11-89"
     assert pictures["Dual Ball"]["image"] == ball.image
@@ -205,15 +212,15 @@ def test_teammates_waits_for_the_knock_out():
     me = game.players["a"]
     mates = _idx(me, "Teammates")
     dce = _idx(me, "Double Colorless Energy")
-    boss = _idx(me, "VS Seeker")
+    filler = _idx(me, "Special Charge")
     me.hand = []
-    me.deck = [dce, boss]
+    me.deck = [dce, filler]
     me.discard = [mates]
     me.ko_since_opp_turn = False
     me.supporter_used = True
     game._resolve_trainer(me, game.players["b"], me.card(mates), who="a", card_i=mates)
     assert mates in me.hand
-    assert me.deck == [dce, boss]
+    assert me.deck == [dce, filler]
     assert me.supporter_used is False
 
     me.hand.remove(mates)
@@ -221,7 +228,7 @@ def test_teammates_waits_for_the_knock_out():
     me.supporter_used = True
     me.ko_since_opp_turn = True
     game._resolve_trainer(me, game.players["b"], me.card(mates), who="a", card_i=mates)
-    assert {dce, boss} <= set(me.hand)
+    assert {dce, filler} <= set(me.hand)
     assert game.events.get("teammates") == 1
 
 
@@ -901,6 +908,16 @@ def test_scoop_up_net_sentence_discards_attachments_and_skips_v_and_gx():
     assert scarf in me.discard
     assert raikou not in me.hand
     assert any(me.card(mon.card_i).name == "Raikou V" for mon in me.in_play())
+    vmax = replace(fallback_named("Raikou V"), name="Eternatus VMAX")
+    me.cards[gx] = vmax
+    me.active = Pokemon(card_i=legal, played_turn=0)
+    me.bench = [Pokemon(card_i=gx, played_turn=0, energy=[energy])]
+    me.hand = []
+    me.discard = []
+    assert not game._scoop_legal(vmax)
+    game._scoop_up_net(me, "a")
+    assert legal in me.hand
+    assert gx not in me.hand
 
 
 def test_kecleon_arven_finds_net_and_a_tool_then_bounces_hoopa():
@@ -911,10 +928,9 @@ def test_kecleon_arven_finds_net_and_a_tool_then_bounces_hoopa():
     hoopa = _idx(me, "Hoopa-EX")
     energy = _idx(me, "Prism Energy")
     arven = _idx(me, "Arven")
-    net = _idx(me, "Energy Loto")
+    net = _idx(me, "Scoop Up Net")
     scarf = _idx(me, "Rescue Scarf")
     mega = _idx(me, "M Gardevoir-EX")
-    me.cards[net] = fallback_named("Scoop Up Net")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
     me.bench = [Pokemon(card_i=hoopa, played_turn=0, energy=[energy])]
     me.hand = [arven]
@@ -941,8 +957,7 @@ def test_jirachi_searches_arven_ahead_of_penny_for_scoop_up_net():
     me = game.players["a"]
     kecleon = _idx(me, "Kecleon")
     hoopa = _idx(me, "Hoopa-EX")
-    net = _idx(me, "Energy Loto")
-    me.cards[net] = fallback_named("Scoop Up Net")
+    net = _idx(me, "Scoop Up Net")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
     me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
     me.hand = []
@@ -950,3 +965,724 @@ def test_jirachi_searches_arven_ahead_of_penny_for_scoop_up_net():
     me.deck = [net] + [i for i in range(len(me.cards)) if i not in used and i != net]
     order = game._jirachi_supporter_prefer(me, game.players["b"])
     assert order.index("Arven") < order.index("Penny")
+
+
+def test_kecleon_boss_pulls_game_closing_two_prizer_over_low_hp_one_prizer():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 4
+    me.ko_since_opp_turn = True
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    teammates = _idx(me, "Teammates")
+    # 7 distinct types in hand -> 210 Whip (KOs 210 HP Fezandipiti ex and 70 HP Kecleon).
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, teammates, *fuel], energy=[dce])
+    foe.cards[0] = fallback_named("M Tyranitar-EX")  # 240 HP (not in 210 Whip range)
+    foe.cards[1] = fallback_named("Kecleon")  # 70 HP, 1 prize
+    foe.cards[2] = fallback_named("Fezandipiti ex")  # 210 HP, 2 prizes (closes game from 4 prizes)
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0), Pokemon(card_i=2, played_turn=0)]
+    game._play_trainers(me, foe, "a")
+    assert boss in me.discard
+    assert teammates in me.hand
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "Fezandipiti ex"
+
+
+def test_kecleon_boss_holds_when_no_prize_upgrade_exists():
+    game = _doll_game()
+    game.turn = 3
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    # 1 type in hand -> 30 Whip (cannot KO 70 HP bench Sableye; Doll is 0 prizes).
+    hoopa = _idx(me, "Hoopa-EX")
+    _script_board(me, kecleon, [boss, hoopa], energy=[dce])
+    doll_a = _first_idx(foe, "Lillie's Poké Doll")
+    doll_b = next(i for i, c in enumerate(foe.cards) if c.name == "Lillie's Poké Doll" and i != doll_a)
+    sableye = _first_idx(foe, "Sableye")
+    foe.active = Pokemon(card_i=doll_a, played_turn=0)
+    foe.bench = [Pokemon(card_i=doll_b, played_turn=0), Pokemon(card_i=sableye, played_turn=0)]
+    assert game._kecleon_gust_plan(me, foe) is None
+    assert game._kecleon_trainer_score(me, foe, me.card(boss)) < 0
+
+
+def test_kecleon_doll_hold_allows_boss_past_zero_prize_doll():
+    game = _doll_game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _first_idx(me, "Kecleon")
+    dce = _first_idx(me, "Double Colorless Energy")
+    boss = _first_idx(me, "Boss's Orders")
+    arven = _first_idx(me, "Arven")
+    fuel = [_first_idx(me, "M Gardevoir-EX"), _first_idx(me, "M Steelix-EX")]  # 4 types -> 120 Whip
+    _script_board(me, kecleon, [boss, arven, *fuel], energy=[dce])
+    doll = _first_idx(foe, "Lillie's Poké Doll")
+    sableye = _first_idx(foe, "Sableye")
+    _script_board(foe, doll, [])
+    foe.bench = [Pokemon(card_i=sableye, played_turn=0)]
+    assert game._kecleon_doll_hold_plays(me)
+    game._play_trainers(me, foe, "a")
+    assert boss in me.discard
+    assert arven in me.hand
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "Sableye"
+
+
+def test_kecleon_boss_waits_when_a_low_hp_kecleon_will_retreat():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 4
+    kecleon = _idx(me, "Kecleon")
+    bench_kecleon = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    boss = _idx(me, "Boss's Orders")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, *fuel], energy=[dce, prism])
+    me.active.damage = 60  # 30 HP left, and two Energy pay the retreat cost of 2.
+    me.bench = [Pokemon(card_i=bench_kecleon, played_turn=0)]
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    assert game._kecleon_gust_plan(me, foe) is None
+    game._play_trainers(me, foe, "a")
+    assert boss in me.hand
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "M Tyranitar-EX"
+
+
+def test_kecleon_net_takes_a_damaged_basic_after_the_supporter_is_spent():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, damage=40)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = [penny, net]
+    me.supporter_used = True
+    me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, bench, penny, net}]
+    assert game._kecleon_net_target(me) is me.active
+    me.supporter_used = False
+    assert game._kecleon_net_target(me) is None
+
+
+def test_kecleon_net_keeps_the_paid_active_when_the_bench_cannot_attack():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, damage=40, energy=[dce])
+    me.bench = [Pokemon(card_i=bench, played_turn=0, damage=10)]
+    psychic = _idx(me, "Psychic Energy")
+    me.hand = [penny, net, psychic]
+    me.supporter_used = True
+    me.energy_attached = False
+    me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, bench, dce, penny, net, psychic}]
+    # Net would discard Double Colorless Energy. One Psychic Energy in hand
+    # cannot pay Colorful Whip after that discard.
+    assert game._kecleon_net_target(me) is me.bench[0]
+
+
+def test_kecleon_net_can_lift_an_unpaid_active_onto_a_paid_bench_kecleon():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Fezandipiti ex")
+    bench = _idx(me, "Kecleon")
+    psychic = _idx(me, "Psychic Energy")
+    dce = _idx(me, "Double Colorless Energy")
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=active, played_turn=0, damage=40, energy=[psychic])
+    me.bench = [Pokemon(card_i=bench, played_turn=0, energy=[dce])]
+    me.hand = [penny, net]
+    me.supporter_used = True
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, bench, psychic, dce, penny, net}]
+    # Retreat is already paid, so Kecleon comes in without discarding its Energy.
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_net_target(me) is not me.active
+
+    me.active.energy = []
+    assert not game._kecleon_can_retreat(me)
+    assert game._kecleon_net_target(me) is me.active
+    game._forced_bounce_target = me.active
+    game._scoop_up_net(me, "a")
+    game._forced_bounce_target = None
+    assert me.active is not None and me.card(me.active.card_i).name == "Kecleon"
+    assert dce in me.active.energy
+
+
+def test_kecleon_net_promotes_the_paid_benched_kecleon():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Fezandipiti ex")
+    unpaid = _idx(me, "Kecleon")
+    paid = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, played_turn=0, damage=40)
+    me.bench = [
+        Pokemon(card_i=unpaid, played_turn=0),
+        Pokemon(card_i=paid, played_turn=0, energy=[dce]),
+    ]
+    me.hand = []
+    me.supporter_used = True
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, unpaid, paid, dce}]
+    game._forced_bounce_target = me.active
+    game._scoop_up_net(me, "a")
+    game._forced_bounce_target = None
+    assert me.active is not None and me.active.card_i == paid
+    assert dce in me.active.energy
+
+
+def test_kecleon_teammates_can_search_scoop_up_net():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    teammates = _idx(me, "Teammates")
+    net = _idx(me, "Scoop Up Net")
+    dce = _idx(me, "Double Colorless Energy")
+    counter = _idx(me, "Counter Energy")
+    prism = _idx(me, "Prism Energy")
+    latias = _idx(me, "Latias ex")
+    jirachi = _idx(me, "Jirachi-EX")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = [teammates, latias, jirachi]
+    me.discard = []
+    used = {kecleon, hoopa, teammates, latias, jirachi}
+    me.deck = [i for i in range(len(me.cards)) if i not in used]
+    me.ko_since_opp_turn = True
+    assert net in me.deck
+    assert dce in me.deck and counter in me.deck and prism in me.deck
+    assert "Scoop Up Net" in game._kecleon_teammates_prefer(me)
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert net in me.hand
+
+
+def test_kecleon_boss_counts_types_still_in_hand_after_basics_leave():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 5
+    kecleon = _idx(me, "Kecleon")
+    bench_slot = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    # Only one type stays in hand once the extra Kecleon is benched. 30 Whip
+    # does not Knock Out the 70 HP bench Kecleon, so Boss's Orders stays.
+    spare = _idx(me, "Kecleon", skip=2)
+    _script_board(me, kecleon, [boss, spare], energy=[dce])
+    me.bench = [Pokemon(card_i=bench_slot, played_turn=0)]
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Kecleon")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    assert game._kecleon_types_left_in_hand(me) == 1
+    assert game._kecleon_gust_plan(me, foe) is None
+    game._play_trainers(me, foe, "a")
+    assert boss in me.hand
+
+
+def test_kecleon_types_keep_the_extra_kecleon_past_the_play_cap():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    extra_a = _idx(me, "Kecleon", skip=1)
+    extra_b = _idx(me, "Kecleon", skip=2)
+    volcanion = _idx(me, "Volcanion-EX")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = []
+    me.hand = [extra_a, extra_b, volcanion]
+    # One Kecleon benches. The second stays with Volcanion-EX, so Whip still
+    # sees Colorless, Fire, and Water.
+    assert game._kecleon_types_left_in_hand(me) == 3
+
+
+def test_kecleon_types_follow_bench_order_when_one_slot_remains():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench_kecleon = _idx(me, "Kecleon", skip=1)
+    fez = _idx(me, "Fezandipiti ex")
+    latias = _idx(me, "Latias ex")
+    bench_hoopa = _idx(me, "Hoopa-EX")
+    hand_hoopa = _idx(me, "Hoopa-EX", skip=1)
+    jirachi = _idx(me, "Jirachi-EX")
+    steelix = _idx(me, "M Steelix-EX")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=bench_kecleon, played_turn=0),
+        Pokemon(card_i=fez, played_turn=0),
+        Pokemon(card_i=latias, played_turn=0),
+        Pokemon(card_i=bench_hoopa, played_turn=0),
+    ]
+    # Hand order would bench Hoopa-EX first. Play order benches Jirachi-EX,
+    # so Psychic stays in hand beside M Steelix-EX's Metal and Fighting.
+    me.hand = [hand_hoopa, jirachi, steelix]
+    assert game._kecleon_types_left_in_hand(me) == 3
+    game._play_basics(me)
+    left: set[str] = set()
+    for card_i in me.hand:
+        card = me.card(card_i)
+        if card.is_pokemon:
+            left.update(card.types or [])
+    assert len(left) == 3
+
+
+def test_kecleon_strikers_stay_on_fezandipiti_when_attach_misses_retreat():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    fez = _idx(me, "Fezandipiti ex")
+    bench_kecleon = _idx(me, "Kecleon")
+    prism = _idx(me, "Prism Energy")
+    me.active = Pokemon(card_i=fez, played_turn=0)
+    me.bench = [Pokemon(card_i=bench_kecleon, played_turn=0)]
+    me.hand = [prism]
+    me.energy_attached = False
+    strikers = game._kecleon_strikers(me)
+    assert len(strikers) == 1
+    assert me.card(strikers[0].card_i).name == "Fezandipiti ex"
+
+
+def test_kecleon_boss_sees_cruel_arrow_from_fezandipiti():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    fez = _idx(me, "Fezandipiti ex")
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    boss = _idx(me, "Boss's Orders")
+    me.active = Pokemon(card_i=fez, energy=[dce, prism], played_turn=0)
+    me.bench = []
+    me.hand = [boss]
+    me.energy_attached = True
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Mewtwo")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    cruel = (
+        "This attack does 100 damage to 1 of your opponent's Pokémon. "
+        "(Don't apply Weakness and Resistance for Benched Pokémon.)"
+    )
+    assert fallback_named("Fezandipiti ex").attacks[0].text == cruel
+    # 130 HP Mewtwo survives the Bench hit. Weakness on the Active Spot makes
+    # Cruel Arrow 200, so Boss's Orders turns that into the Knock Out.
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None
+    assert foe.card(plan[0].card_i).name == "Mewtwo"
+
+
+def test_kecleon_boss_skips_a_cruel_arrow_bench_knock_out():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    fez = _idx(me, "Fezandipiti ex")
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    boss = _idx(me, "Boss's Orders")
+    me.active = Pokemon(card_i=fez, energy=[dce, prism], played_turn=0)
+    me.bench = []
+    me.hand = [boss]
+    me.energy_attached = True
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Kecleon")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    # Active M Tyranitar-EX has 240 HP, so Cruel Arrow hits the 90 HP Bench
+    # Kecleon. Boss's Orders would spend the Supporter on that same prize.
+    assert game._kecleon_gust_plan(me, foe) is None
+    game._play_trainers(me, foe, "a")
+    assert boss in me.hand
+
+
+def test_kecleon_jirachi_and_vs_seeker_fetch_boss_to_close_game():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 4
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    arven = _idx(me, "Arven")
+    vs_seeker = _idx(me, "Special Charge")
+    me.cards[vs_seeker] = fallback_named("VS Seeker")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [*fuel], energy=[dce])
+    assert boss in me.deck
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    order = game._jirachi_supporter_prefer(me, foe)
+    assert order[0] == "Boss's Orders"
+
+    # Now put Boss's Orders and Arven in discard and test VS Seeker recovery.
+    me.deck.remove(boss)
+    if arven in me.deck:
+        me.deck.remove(arven)
+    me.discard = [arven, boss]
+    me.hand.append(vs_seeker)
+    assert game._kecleon_trainer_score(me, foe, me.card(vs_seeker)) > 40.0
+    game._vs_seeker(me)
+    assert boss in me.hand
+    assert arven in me.discard
+
+
+def test_doll_hold_keeps_hand_types_that_the_hold_will_not_bench():
+    game = _doll_game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _first_idx(me, "Kecleon")
+    extra = _idx(me, "Kecleon", skip=1)
+    volcanion = _first_idx(me, "Volcanion-EX")
+    dce = _first_idx(me, "Double Colorless Energy")
+    _script_board(me, kecleon, [extra, volcanion], energy=[dce])
+    foe.cards[0] = fallback_named("Sableye")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = []
+    # Hold keeps the extra Kecleon in hand: Colorless, Fire, and Water. 90 Whip
+    # Knocks Out 70 HP Sableye. Benching that Kecleon would leave 60.
+    assert game._hand_pokemon_type_count(me) == 3
+    assert game._kecleon_types_left_in_hand(me) == 2
+    assert game._kecleon_doll_hold_plays(me)
+    game._play_basics(me)
+    assert extra in me.hand
+    assert volcanion in me.hand
+
+
+def test_kecleon_strikers_follow_a_low_hp_fezandipiti_retreat():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    fez = _idx(me, "Fezandipiti ex")
+    hoopa = _idx(me, "Hoopa-EX")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=fez, energy=[dce], played_turn=0, damage=180)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = []
+    strikers = game._kecleon_strikers(me)
+    assert len(strikers) == 1
+    assert me.card(strikers[0].card_i).name == "Hoopa-EX"
+
+
+def test_kecleon_closing_boss_waits_for_scoop_up_net():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 4
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    net = _idx(me, "Scoop Up Net")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, net, *fuel], energy=[dce])
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.deck = [i for i in me.deck if i != hoopa]
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None and plan[3]
+    assert game._kecleon_net_target(me) is me.bench[0]
+    assert game._kecleon_trainer_score(me, foe, me.card(boss)) < game._kecleon_trainer_score(
+        me, foe, me.card(net)
+    )
+    game._play_trainers(me, foe, "a")
+    assert net in me.discard
+    assert boss in me.discard
+    assert me.discard.index(net) < me.discard.index(boss)
+
+
+def test_kecleon_boss_does_not_count_asleep_mime_jr_as_a_knock_out():
+    game = _doll_game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _first_idx(me, "Kecleon")
+    dce = _first_idx(me, "Double Colorless Energy")
+    boss = _first_idx(me, "Boss's Orders")
+    fuel = [_first_idx(me, "M Gardevoir-EX"), _first_idx(me, "M Steelix-EX")]
+    _script_board(me, kecleon, [boss, *fuel], energy=[dce])
+    mime = _first_idx(foe, "Mime Jr.")
+    sableye = _first_idx(foe, "Sableye")
+    foe.cards[mime] = fallback_named("mime jr. col")
+    foe.active = Pokemon(card_i=mime, played_turn=0, status=ST_ASLEEP)
+    foe.bench = [Pokemon(card_i=sableye, played_turn=0)]
+    remain = game._max_hp(foe, foe.active) - foe.active.damage
+    assert remain == 30
+    assert not game._kecleon_mon_can_ko(me, foe, me.active, remain, attach=False)
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None
+    assert foe.card(plan[0].card_i).name == "Sableye"
+
+
+def test_kecleon_boss_counts_life_dew_prize_cut():
+    game = _doll_game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, *fuel], energy=[dce])
+    sableye = _first_idx(foe, "Sableye")
+    dew = _first_idx(foe, "Life Dew")
+    fez = 0
+    foe.cards[fez] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=sableye, played_turn=0, tool=dew)
+    foe.bench = [Pokemon(card_i=fez, played_turn=0)]
+    assert fallback_named("Life Dew").text == (
+        "If the Pokémon this card is attached to is Knocked Out, your opponent takes 1 fewer Prize card."
+    )
+    assert game._kecleon_prizes_from_mon(foe, foe.active) == 0
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None
+    assert foe.card(plan[0].card_i).name == "Fezandipiti ex"
+
+
+def test_kecleon_net_keeps_an_unpaid_active_when_the_attach_pays_whip():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, damage=40)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = [penny, net, dce]
+    me.supporter_used = True
+    me.energy_attached = False
+    me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, bench, dce, penny, net}]
+    # Trainers resolve before the attach. Returning this Active would leave an
+    # unpaid Bench Kecleon, and Double Colorless Energy would have paid Whip.
+    assert game._kecleon_net_target(me) is None
+
+
+def test_kecleon_vs_seeker_fetches_boss_when_life_dew_cuts_the_active_prize():
+    game = _doll_game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    arven = _idx(me, "Arven")
+    vs_seeker = _idx(me, "Special Charge")
+    me.cards[vs_seeker] = fallback_named("VS Seeker")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [*fuel], energy=[dce])
+    me.deck.remove(boss)
+    if arven in me.deck:
+        me.deck.remove(arven)
+    me.discard = [arven, boss]
+    me.hand.append(vs_seeker)
+    sableye = _first_idx(foe, "Sableye")
+    dew = _first_idx(foe, "Life Dew")
+    fez = 0
+    foe.cards[fez] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=sableye, played_turn=0, tool=dew)
+    foe.bench = [Pokemon(card_i=fez, played_turn=0)]
+    assert game._kecleon_prizes_from_mon(foe, foe.active) == 0
+    game._vs_seeker(me)
+    assert boss in me.hand
+    assert arven in me.discard
+
+
+def test_kecleon_boss_does_not_count_a_wave_veil_bench_snipe():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    fez = _idx(me, "Fezandipiti ex")
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    boss = _idx(me, "Boss's Orders")
+    me.active = Pokemon(card_i=fez, energy=[dce, prism], played_turn=0)
+    me.bench = []
+    me.hand = [boss]
+    me.energy_attached = True
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Kecleon")
+    foe.cards[2] = fallback_named("Manaphy")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0), Pokemon(card_i=2, played_turn=0)]
+    assert fallback_named("Manaphy").abilities[0].text == (
+        "Prevent all damage done to your Benched Pokémon by attacks from "
+        "your opponent's Pokémon."
+    )
+    strikers = game._kecleon_strikers(me)
+    assert game._kecleon_snipe_prizes(me, foe, strikers, False, me.active) == 0
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None
+    assert foe.card(plan[0].card_i).name == "Kecleon"
+
+
+def test_kecleon_whip_plan_matches_combat_against_minimize():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    extra = _idx(me, "Kecleon", skip=1)
+    hoopa = _idx(me, "Hoopa-EX")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=kecleon, energy=[dce], played_turn=0)
+    me.bench = []
+    me.hand = [extra, hoopa]
+    me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, extra, hoopa, dce}]
+    clefable = fallback_named("clefable clc")
+    foe.cards[0] = clefable
+    foe.active = Pokemon(card_i=0, played_turn=0, damage=10, reduce_damage_next_turn=20)
+    whip = next(a for a in me.card(kecleon).attacks if a.name == "Colorful Whip")
+    # Combat returns Whip damage before Minimize. Colorless and Psychic do 60
+    # into 60 HP left, and the planner uses that same number.
+    assert clefable.attacks[1].text == (
+        "During your opponent's next turn, this Pokémon takes 20 less damage "
+        "from attacks (after applying Weakness and Resistance)."
+    )
+    assert game._hand_pokemon_type_count(me) == 2
+    assert game._raw_attack_damage(me, foe, me.active, whip) == 60
+    remain = game._max_hp(foe, foe.active) - foe.active.damage
+    assert remain == 60
+    assert game._kecleon_mon_can_ko(me, foe, me.active, remain, attach=False, leave_basics=False)
+    game._attack(me, foe, "a")
+    assert foe.active is None or foe.active.damage >= 70
+
+
+def test_kecleon_boss_does_not_wait_for_an_item_lock():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    dual = _idx(me, "Dual Ball")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, dual, *fuel], energy=[dce])
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Kecleon")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    plan = game._kecleon_gust_plan(me, foe)
+    assert plan is not None and not plan[3]
+    me.item_lock = True
+    assert not game._kecleon_wait_for_item_before_boss(me, foe)
+    assert game._kecleon_trainer_score(me, foe, me.card(boss)) > 0
+    game._play_trainers(me, foe, "a")
+    assert boss in me.discard
+    assert dual in me.hand
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "Kecleon"
+
+
+def test_kecleon_net_returns_an_asleep_active_onto_a_paid_bench_attacker():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    dce_b = _idx(me, "Double Colorless Energy", skip=1)
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=active, played_turn=0, damage=40, energy=[dce], status=ST_ASLEEP)
+    me.bench = [Pokemon(card_i=bench, played_turn=0, energy=[dce_b])]
+    me.hand = [penny, net]
+    me.supporter_used = True
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, bench, dce, dce_b, penny, net}]
+    # Asleep cannot attack or retreat. Net can still bring up the paid Bench Kecleon.
+    assert game._kecleon_net_target(me) is me.active
+    me.active.status = ST_PARALYZED
+    assert game._kecleon_net_target(me) is me.active
+
+
+def test_kecleon_net_promotes_a_paid_fezandipiti_over_an_unpaid_kecleon():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    unpaid = _idx(me, "Kecleon", skip=1)
+    fez = _idx(me, "Fezandipiti ex")
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    active_dce = _idx(me, "Double Colorless Energy", skip=1)
+    penny = _idx(me, "Penny")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(
+        card_i=active, played_turn=0, damage=40, energy=[active_dce], status=ST_ASLEEP
+    )
+    me.bench = [
+        Pokemon(card_i=unpaid, played_turn=0),
+        Pokemon(card_i=fez, played_turn=0, energy=[dce, prism]),
+    ]
+    me.hand = [penny, net]
+    me.supporter_used = True
+    me.deck = [
+        i
+        for i in range(len(me.cards))
+        if i not in {active, unpaid, fez, dce, prism, active_dce, penny, net}
+    ]
+    assert game._kecleon_mon_paid_attack(me, me.bench[1])
+    assert game._kecleon_net_target(me) is me.active
+    game._forced_bounce_target = me.active
+    game._scoop_up_net(me, "a")
+    game._forced_bounce_target = None
+    assert me.active is not None and me.active.card_i == fez
+

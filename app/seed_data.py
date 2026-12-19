@@ -6102,7 +6102,7 @@ SET_KECLEON_NAMES = (
     + ["Nest Ball"] * 2
     + ["Rescue Scarf"] * 2
     + ["Energy Loto"]
-    + ["VS Seeker"]
+    + ["Scoop Up Net"]
     + ["Special Charge"]
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]
