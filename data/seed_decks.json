@@ -34771,8 +34771,8 @@
         "traits": []
       },
       {
-        "catalog_id": "xy4-109",
-        "name": "VS Seeker",
+        "catalog_id": "swsh5-165",
+        "name": "Scoop Up Net",
         "category": "Trainer",
         "stage": "Item",
         "types": [],
@@ -34785,9 +34785,9 @@
         "evolves_from": null,
         "trainer_kind": "item",
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/xy/xy4/109/low.webp",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
         "set_name": null,
-        "text": "Put a Supporter card from your discard pile into your hand.",
+        "text": "Put 1 of your Pok\u00e9mon that isn't a Pok\u00e9mon V or a Pok\u00e9mon-GX into your hand. (Discard all attached cards.)",
         "dex_id": null,
         "traits": []
       },

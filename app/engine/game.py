@@ -1787,6 +1787,7 @@ class Game:
 
     def _play_trainers(self, me: Player, foe: Player, who: str) -> None:
         if self._kecleon_doll_hold_plays(me):
+            self._kecleon_doll_hold_boss(me, foe, who)
             return
         if self.strats[who].name == "roast":
             return
@@ -1833,20 +1834,28 @@ class Game:
                 # when Terapagos ex needs the bench spot.
                 self._forced_bounce_target = self._mew_penny_target(me, foe) or self._mew_tera_slot_bounce(me)
                 forced_bounce = True
-            elif strat.name == "kecleon" and self._is_bounce_supporter(card):
+            elif strat.name == "kecleon" and (
+                self._is_bounce_supporter(card) or self._is_scoop_net(card)
+            ):
                 # Penny: "Put 1 of your Basic Pokémon and all attached cards into your hand."
                 # Scoop Up Cyclone: "Put 1 of your Pokémon and all attached cards into your hand."
+                # Scoop Up Net: "Put 1 of your Pokémon that isn't a Pokémon V or a Pokémon-GX
+                # into your hand. (Discard all attached cards.)"
                 # Hoopa-EX comes back so Scoundrel Ring can search again. Jirachi-EX comes
                 # back so Stellar Guidance can search a Supporter. Penny then takes a
                 # damaged Basic. Cyclone takes a damaged Pokémon that is not Basic.
+                # Net uses that same replay order and discards the attached cards.
                 effects = parse_trainer_effects(card.text or "")
-                any_pokemon = any(
-                    eff.get("kind") == "return_pokemon_to_hand" and not eff.get("basic_only")
-                    for eff in effects
-                )
-                self._forced_bounce_target = (
-                    self._kecleon_cyclone_target(me) if any_pokemon else self._kecleon_penny_target(me)
-                )
+                if any(eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in effects):
+                    self._forced_bounce_target = self._kecleon_net_target(me)
+                else:
+                    any_pokemon = any(
+                        eff.get("kind") == "return_pokemon_to_hand" and not eff.get("basic_only")
+                        for eff in effects
+                    )
+                    self._forced_bounce_target = (
+                        self._kecleon_cyclone_target(me) if any_pokemon else self._kecleon_penny_target(me)
+                    )
                 forced_bounce = True
             try:
                 self._resolve_trainer(me, foe, card, who=who, card_i=found)
@@ -4600,7 +4609,19 @@ class Game:
                 return True
         return False
 
-    def _kecleon_mon_can_ko(self, me: Player, foe: Player, mon: Pokemon, remain: int, attach: bool) -> bool:
+    def _kecleon_holding_doll(self, me: Player) -> bool:
+        who = "a" if me.name == "A" else "b"
+        return self._doll_hold_mark == (self.turn, who)
+
+    def _kecleon_mon_can_ko(
+        self,
+        me: Player,
+        foe: Player,
+        mon: Pokemon,
+        remain: int,
+        attach: bool,
+        leave_basics: bool | None = None,
+    ) -> bool:
         for atk in self._attacks_for(me, mon):
             if not self._kecleon_attack_is_sure(atk):
                 continue
@@ -4610,9 +4631,214 @@ class Game:
                 paid = True
             if not paid:
                 continue
-            if self._raw_attack_damage(me, foe, mon, atk) >= remain:
+            damage = self._raw_attack_damage(me, foe, mon, atk)
+            if any(eff.get("kind") == "reveal_hand_types" for eff in atk.effects):
+                # Basics still in hand are benched before the attack, so those
+                # types are not in hand when Colorful Whip counts them.
+                per = next(
+                    (int(eff.get("per") or 0) for eff in atk.effects if eff.get("kind") == "reveal_hand_types"),
+                    0,
+                )
+                # Doll hold skips the Basic plays, so those types stay in hand.
+                if leave_basics is None:
+                    leave_basics = not self._kecleon_holding_doll(me)
+                types = (
+                    self._kecleon_types_left_in_hand(me)
+                    if leave_basics
+                    else self._hand_pokemon_type_count(me)
+                )
+                damage = per * types
+            one = next(
+                (eff for eff in atk.effects if eff.get("kind") == "damage_one_pokemon"),
+                None,
+            )
+            if one is not None and foe.active:
+                # Cruel Arrow prints 0. The sentence does 100 to the Active,
+                # and Weakness and Resistance apply there.
+                amount = int(one.get("amount") or 0)
+                attacker = me.card(mon.card_i)
+                defender = foe.card(foe.active.card_i)
+                amount *= weakness_multiplier(self._defender_weaknesses(me, foe, defender), attacker.types)
+                amount = max(0, amount - resistance_reduce(defender.resistances, attacker.types))
+                damage = max(damage, amount)
+            special = any(
+                eff.get("kind") in {"reveal_hand_types", "damage_one_pokemon"} for eff in atk.effects
+            )
+            # Ordinary attacks already pass the prevent tail of `_raw_attack_damage`.
+            # Whip returns before that tail, and Cruel Arrow resolves in
+            # `_damage_one_pokemon`. Both still go through `_add_attack_damage`.
+            if special and foe.active:
+                damage = self._kecleon_add_damage_prevention(foe, atk, foe.active, damage)
+            if damage >= remain:
                 return True
         return False
+
+    def _kecleon_add_damage_prevention(
+        self,
+        foe: Player,
+        atk,
+        defender: Pokemon,
+        damage: int,
+    ) -> int:
+        """Prevention that `_add_attack_damage` still applies after Whip or Cruel Arrow."""
+        if damage <= 0:
+            return 0
+        ignore_effects = any(e.get("kind") == "ignore_active_effects" for e in atk.effects) or (
+            "effects" in (atk.text or "").lower() and "isn't affected" in (atk.text or "").lower()
+        )
+        if not ignore_effects and getattr(defender, "prevent_attack_damage", False):
+            return 0
+        if not ignore_effects and self._asleep_face_prevents(foe, defender):
+            return 0
+        if self._benched_attack_damage_prevented(foe, defender):
+            return 0
+        return damage
+
+    def _kecleon_prizes_from_mon(self, owner: Player, mon: Pokemon) -> int:
+        """Prize cards from an attack Knock Out, after Life Dew and Black Market."""
+        n = self._prizes_for_ko(owner.card(mon.card_i))
+        cut = 0
+        if mon.tool is not None:
+            for eff in parse_trainer_effects(owner.card(mon.tool).text or ""):
+                if eff.get("kind") == "fewer_prizes_on_ko":
+                    cut += int(eff.get("count") or 0)
+        card = owner.card(mon.card_i)
+        for eff in self.stadium_effects or []:
+            if eff.get("kind") != "fewer_prizes_on_ko":
+                continue
+            need_type = eff.get("require_type")
+            if need_type and need_type not in (card.types or []):
+                continue
+            need_energy = eff.get("require_energy")
+            if need_energy and self._typed_energy_units(owner, mon, str(need_energy)) <= 0:
+                continue
+            cut += int(eff.get("count") or 0)
+        return max(0, n - cut)
+
+    def _kecleon_sim_counts(self, me: Player, leaving: set[int]) -> dict[str, int]:
+        counts: dict[str, int] = {}
+        for mon in me.in_play():
+            name = me.card(mon.card_i).name.lower()
+            counts[name] = counts.get(name, 0) + 1
+        for card_i in leaving:
+            name = me.card(card_i).name.lower()
+            counts[name] = counts.get(name, 0) + 1
+        return counts
+
+    def _kecleon_sim_wants(
+        self,
+        me: Player,
+        card: Card,
+        counts: dict[str, int],
+        hand_names: set[str],
+        active_empty: bool,
+    ) -> bool:
+        """Same play caps as `_wants_in_play`, using the simulated board."""
+        if not self._is_playable_pokemon(card):
+            return False
+        name = card.name.lower()
+        copies = counts.get(name, 0)
+        whip_bodies = {"kecleon", "druddigon", "fezandipiti ex"}
+        if name == "kecleon":
+            return copies < 2
+        if name == "druddigon":
+            return copies < 1
+        if name == "fezandipiti ex":
+            return copies < 1
+        if name == "hoopa-ex":
+            if active_empty and hand_names & whip_bodies:
+                return False
+            return copies < 2
+        if name in {"latias ex", "jirachi-ex"}:
+            if copies >= 1:
+                return False
+            if active_empty and hand_names & whip_bodies:
+                return False
+            return True
+        return False
+
+    def _kecleon_sim_prio(
+        self,
+        me: Player,
+        card_i: int,
+        strat: StrategySpec,
+        leaving: set[int],
+        counts: dict[str, int],
+    ) -> tuple:
+        card = me.card(card_i)
+        name = card.name.lower()
+        aces = {n.lower() for n in strat.search_aces}
+        backups = {n.lower() for n in strat.backups}
+        insurance = {n.lower() for n in strat.insurance}
+        closers = {n.lower() for n in strat.closers}
+        if name == "latias ex":
+            return (2, 0)
+        if name == "jirachi-ex":
+            hoopa_out = counts.get("hoopa-ex", 0) > 0
+            hoopa_hand = any(
+                idx not in leaving and me.card(idx).name.lower() == "hoopa-ex" for idx in me.hand
+            )
+            if not hoopa_out and hoopa_hand:
+                return (6, 0)
+            return (4, 0)
+        if name in aces:
+            bonus = 80 if self._invitation_attack(card) else 0
+            return (0, -(bonus + self._print_value(card, strat)))
+        if name in closers:
+            return (1, 0)
+        if name in backups:
+            return (2, -(card.hp or 0))
+        if name in insurance:
+            return (3, -(card.hp or 0))
+        return (9, 0)
+
+    def _kecleon_types_left_in_hand(self, me: Player) -> int:
+        """Types Colorful Whip can still reveal after this turn's Basic plays."""
+        who = "a" if me.name == "A" else "b"
+        strat = self.strats[who]
+        leaving: set[int] = set()
+        bench_n = len(me.bench)
+        limit = self._bench_limit(me)
+        active_empty = me.active is None
+        for _ in range(2):
+            counts = self._kecleon_sim_counts(me, leaving)
+            hand_names = {
+                me.card(idx).name.lower() for idx in me.hand if idx not in leaving
+            }
+            ordered = sorted(
+                (
+                    idx
+                    for idx in me.hand
+                    if idx not in leaving and self._is_playable_pokemon(me.card(idx))
+                ),
+                key=lambda idx: self._kecleon_sim_prio(me, idx, strat, leaving, counts),
+            )
+            for card_i in ordered:
+                card = me.card(card_i)
+                counts = self._kecleon_sim_counts(me, leaving)
+                hand_names = {
+                    me.card(idx).name.lower() for idx in me.hand if idx not in leaving
+                }
+                if not self._kecleon_sim_wants(me, card, counts, hand_names, active_empty):
+                    continue
+                if active_empty:
+                    leaving.add(card_i)
+                    active_empty = False
+                    continue
+                if bench_n < limit:
+                    leaving.add(card_i)
+                    bench_n += 1
+        seen: set[str] = set()
+        for card_i in me.hand:
+            if card_i in leaving:
+                continue
+            card = me.card(card_i)
+            if not card.is_pokemon:
+                continue
+            for typ in card.types or []:
+                if typ:
+                    seen.add(typ)
+        return len(seen)
 
     def _kecleon_doll_hold_plays(self, me: Player) -> bool:
         """Against Doll, skip cards once a Pokémon already in play can take the Knock Out.
@@ -4637,7 +4863,9 @@ class Game:
         if remain <= 0:
             return False
         attach_active = not me.energy_attached
-        if self._kecleon_mon_can_ko(me, foe, me.active, remain, attach=attach_active):
+        if self._kecleon_mon_can_ko(
+            me, foe, me.active, remain, attach=attach_active, leave_basics=False
+        ):
             self._mark_doll_hold(who)
             return True
         if not self._kecleon_can_retreat(me):
@@ -4645,10 +4873,274 @@ class Game:
         target = self._kecleon_energy_target(me)
         for mon in me.bench:
             can_attach = attach_active and mon is target
-            if self._kecleon_mon_can_ko(me, foe, mon, remain, attach=can_attach):
+            if self._kecleon_mon_can_ko(
+                me, foe, mon, remain, attach=can_attach, leave_basics=False
+            ):
                 self._mark_doll_hold(who)
                 return True
         return False
+
+    def _kecleon_doll_hold_boss(self, me: Player, foe: Player, who: str) -> None:
+        """During doll_hold, allow Boss's Orders (or VS Seeker into it) to take real prizes."""
+        if me.supporter_used:
+            return
+        plan = self._kecleon_gust_plan(me, foe)
+        if plan is None:
+            return
+        boss_i = next((i for i in me.hand if "boss" in me.card(i).name.lower()), None)
+        if boss_i is None:
+            vs_i = next((i for i in me.hand if me.card(i).name.lower() == "vs seeker"), None)
+            has_boss_disc = any("boss" in me.card(i).name.lower() for i in me.discard)
+            if vs_i is not None and has_boss_disc and self._kecleon_seeker_takes_boss(me, foe):
+                vs_card = me.card(vs_i)
+                me.hand.remove(vs_i)
+                self._place_discarded(me, vs_i)
+                self._vs_seeker(me)
+                self._log(f"{me.name} plays {vs_card.name}")
+                boss_i = next((i for i in me.hand if "boss" in me.card(i).name.lower()), None)
+        if boss_i is None:
+            return
+        card = me.card(boss_i)
+        me.supporter_used = True
+        me.hand.remove(boss_i)
+        self._place_discarded(me, boss_i)
+        self._resolve_trainer(me, foe, card, who=who, card_i=boss_i)
+        self._log(f"{me.name} plays {card.name}")
+
+    def _kecleon_strikers(self, me: Player) -> list[Pokemon]:
+        """Return the Pokémon Kecleon would attack with this turn."""
+        if not me.active:
+            return []
+        if me.active.status & (ST_PARALYZED | ST_ASLEEP):
+            return []
+        if me.card(me.active.card_i).name.lower() != "kecleon" and self._kecleon_retreat_payable(me):
+            for mon in me.bench:
+                if me.card(mon.card_i).name.lower() == "kecleon":
+                    return [mon]
+        # Any Active with 30 HP or less retreats into the first Benched Pokémon
+        # once the retreat is paid. Boss's Orders has to follow that attacker.
+        hp_left = self._max_hp(me, me.active) - me.active.damage
+        if hp_left <= 30 and self._kecleon_low_hp_retreats(me):
+            return [me.bench[0]]
+        return [me.active]
+
+    def _kecleon_retreat_payable(self, me: Player) -> bool:
+        if not me.active or not me.bench:
+            return False
+        if me.active.retreat_locked or self._proxy_cant_retreat(me.card(me.active.card_i)):
+            return False
+        if self.rules.one_retreat_per_turn and me.retreated:
+            return False
+        cost = self._retreat_cost(me, me.active)
+        have = len(me.active.energy)
+        if have >= cost:
+            return True
+        if me.energy_attached:
+            return False
+        if have + 1 < cost:
+            return False
+        if not any(me.card(i).is_energy and not me.card(i).is_pokemon for i in me.hand):
+            return False
+        # The attach lands on an unpaid Benched Kecleon first. Retreat still
+        # needs that Energy on the Active.
+        return self._kecleon_energy_target(me) is me.active
+
+    def _kecleon_low_hp_retreats(self, me: Player) -> bool:
+        return self._kecleon_retreat_payable(me)
+
+    def _kecleon_seeker_takes_boss(self, me: Player, foe: Player) -> bool:
+        if me.supporter_used:
+            return False
+        supporters = [i for i in me.discard if me.card(i).is_supporter]
+        if not any(me.card(i).name.lower() == "boss's orders" for i in supporters):
+            return False
+        plan = self._kecleon_gust_plan(me, foe)
+        if plan is None:
+            return False
+        active_prizes = self._kecleon_prizes_from_mon(foe, foe.active) if foe.active else 1
+        need_teammates = me.ko_since_opp_turn and any(
+            me.card(i).name.lower() == "teammates" for i in supporters
+        )
+        return plan[3] or (active_prizes == 0 and not need_teammates)
+
+    def _kecleon_ko_prizes(
+        self,
+        me: Player,
+        foe: Player,
+        strikers: list[Pokemon],
+        attach_ok: bool,
+        attach_target: Pokemon,
+    ) -> int:
+        """Prizes taken if a sure attack from strikers KOs foe.active this turn."""
+        if not foe.active:
+            return 0
+        remain = self._max_hp(foe, foe.active) - foe.active.damage
+        if remain <= 0:
+            return 0
+        if self._is_survival_brace(foe, foe.active) and foe.active.damage == 0:
+            return 0
+        for mon in strikers:
+            can_attach = attach_ok and mon is attach_target
+            if self._kecleon_mon_can_ko(me, foe, mon, remain, attach=can_attach):
+                return self._kecleon_prizes_from_mon(foe, foe.active)
+        return 0
+
+    def _kecleon_snipe_prizes(
+        self,
+        me: Player,
+        foe: Player,
+        strikers: list[Pokemon],
+        attach_ok: bool,
+        attach_target: Pokemon,
+    ) -> int:
+        if not foe.active or not foe.bench:
+            return 0
+        for mon in strikers:
+            can_attach = attach_ok and mon is attach_target
+            for atk in self._attacks_for(me, mon):
+                one = next((eff for eff in atk.effects if eff.get("kind") == "damage_one_pokemon"), None)
+                if one is None or not self._kecleon_attack_is_sure(atk):
+                    continue
+                cost = self._attack_cost(me, mon, atk, foe)
+                paid = can_pay_energy(self._energy_pool(me, mon), cost)
+                if not paid and can_attach and self._kecleon_one_attach_pays(me, mon, cost):
+                    paid = True
+                if not paid:
+                    continue
+                amount = int(one.get("amount") or 0)
+                active_hit = amount * weakness_multiplier(
+                    self._defender_weaknesses(me, foe, foe.card(foe.active.card_i)),
+                    me.card(mon.card_i).types,
+                )
+                active_hit = max(
+                    0,
+                    active_hit - resistance_reduce(foe.card(foe.active.card_i).resistances, me.card(mon.card_i).types),
+                )
+                active_hit = self._kecleon_add_damage_prevention(foe, atk, foe.active, active_hit)
+                active_left = self._max_hp(foe, foe.active) - foe.active.damage
+                if active_hit >= active_left > 0:
+                    return self._kecleon_prizes_from_mon(foe, foe.active)
+                # Wave Veil, Spherical Shield, and Flower Curtain send the Bench
+                # hit back to the Active. That Active already survived the first hit.
+                if self._has_bench_shield(foe, "prevent_bench_damage_and_attack_effects"):
+                    continue
+                if self._bench_attack_damage_prevented(foe):
+                    continue
+                candidates = list(foe.bench)
+                if self._has_bench_shield(foe, "prevent_bench_attack_damage_no_rulebox"):
+                    rulebox = [item for item in candidates if self._has_rule_box(foe.card(item.card_i))]
+                    if not rulebox:
+                        continue
+                    candidates = rulebox
+                target = min(candidates, key=lambda item: self._max_hp(foe, item) - item.damage)
+                left = self._max_hp(foe, target) - target.damage
+                bench_hit = self._kecleon_add_damage_prevention(foe, atk, target, amount)
+                if bench_hit >= left > 0:
+                    return self._kecleon_prizes_from_mon(foe, target)
+        return 0
+
+    def _kecleon_gust_plan(
+        self, me: Player, foe: Player
+    ) -> tuple[Pokemon, int, int, bool] | None:
+        """Best bench Pokémon to pull with Boss's Orders for Kecleon.
+
+        Returns (target, pull_prizes, active_ko_prizes, closes_game) or None when
+        Boss's Orders does not improve this turn's KO prize haul.
+        """
+        who = "a" if me.name == "A" else "b"
+        if not me.active or not foe.active or not foe.bench:
+            return None
+        if self.turn == 1 and who == self.first and self.rules.first_player_no_attack:
+            return None
+        remaining = self.rules.prize_count - me.prizes_taken
+        if remaining <= 0:
+            return None
+        strikers = self._kecleon_strikers(me)
+        if not strikers:
+            return None
+        attach_ok = not me.energy_attached
+        attach_target = self._kecleon_energy_target(me)
+        without = self._kecleon_ko_prizes(me, foe, strikers, attach_ok, attach_target)
+        # Cruel Arrow hits the Active only when that hit Knocks Out. Otherwise
+        # it takes the lowest-HP Bench Pokémon, and Boss's Orders is wasted on
+        # a prize the attack already collects.
+        without = max(
+            without,
+            self._kecleon_snipe_prizes(me, foe, strikers, attach_ok, attach_target),
+        )
+        if without >= remaining:
+            return None
+
+        best: tuple[tuple[int, int, int, int, int], Pokemon, int, int, bool] | None = None
+        for mon in list(foe.bench):
+            restore = self._view_as_active(foe, mon)
+            try:
+                prizes = self._kecleon_ko_prizes(me, foe, strikers, attach_ok, attach_target)
+                hp_max = self._max_hp(foe, mon)
+            finally:
+                restore()
+            if prizes <= without:
+                continue
+            closes = prizes >= remaining
+            if not closes and without > 0:
+                if prizes < 2 or me.prizes_taken >= foe.prizes_taken:
+                    continue
+            key = (1 if closes else 0, min(prizes, remaining), prizes, len(mon.energy), hp_max)
+            if best is None or key > best[0]:
+                best = (key, mon, prizes, without, closes)
+        if best is None:
+            return None
+        return (best[1], best[2], best[3], best[4])
+
+    def _kecleon_replay_item_ready(self, me: Player) -> bool:
+        """A bounce Item can open a Bench slot before Boss's Orders."""
+        if me.item_lock:
+            return False
+        for card_i in me.hand:
+            name = me.card(card_i).name.lower()
+            if name == "scoop up net" and self._kecleon_net_target(me) is not None:
+                return True
+            if name == "scoop up cyclone" and self._kecleon_cyclone_target(me) is not None:
+                return True
+        return False
+
+    def _kecleon_wait_for_item_before_boss(self, me: Player, foe: Player) -> bool:
+        """Let search/replay Items resolve before a non-closing Boss's Orders."""
+        if me.item_lock:
+            return False
+        if foe.active and self._kecleon_prizes_from_mon(foe, foe.active) == 0:
+            return False
+        has_other_supp = False
+        has_search_item = False
+        for i in me.hand:
+            card = me.card(i)
+            name = card.name.lower()
+            if card.is_supporter and "boss" not in name:
+                if name == "teammates" and not me.ko_since_opp_turn:
+                    continue
+                if name == "penny" and self._kecleon_penny_target(me) is None:
+                    continue
+                has_other_supp = True
+            elif card.is_trainer and not card.is_supporter:
+                if name in {
+                    "dual ball",
+                    "poké radar",
+                    "poke radar",
+                    "luxury ball",
+                    "energy loto",
+                    "scoop up net",
+                    "scoop up cyclone",
+                }:
+                    if name == "luxury ball" and any(
+                        me.card(d).name.lower() == "luxury ball" for d in me.discard
+                    ):
+                        continue
+                    if name == "scoop up net" and self._kecleon_net_target(me) is None:
+                        continue
+                    if name == "scoop up cyclone" and self._kecleon_cyclone_target(me) is None:
+                        continue
+                    has_search_item = True
+        return has_search_item and not has_other_supp
 
     def _kecleon_can_retreat(self, me: Player) -> bool:
         if not me.active or not me.bench:
@@ -4756,7 +5248,14 @@ class Game:
             prefer.append("Latias ex")
         if "jirachi-ex" not in have and "jirachi-ex" not in play:
             prefer.append("Jirachi-EX")
+        # Teammates searches two cards. `_search` still ranks a duplicate
+        # Hoopa-EX or Mega above a late prefer name, so the Net has to sit
+        # ahead of that hand list when the printed Item has a target.
+        if "scoop up net" not in have and self._kecleon_net_target(me) is not None:
+            prefer.append("Scoop Up Net")
         prefer.extend(self._kecleon_hand_prefer(me))
+        if "scoop up net" not in have and "Scoop Up Net" not in prefer:
+            prefer.append("Scoop Up Net")
         prefer.extend(["Boss's Orders", "Arven", "Energy Loto", "Poké Radar", "Rescue Scarf"])
         return prefer
 
@@ -4817,14 +5316,42 @@ class Game:
         if name == "teammates":
             return 40.0 if ko else -50.0
         if name == "arven":
+            # Finding Scoop Up Net also finds a Tool, and the Item does not spend
+            # the Supporter the way Penny does. Above Penny, below Teammates.
+            if (
+                "scoop up net" in deck_names
+                and "scoop up net" not in hand_names
+                and self._kecleon_net_target(me) is not None
+            ):
+                return 28.0
             return 22.0
         if "boss" in name:
-            return -30.0 if ko else (6.0 if foe.bench else -8.0)
+            plan = self._kecleon_gust_plan(me, foe)
+            if plan is None:
+                return -30.0
+            # Net and Cyclone are Items. Playing them first lets the next Basic
+            # play settle the hand before the gust, including a closing pull.
+            if self._kecleon_replay_item_ready(me):
+                # `_pick_trainer` already adds 8 when the foe has a Bench, so 16
+                # stays below Scoop Up Net at 30 and still ahead of a dead card.
+                return 16.0 if plan[3] else -10.0
+            if plan[3]:
+                return 48.0
+            if self._kecleon_wait_for_item_before_boss(me, foe):
+                return -10.0
+            return 18.0
         if name == "battle compressor":
             if "teammates" in deck_names and "teammates" not in hand_names and "teammates" not in discard_names:
                 return 18.0
             return -30.0
         if name == "vs seeker":
+            if "boss's orders" in discard_names and not me.supporter_used:
+                plan = self._kecleon_gust_plan(me, foe)
+                if plan is not None and plan[3]:
+                    return 52.0
+                active_prizes = self._kecleon_prizes_from_mon(foe, foe.active) if foe.active else 1
+                if plan is not None and active_prizes == 0 and not (ko and "teammates" in discard_names):
+                    return 26.0
             if "teammates" in discard_names and ko:
                 return 28.0
             if "arven" in discard_names and not me.supporter_used:
@@ -4882,6 +5409,9 @@ class Game:
             # Item, so it does not spend the Supporter. Above Arven when the
             # printed line has a Pokémon to return.
             return 30.0 if self._kecleon_cyclone_target(me) is not None else -20.0
+        if any(eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")):
+            # Item. Same replay as Cyclone, and the attached cards go to the discard.
+            return 30.0 if self._kecleon_net_target(me) is not None else -20.0
         if name == "energy retrieval":
             basics = sum(1 for i in me.discard if is_basic_energy(me.card(i)))
             return 10.0 if basics else -15.0
@@ -4966,6 +5496,114 @@ class Game:
 
         return max(damaged, key=lambda mon: (adds(mon), mon.damage))
 
+    def _is_scoop_net(self, card: Card) -> bool:
+        return any(
+            eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")
+        )
+
+    def _kecleon_net_target(self, me: Player) -> Pokemon | None:
+        """Scoop Up Net returns one non-V, non-GX Pokémon and discards its attachments.
+
+        Replay Hoopa-EX while another Pokémon-EX is in the deck, then Jirachi-EX
+        while a Supporter is in the deck. That is the same order as Scoop Up Cyclone.
+        """
+        target = self._kecleon_cyclone_target(me)
+        # Cyclone leaves a damaged Basic for Penny. Once the Supporter is spent,
+        # Penny cannot be played, so Net takes that Basic.
+        if target is None and me.supporter_used:
+            target = self._kecleon_penny_target(me)
+        if target is not None and self._kecleon_net_strands_attack(me, target):
+            target = self._kecleon_net_bench_fallback(me, target)
+        if target is None or not self._scoop_legal(me.card(target.card_i)):
+            return None
+        if self._kecleon_net_strands_attack(me, target):
+            return None
+        return target
+
+    def _kecleon_mon_paid_attack(self, me: Player, mon: Pokemon) -> bool:
+        foe = self.players["b" if me.name == "A" else "a"]
+        for atk in self._attacks_for(me, mon):
+            if can_pay_energy(self._energy_pool(me, mon), self._attack_cost(me, mon, atk, foe)):
+                return True
+        return False
+
+    def _kecleon_net_strands_attack(self, me: Player, target: Pokemon) -> bool:
+        """Scoop Up Net discards attachments. Keep Energy on the attacker this turn."""
+        if me.card(target.card_i).name.lower() not in {"kecleon", "druddigon", "fezandipiti ex"}:
+            return False
+        if target is not me.active:
+            # A damaged Bench Basic with no Energy can still return after Penny is spent.
+            return bool(target.energy) or self._kecleon_mon_paid_attack(me, target)
+        # Asleep and Paralyzed cannot attack or retreat. Returning that Active
+        # can still promote a Benched attacker that is already paid.
+        if me.active.status & (ST_ASLEEP | ST_PARALYZED):
+            if not me.bench:
+                return True
+            promoted = me.bench[self._kecleon_net_promote_idx(me)]
+            return not self._kecleon_mon_paid_attack(me, promoted)
+        if self._kecleon_mon_paid_attack(me, target):
+            return True
+        foe = self.players["b" if me.name == "A" else "a"]
+        # Trainers resolve before the Energy attach. An unpaid Active that one
+        # attach would pay still has to stay if the Bench cannot attack after Net.
+        can_pay_later = (not me.energy_attached) and any(
+            self._kecleon_one_attach_pays(me, target, self._attack_cost(me, target, atk, foe))
+            for atk in self._attacks_for(me, target)
+        )
+        if not target.energy and not can_pay_later:
+            return False
+        # Retreat does not always bring up the paid Kecleon. A healthy Kecleon
+        # stays Active, and a non-Kecleon retreats into the first Benched Kecleon.
+        if self._kecleon_can_retreat(me) and me.bench:
+            incoming = None
+            if me.card(me.active.card_i).name.lower() != "kecleon":
+                incoming = next(
+                    (
+                        mon
+                        for mon in me.bench
+                        if me.card(mon.card_i).name.lower() == "kecleon"
+                    ),
+                    None,
+                )
+            elif self._max_hp(me, me.active) - me.active.damage <= 30:
+                incoming = me.bench[0]
+            if incoming is not None and self._kecleon_mon_paid_attack(me, incoming):
+                return True
+        if not me.bench:
+            return True
+        promoted = me.bench[self._kecleon_net_promote_idx(me)]
+        return not self._kecleon_mon_paid_attack(me, promoted)
+
+    def _kecleon_net_promote_idx(self, me: Player) -> int:
+        """After Net returns the Active, bring up a Pokémon that can already attack."""
+        paid_kecleon = [
+            i
+            for i, mon in enumerate(me.bench)
+            if me.card(mon.card_i).name.lower() == "kecleon" and self._kecleon_mon_paid_attack(me, mon)
+        ]
+        if paid_kecleon:
+            return paid_kecleon[0]
+        paid = [i for i, mon in enumerate(me.bench) if self._kecleon_mon_paid_attack(me, mon)]
+        if paid:
+            return paid[0]
+        for i, mon in enumerate(me.bench):
+            if me.card(mon.card_i).name.lower() == "kecleon":
+                return i
+        return 0
+
+    def _kecleon_net_bench_fallback(self, me: Player, blocked: Pokemon) -> Pokemon | None:
+        damaged = [
+            mon
+            for mon in me.bench
+            if mon is not blocked
+            and mon.damage > 0
+            and self._scoop_legal(me.card(mon.card_i))
+            and not self._kecleon_net_strands_attack(me, mon)
+        ]
+        if not damaged:
+            return None
+        return max(damaged, key=lambda mon: mon.damage)
+
     def _jirachi_supporter_prefer(self, me: Player, foe: Player) -> list[str]:
         """Stellar Guidance picks the Supporter the board can play."""
         deck = {me.card(i).name.lower() for i in me.deck}
@@ -4976,10 +5614,27 @@ class Game:
             if name.lower() in deck and name not in order:
                 order.append(name)
 
+        hand_names = {me.card(i).name.lower() for i in me.hand}
+        if not me.supporter_used and "boss's orders" in deck and "boss's orders" not in hand_names:
+            plan = self._kecleon_gust_plan(me, foe)
+            if plan is not None and plan[3]:
+                add("Boss's Orders")
+            else:
+                active_prizes = self._kecleon_prizes_from_mon(foe, foe.active) if foe.active else 1
+                if plan is not None and active_prizes == 0 and not me.ko_since_opp_turn:
+                    add("Boss's Orders")
         if me.ko_since_opp_turn and "teammates" in discard and "teammates" not in deck:
             add("VS Seeker")
         if me.ko_since_opp_turn:
             add("Teammates")
+        # Arven finds Scoop Up Net and a Tool. Penny finds neither, and it spends
+        # the same Supporter. Prefer Arven while the Net is still in the deck.
+        if (
+            "scoop up net" in deck
+            and "scoop up net" not in hand_names
+            and self._kecleon_net_target(me) is not None
+        ):
+            add("Arven")
         if self._kecleon_penny_target(me) is not None and not me.supporter_used:
             add("Penny")
         add("Arven")
@@ -5014,13 +5669,34 @@ class Game:
             me.supporter_used = False
             self._bump("teammates_illegal")
             return
-        self._search(
-            me,
-            lambda _card: True,
-            prefer=self._kecleon_teammates_prefer(me),
-            n=max(0, count),
-            source="teammates",
-        )
+        prefer = self._kecleon_teammates_prefer(me)
+        left = max(0, count)
+        who = "a" if me.name == "A" else "b"
+        # Prefer adds at most 20. A Mega's printed damage and HP still outrank
+        # Scoop Up Net, so the Net is taken first when the Item has a target.
+        if (
+            left
+            and self.strats[who].name == "kecleon"
+            and "Scoop Up Net" in prefer
+            and self._kecleon_net_target(me) is not None
+        ):
+            found = self._search(
+                me,
+                lambda card: card.name.lower() == "scoop up net",
+                prefer=["Scoop Up Net"],
+                n=1,
+                source="teammates",
+            )
+            if found is not None:
+                left -= 1
+        if left:
+            self._search(
+                me,
+                lambda _card: True,
+                prefer=prefer,
+                n=left,
+                source="teammates",
+            )
         self._bump("teammates")
 
     def _apply_stadium_bench(self, me: Player, mon: Pokemon) -> None:
@@ -9263,6 +9939,10 @@ class Game:
             plan = self._mew_gust_plan(me, foe)
             if plan is not None:
                 return plan[0]
+        if self.strats[who].name == "kecleon":
+            plan = self._kecleon_gust_plan(me, foe)
+            if plan is not None:
+                return plan[0]
         if self.strats[who].name == "party" and self._boss_closes_this_turn(me, foe, who):
             return hp_min
         if self.strats[who].name == "party":
@@ -12876,20 +13556,25 @@ class Game:
             )
             tool_prefer = ["Counter Gain", "Rescue Scarf"] if scarf_on else ["Rescue Scarf", "Counter Gain"]
             self._search(me, self._is_tool_card, prefer=tool_prefer, source="arven")
+            item_prefer = [
+                "Energy Loto",
+                "Poké Radar",
+                "Nest Ball",
+                "VS Seeker",
+                "Switch",
+                "Energy Retrieval",
+                "Special Charge",
+                "Battle Compressor",
+                "Ultra Ball",
+            ]
+            if self._kecleon_net_target(me) is not None and any(
+                me.card(i).name.lower() == "scoop up net" for i in me.deck
+            ):
+                item_prefer = ["Scoop Up Net", *item_prefer]
             self._search(
                 me,
                 lambda c: c.is_item and not self._is_tool_card(c),
-                prefer=[
-                    "Energy Loto",
-                    "Poké Radar",
-                    "Nest Ball",
-                    "VS Seeker",
-                    "Switch",
-                    "Energy Retrieval",
-                    "Special Charge",
-                    "Battle Compressor",
-                    "Ultra Ball",
-                ],
+                prefer=item_prefer,
                 source="arven",
             )
             self._bump("arven")
@@ -17585,6 +18270,10 @@ class Game:
         return name.endswith(" gx") or name.endswith("-gx")
 
     def _scoop_legal(self, card: Card) -> bool:
+        name = (card.name or "").lower().rstrip()
+        # Printed Scoop Up Net: not a Pokémon V or a Pokémon-GX. VMAX is a Pokémon V.
+        if name.endswith(" vmax") or " vmax" in name:
+            return False
         return not self._is_pokemon_v(card) and not self._is_pokemon_gx(card)
 
     def _has_crazy_code(self, me: Player) -> bool:
@@ -18264,7 +18953,17 @@ class Game:
             self._log(f"{me.name} Puzzle retrieves {me.card(card_i).name}")
 
     def _scoop_up_net(self, me: Player, who: str) -> None:
-        target = self._enriching_on_scoopable(me)
+        target = None
+        prefer = self._forced_bounce_target
+        if (
+            prefer is not None
+            and prefer in me.in_play()
+            and self._scoop_legal(me.card(prefer.card_i))
+            and len(me.in_play()) >= 2
+        ):
+            target = prefer
+        if target is None:
+            target = self._enriching_on_scoopable(me)
         if target is None:
             for mon in list(me.in_play()):
                 card = me.card(mon.card_i)
@@ -18285,7 +18984,10 @@ class Game:
         me.hand.extend(stack)
         me.discard.extend(attached)
         self._unseat_mon(me, target)
-        self._promote_if_empty(me)
+        if me.active is None and self.strats[who].name == "kecleon" and me.bench:
+            me.active = me.bench.pop(self._kecleon_net_promote_idx(me))
+        else:
+            self._promote_if_empty(me)
         self._bump("scoop_net")
         self._log(f"{me.name} Scoop Up Net {me.card(stack[0]).name}")
 
@@ -19004,6 +19706,15 @@ class Game:
             return
         if self.strats[who].name == "kecleon":
             prefer = ["teammates", "arven", "boss's orders"]
+            if not me.supporter_used:
+                foe = self.players["b" if who == "a" else "a"]
+                plan = self._kecleon_gust_plan(me, foe)
+                active_prizes = self._kecleon_prizes_from_mon(foe, foe.active) if foe.active else 1
+                need_teammates = me.ko_since_opp_turn and any(
+                    me.card(i).name.lower() == "teammates" for i in supporters
+                )
+                if plan is not None and (plan[3] or (active_prizes == 0 and not need_teammates)):
+                    prefer = ["boss's orders", "teammates", "arven"]
         else:
             prefer = ["wally", "professor's research"]
 
