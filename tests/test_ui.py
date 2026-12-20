@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-39"' in html
-    assert 'src="/static/app.js?v=pad-39"' in html
+    assert 'href="/static/styles.css?v=pad-40"' in html
+    assert 'src="/static/app.js?v=pad-40"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -351,6 +351,9 @@ def test_app_js_keeps_simulator_contracts():
     assert "Delete this plan" in js
     assert "Fight again" in js
     assert "function rematchFight" in js
+    assert "function matchDeckPlan" in js
+    assert "strategy_ids" in js
+    assert "function applyFightPlan" in js
     assert "shared.includes(currentRule())" in js
     assert "Those sets are archived and stay out of fights." in js
     assert "Could not load that matchup into Fight." in js

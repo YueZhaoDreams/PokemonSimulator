@@ -787,6 +787,12 @@ def api_simulate(payload: dict, user: dict = Depends(require_user)) -> dict:
         )
     except (OverlayError, ValueError) as exc:
         raise HTTPException(400, str(exc)) from exc
+    attached_a = attach_deck_play(deck_a, user) or {}
+    attached_b = attach_deck_play(deck_b, user) or {}
+    record["strategy_ids"] = {
+        "a": str(payload.get("strategy_a") or attached_a.get("default_strategy_id") or ""),
+        "b": str(payload.get("strategy_b") or attached_b.get("default_strategy_id") or ""),
+    }
     save_simulation(record)
     return record
 

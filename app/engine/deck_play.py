@@ -347,6 +347,15 @@ def _missing(cards: list[str], names: set[str]) -> list[str]:
     return [name for name in cards if name not in names]
 
 
+def _printing_base(name: str) -> str:
+    text = str(name or "").strip()
+    if text.lower().startswith("mega "):
+        text = text[5:].strip()
+    if text.lower().endswith(" ex"):
+        text = text[:-3].strip()
+    return text.casefold()
+
+
 def _combo_row(raw: dict[str, Any], names: set[str]) -> dict[str, Any] | None:
     wanted = [str(name) for name in (raw.get("cards") or [])]
     cards = _present(wanted, names)
@@ -358,7 +367,8 @@ def _combo_row(raw: dict[str, Any], names: set[str]) -> dict[str, Any] | None:
         "cards": cards,
         "preference": raw.get("preference") or "",
     }
-    missing = _missing(wanted, names)
+    present_bases = {_printing_base(name) for name in cards}
+    missing = [name for name in _missing(wanted, names) if _printing_base(name) not in present_bases]
     if missing:
         row["missing"] = missing
     return row

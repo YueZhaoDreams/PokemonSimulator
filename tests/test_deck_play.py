@@ -65,6 +65,16 @@ def test_shock_combos_drop_cards_missing_from_the_list():
     assert chip["missing"] == ["Electrike"]
 
 
+def test_party_combo_does_not_mark_the_other_mewtwo_printing_missing():
+    plays = strategies_for_deck(
+        {"id": "seed-c60", "cards": [{"name": "Clefairy"}, {"name": "Mewtwo ex"}, {"name": "Clefable ex"}]}
+    )
+    party = next(row for row in plays if row["id"] == "party")
+    charge = next(row for row in party["combos"] if row["id"] == "cmb_mewtwo_charge")
+    assert charge["cards"] == ["Mewtwo ex"]
+    assert "missing" not in charge
+
+
 def test_partial_combo_lists_the_missing_partner():
     plays = strategies_for_deck({"id": "seed-g", "cards": [{"name": "Ledyba"}, {"name": "Clefairy"}]})
     plan = next(row for row in plays if row["id"] == "g")
@@ -209,6 +219,7 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         )
         assert default_sim.status_code == 200, default_sim.text
         assert default_sim.json()["strategies"]["a"]["prefer_damage"] == 0.41
+        assert default_sim.json()["strategy_ids"]["a"] == saved.json()["id"]
         listed_ids = client.get("/api/simulations").json()
         latest_ids = next(row for row in listed_ids if row["id"] == default_sim.json()["id"])
         assert latest_ids["deck_a_id"] == "seed-a"

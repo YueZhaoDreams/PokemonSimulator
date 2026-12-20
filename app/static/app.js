@@ -1053,6 +1053,18 @@ function deckStrategies(deck) {
   return Array.isArray(deck?.strategies) ? deck.strategies : [];
 }
 
+function applyFightPlan(deckId, strategyId) {
+  if (!deckId || !strategyId) return;
+  for (const side of ["a", "b"]) {
+    const deckSel = $(side === "a" ? "#deckA" : "#deckB");
+    const stratSel = $(side === "a" ? "#stratA" : "#stratB");
+    if (deckSel?.value !== deckId || !stratSel) continue;
+    if ([...stratSel.options].some((o) => o.value === strategyId)) stratSel.value = strategyId;
+  }
+  rememberFight();
+  paintArena();
+}
+
 function selectedDeckStrategy(side) {
   const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
   const stratId = $(side === "a" ? "#stratA" : "#stratB")?.value;
@@ -1304,6 +1316,7 @@ async function saveSetPlan(deck) {
       toast(err.message, "bad");
     }
     fillFight();
+    applyFightPlan(deck.id, saved.id);
     renderDecks();
     toast(`Saved ${saved.name} on ${deck.name}`);
   } catch (err) {
@@ -1324,6 +1337,7 @@ async function makeSetPlanDefault(deck) {
     if (i >= 0) state.decks[i] = saved;
     else state.decks = await api("/api/decks");
     fillFight();
+    applyFightPlan(deck.id, saved.default_strategy_id || current.id || current.name);
     renderDecks();
     toast(`${current.name} is the Fight default for ${deck.name}`);
   } catch (err) {
@@ -2286,6 +2300,7 @@ async function addCardsToSet(cards, session = pickerTarget, opts = {}) {
   fillViewSet(saved.id);
   renderDecks();
   renderCollection();
+  fillFight();
   if (session?.kind === "detail") {
     session.pickingSet = false;
     paintCardDetail(named[0]);
@@ -3224,14 +3239,35 @@ function winnerOf(rec) {
   return "tie";
 }
 
+function specsClose(left, right) {
+  if (!left || !right || left.name !== right.name) return false;
+  for (const key of ["prefer_damage", "prefer_status", "bench_fill", "evolve_asap", "attach_pokemon_as_energy", "item_spend", "self_preserve"]) {
+    if (Number(left[key] ?? 0) !== Number(right[key] ?? 0)) return false;
+  }
+  return true;
+}
+
+function matchDeckPlan(deck, recordedId, spec) {
+  const plays = deckStrategies(deck);
+  if (recordedId) {
+    const byId = plays.find((s) => s.id === recordedId || s.name === recordedId);
+    if (byId) return byId;
+  }
+  if (spec) {
+    const bySpec = plays.find((s) => specsClose(s.spec, spec));
+    if (bySpec) return bySpec;
+    const specName = spec.name;
+    return plays.find((s) => s.name === specName || s.id === specName)
+      || plays.find((s) => s.spec?.name === specName)
+      || null;
+  }
+  return null;
+}
+
 function recordPlan(rec, side) {
   const deckId = rec.decks?.[side]?.id;
   const deck = (state.decks || []).find((d) => d.id === deckId);
-  const specName = rec.strategies?.[side]?.name;
-  const plays = deckStrategies(deck);
-  return plays.find((s) => s.name === specName || s.id === specName)
-    || plays.find((s) => s.spec?.name === specName)
-    || null;
+  return matchDeckPlan(deck, rec.strategy_ids?.[side], rec.strategies?.[side]);
 }
 
 function resultPlanHtml(rec, side) {
@@ -4093,17 +4129,17 @@ async function rematchFight(simId) {
       toast("Could not load that matchup into Fight.", "bad");
       return;
     }
-    const pickStrat = (side, name) => {
+    const pickStrat = (side) => {
       const sel = $(side === "a" ? "#stratA" : "#stratB");
       const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
       const deck = (state.decks || []).find((d) => d.id === deckId);
-      const play = deckStrategies(deck).find((s) => s.name === name || s.id === name);
+      const play = matchDeckPlan(deck, rec.strategy_ids?.[side], rec.strategies?.[side]);
       if (play && sel && [...sel.options].some((o) => o.value === (play.id || play.name))) {
         sel.value = play.id || play.name;
       }
     };
-    pickStrat("a", rec.strategies?.a?.name);
-    pickStrat("b", rec.strategies?.b?.name);
+    pickStrat("a");
+    pickStrat("b");
     resetArenaResult();
     rememberFight();
     paintArena();
