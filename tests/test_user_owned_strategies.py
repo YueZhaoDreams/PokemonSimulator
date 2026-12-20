@@ -101,6 +101,8 @@ def test_lock_saves_personal_strategy_hidden_from_second_trainer(tmp_path, monke
                 },
             )
             assert chat_sim.get("strategies", {}).get("b", {}).get("prefer_damage") == 0.17
+            stored = client.get(f"/api/simulations/{chat_sim['simulation_id']}").json()
+            assert stored["strategy_ids"]["b"] == sid
             again = run_tool("lock_lab_cell", {"experiment_id": exp_id, "cell_id": "mill-run"})
             assert again["strategy"]["id"] == sid
             listed_again = [row for row in run_tool("list_strategies", {}) if row.get("source") == "user"]

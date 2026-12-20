@@ -65,6 +65,16 @@ def test_shock_combos_drop_cards_missing_from_the_list():
     assert chip["missing"] == ["Electrike"]
 
 
+def test_nuzzle_hydro_insurance_is_complete_with_two_bench_bodies():
+    plays = strategies_for_deck(
+        {"id": "seed-e", "cards": [{"name": "Pikachu"}, {"name": "Wailmer"}, {"name": "Sudowoodo"}]}
+    )
+    nuzzle = next(row for row in plays if row["id"] == "nuzzle")
+    hydro = next(row for row in nuzzle["combos"] if row["id"] == "cmb_hydro_insurance")
+    assert hydro["cards"] == ["Wailmer", "Sudowoodo"]
+    assert "missing" not in hydro
+
+
 def test_party_combo_does_not_mark_the_other_mewtwo_printing_missing():
     plays = strategies_for_deck(
         {"id": "seed-c60", "cards": [{"name": "Clefairy"}, {"name": "Mewtwo ex"}, {"name": "Clefable ex"}]}

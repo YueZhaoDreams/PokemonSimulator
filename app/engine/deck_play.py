@@ -93,6 +93,7 @@ SHIPPED_COMBOS: dict[str, tuple[dict[str, Any], ...]] = {
             "id": "cmb_hydro_insurance",
             "title": "Hydro insurance bench",
             "cards": ["Wailmer", "Sudowoodo", "Relicanth"],
+            "need": 2,
             "preference": "Bench two non-Lightning Pokémon so Hydro Splash cannot wipe the board.",
         },
     ),
@@ -369,6 +370,9 @@ def _combo_row(raw: dict[str, Any], names: set[str]) -> dict[str, Any] | None:
     }
     present_bases = {_printing_base(name) for name in cards}
     missing = [name for name in _missing(wanted, names) if _printing_base(name) not in present_bases]
+    need = raw.get("need")
+    if need is not None and len(cards) >= int(need):
+        missing = []
     if missing:
         row["missing"] = missing
     return row

@@ -3241,10 +3241,14 @@ function winnerOf(rec) {
 
 function specsClose(left, right) {
   if (!left || !right || left.name !== right.name) return false;
-  for (const key of ["prefer_damage", "prefer_status", "bench_fill", "evolve_asap", "attach_pokemon_as_energy", "item_spend", "self_preserve"]) {
-    if (Number(left[key] ?? 0) !== Number(right[key] ?? 0)) return false;
-  }
-  return true;
+  const nums = ["prefer_damage", "prefer_status", "bench_fill", "evolve_asap", "attach_pokemon_as_energy", "item_spend", "self_preserve", "insurance_bench", "max_ace_copies"];
+  if (nums.some((key) => Number(left[key] ?? 0) !== Number(right[key] ?? 0))) return false;
+  const flags = ["hold_as_energy", "prefer_chip", "one_mew", "insurance_non_fuel"];
+  if (flags.some((key) => Boolean(left[key]) !== Boolean(right[key]))) return false;
+  if ((left.reflip_heads_at_most ?? null) !== (right.reflip_heads_at_most ?? null)) return false;
+  const lists = ["protect", "search_aces", "status_targets", "backups", "insurance", "closers"];
+  if (lists.some((key) => JSON.stringify(left[key] || []) !== JSON.stringify(right[key] || []))) return false;
+  return JSON.stringify(left.when || []) === JSON.stringify(right.when || []);
 }
 
 function matchDeckPlan(deck, recordedId, spec) {
@@ -3999,7 +4003,7 @@ function paintLabList() {
         ${item.preview ? `<div class="tiny">${esc(item.preview)}</div>` : ""}</div>
         <div class="lab-row-actions">
           <button class="secondary" data-lab-kind="${esc(item.kind)}" data-lab-id="${esc(item.id)}">Open report</button>
-          ${item.kind === "fight" ? `<button class="ghost" type="button" data-rematch="${esc(item.id)}">Fight again</button>` : ""}
+          ${item.kind === "fight" && item.deck_a_id && item.deck_b_id ? `<button class="ghost" type="button" data-rematch="${esc(item.id)}">Fight again</button>` : ""}
         </div>
       </div>
     </div>`;
