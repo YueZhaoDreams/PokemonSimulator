@@ -10,6 +10,7 @@ from app.db import (
     get_fate_weights,
     get_lab_experiment,
     get_rules,
+    get_user_strategy,
     list_decks,
     list_lab_experiments,
     list_simulations,
@@ -328,13 +329,14 @@ TOOL_SCHEMAS = [
     },
     {
         "name": "save_strategy",
-        "description": "Save a StrategySpec overlay this trainer owns. Does not change STRATEGY_LIBRARY or git.",
+        "description": "Save a StrategySpec overlay. Pass deck_id to keep the plan on that set. Does not change STRATEGY_LIBRARY or git.",
         "parameters": {
             "type": "object",
             "properties": {
                 "name": {"type": "string"},
                 "spec": {"type": "object", "description": "StrategySpec overlay (weights, when-clauses)."},
                 "id": {"type": "string", "description": "Existing user strategy id to update."},
+                "deck_id": {"type": "string", "description": "Set that should own this plan."},
             },
             "required": ["spec"],
         },
@@ -734,12 +736,29 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
         spec = args.get("spec")
         if not isinstance(spec, dict):
             return {"error": "spec must be an object"}
+        deck_id = str(args["deck_id"]) if args.get("deck_id") else None
+        owner_id = user["id"]
+        if deck_id:
+            deck = _usable_deck(deck_id)
+            if not deck:
+                return {"error": "deck not found"}
+            owner_id = deck.get("owner_id") or user["id"]
+        existing = get_user_strategy(str(args.get("id") or "")) if args.get("id") else None
+        if args.get("id") and not existing:
+            return {"error": "strategy not found"}
+        if existing:
+            if user.get("role") != "admin" and existing.get("owner_id") != user["id"]:
+                return {"error": "strategy not found"}
+            owner_id = existing.get("owner_id") or owner_id
+            if not deck_id:
+                deck_id = existing.get("deck_id")
         try:
             saved = save_user_strategy(
-                owner_id=user["id"],
+                owner_id=owner_id,
                 name=str(args.get("name") or ""),
                 spec=spec,
                 strategy_id=args.get("id"),
+                deck_id=deck_id,
             )
         except ValueError as exc:
             return {"error": str(exc)}
@@ -748,6 +767,7 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             "name": saved["name"],
             "spec": saved["spec"],
             "source": "user",
+            "deck_id": saved.get("deck_id"),
         }
     if name == "lock_lab_cell":
         user = _VIEWER.get()
