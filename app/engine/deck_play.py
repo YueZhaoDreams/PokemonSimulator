@@ -350,8 +350,6 @@ def _missing(cards: list[str], names: set[str]) -> list[str]:
 
 def _printing_base(name: str) -> str:
     text = str(name or "").strip()
-    if text.lower().startswith("mega "):
-        text = text[5:].strip()
     if text.lower().endswith(" ex"):
         text = text[:-3].strip()
     return text.casefold()

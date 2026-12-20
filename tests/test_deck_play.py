@@ -75,6 +75,15 @@ def test_nuzzle_hydro_insurance_is_complete_with_two_bench_bodies():
     assert "missing" not in hydro
 
 
+def test_mega_wall_still_lists_mega_when_only_clefable_is_present():
+    plays = strategies_for_deck({"id": "seed-c60", "cards": [{"name": "Clefairy"}, {"name": "Clefable"}]})
+    party = next(row for row in plays if row["id"] == "party")
+    wall = next(row for row in party["combos"] if row["id"] == "cmb_mega_wall")
+    assert wall["cards"] == ["Clefable"]
+    assert "Mega Clefable ex" in wall["missing"]
+    assert "Clefable ex" not in wall.get("missing", [])
+
+
 def test_party_combo_does_not_mark_the_other_mewtwo_printing_missing():
     plays = strategies_for_deck(
         {"id": "seed-c60", "cards": [{"name": "Clefairy"}, {"name": "Mewtwo ex"}, {"name": "Clefable ex"}]}
@@ -282,3 +291,32 @@ def test_locked_strategy_binds_to_the_cell_deck(tmp_path, monkeypatch):
         legacy_id = unbound.json()["id"]
         custom = client.get(f"/api/decks/{deck_a['id']}").json()
         assert any(row["id"] == legacy_id for row in custom["strategies"])
+
+
+def test_admin_saved_plan_stays_on_the_set_owner(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-plan@example.com", "password": "play"})
+        deck = client.post("/api/decks", json={"name": "Kid Cubone", "cards": [{"name": "Cubone"}]}).json()
+        client.post("/api/auth/logout")
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        saved = client.post(
+            "/api/strategies",
+            json={
+                "name": "Kid Cubone tweak",
+                "deck_id": deck["id"],
+                "spec": {"name": "balanced", "prefer_damage": 0.33},
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        pinned = client.post(
+            f"/api/decks/{deck['id']}/default-strategy",
+            json={"strategy_id": saved.json()["id"]},
+        )
+        assert pinned.status_code == 200, pinned.text
+        client.post("/api/auth/logout")
+        kid = client.post("/api/auth/login", json={"email": "kid-plan@example.com", "password": "play"})
+        assert kid.status_code == 200
+        seen = client.get(f"/api/decks/{deck['id']}").json()
+        assert seen["default_strategy_id"] == saved.json()["id"]
+        assert any(row["id"] == saved.json()["id"] for row in seen["strategies"])

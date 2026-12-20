@@ -3283,7 +3283,7 @@ function resultPlanHtml(rec, side) {
     : "";
   return `
     <div class="result-plan">
-      <b>${side.toUpperCase()}: ${esc(spec.name || plan?.name || side.toUpperCase())}</b>
+      <b>${side.toUpperCase()}: ${esc(plan?.name || spec.name || side.toUpperCase())}</b>
       ${combos.length ? `<p class="tiny">${esc(combos.join(" · "))}</p>` : ""}
       ${writeup}
     </div>`;

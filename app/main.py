@@ -48,6 +48,7 @@ from app.db import (
     get_scan_job,
     get_simulation,
     get_user_by_email,
+    get_user_by_id,
     init_db,
     delete_chat,
     get_chat,
@@ -376,7 +377,8 @@ def api_set_deck_default_strategy(deck_id: str, payload: dict, user: dict = Depe
     strategy_id = str(payload.get("strategy_id") or "").strip()
     if not strategy_id:
         raise HTTPException(400, "strategy_id required")
-    plays = strategies_for_deck(existing, user)
+    owner = get_user_by_id(existing.get("owner_id") or "") or user
+    plays = strategies_for_deck(existing, owner)
     match = next((row for row in plays if row.get("id") == strategy_id or row.get("name") == strategy_id), None)
     if not match:
         raise HTTPException(400, "That strategy is not on this set")
@@ -959,13 +961,20 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
     spec = payload.get("spec")
     if not isinstance(spec, dict):
         raise HTTPException(400, "spec must be an object")
+    deck_id = str(payload["deck_id"]) if payload.get("deck_id") else None
+    owner_id = user["id"]
+    if deck_id:
+        deck = get_deck(deck_id)
+        if not _can_use_deck(user, deck):
+            raise HTTPException(404, "Deck not found")
+        owner_id = deck.get("owner_id") or user["id"]
     try:
         saved = save_user_strategy(
-            owner_id=user["id"],
+            owner_id=owner_id,
             name=str(payload.get("name") or ""),
             spec=spec,
             strategy_id=payload.get("id"),
-            deck_id=str(payload["deck_id"]) if payload.get("deck_id") else None,
+            deck_id=deck_id,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
