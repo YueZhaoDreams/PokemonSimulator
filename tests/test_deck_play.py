@@ -197,6 +197,45 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         assert latest["strategy_b"] == "shock"
         assert latest["deck_a"]
         assert latest["deck_b"]
+        other_plan = client.post(
+            "/api/strategies",
+            json={
+                "name": "Set B only",
+                "deck_id": "seed-b",
+                "spec": {"name": "shock", "prefer_damage": 0.19},
+            },
+        )
+        assert other_plan.status_code == 200, other_plan.text
+        crossed = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_a": other_plan.json()["id"],
+            },
+        )
+        assert crossed.status_code == 200, crossed.text
+        assert crossed.json()["strategy_labels"]["a"] == "Set B only"
+        client.delete(f"/api/strategies/{other_plan.json()['id']}")
+        unbound_keep = client.post(
+            "/api/strategies",
+            json={"name": "legacy overlay", "spec": {"name": "thrifty", "prefer_damage": 0.41}},
+        )
+        assert unbound_keep.status_code == 200, unbound_keep.text
+        updated_unbound = client.post(
+            "/api/strategies",
+            json={
+                "id": unbound_keep.json()["id"],
+                "name": "legacy overlay edited",
+                "spec": {"name": "thrifty", "prefer_damage": 0.42},
+            },
+        )
+        assert updated_unbound.status_code == 200, updated_unbound.text
+        assert updated_unbound.json()["id"] == unbound_keep.json()["id"]
+        assert not updated_unbound.json().get("deck_id")
+        client.delete(f"/api/strategies/{unbound_keep.json()['id']}")
         override = client.post(
             "/api/simulate",
             json={

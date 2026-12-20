@@ -1294,8 +1294,9 @@ async function saveSetPlan(deck) {
   document.querySelectorAll("[data-plan-pref]").forEach((input) => {
     spec[input.dataset.planPref] = Math.max(0, Math.min(1, Number(input.value) / 100));
   });
-  const payload = { name, spec, deck_id: deck.id };
-  if (current.source === "user" && current.id && current.deck_id === deck.id) payload.id = current.id;
+  const payload = { name, spec };
+  if (current.source === "user" && current.id) payload.id = current.id;
+  if (!(current.source === "user" && current.id && !current.deck_id)) payload.deck_id = deck.id;
   try {
     const saved = await api("/api/strategies", {
       method: "POST",
@@ -3278,6 +3279,7 @@ function matchDeckPlan(deck, recordedId, spec) {
   if (recordedId) {
     const byId = plays.find((s) => s.id === recordedId || s.name === recordedId);
     if (byId) return byId;
+    if (String(recordedId).startsWith("user:")) return null;
   }
   if (spec) {
     const bySpec = plays.find((s) => specsClose(s.spec, spec));
@@ -3305,7 +3307,7 @@ function resultPlanHtml(rec, side) {
     : "";
   return `
     <div class="result-plan">
-      <b>${side.toUpperCase()}: ${esc(plan?.name || rec.strategy_labels?.[side] || spec.name || side.toUpperCase())}</b>
+      <b>${side.toUpperCase()}: ${esc(rec.strategy_labels?.[side] || plan?.name || spec.name || side.toUpperCase())}</b>
       ${combos.length ? `<p class="tiny">${esc(combos.join(" · "))}</p>` : ""}
       ${writeup}
     </div>`;

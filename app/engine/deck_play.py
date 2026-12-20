@@ -611,4 +611,15 @@ def strategy_label_for(deck: dict | None, viewer: dict | None, strategy_id: obje
     for row in attached.get("strategies") or []:
         if row.get("id") == wanted or row.get("name") == wanted:
             return str(row.get("name") or wanted)
+    if wanted.startswith("user:"):
+        from app.db import get_user_strategy
+
+        row = get_user_strategy(wanted)
+        if row and (
+            not viewer
+            or viewer.get("role") == "admin"
+            or row.get("owner_id") == viewer.get("id")
+            or row.get("owner_id") == (deck or {}).get("owner_id")
+        ):
+            return str(row.get("name") or wanted)
     return str((spec or {}).get("name") or wanted)

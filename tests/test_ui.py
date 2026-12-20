@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-48"' in html
-    assert 'src="/static/app.js?v=pad-48"' in html
+    assert 'href="/static/styles.css?v=pad-49"' in html
+    assert 'src="/static/app.js?v=pad-49"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -339,8 +339,9 @@ def test_app_js_keeps_simulator_contracts():
     assert "data-combo-card" in js
     assert "Save as my plan" in js
     assert "function saveSetPlan" in js
-    assert "current.deck_id === deck.id" in js
+    assert "current.id && !current.deck_id" in js
     assert "rec.strategy_labels?.[side]" in js
+    assert "startsWith(\"user:\")" in js
     assert "function attemptPlanName" in js
     assert "if (!da || !db) return true;" in js
     assert "function swapFightSides" in js
@@ -356,7 +357,7 @@ def test_app_js_keeps_simulator_contracts():
     assert "Fight again" in js
     assert "function rematchFight" in js
     assert "function matchDeckPlan" in js
-    assert "plan?.name || rec.strategy_labels?.[side] || spec.name" in js
+    assert "rec.strategy_labels?.[side] || plan?.name || spec.name" in js
     assert "item.deck_a_id && item.deck_b_id" in js
     assert "item.kind === \"fight\" && item.deck_a_id && item.deck_b_id" in js
     assert "fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id)" in js

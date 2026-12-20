@@ -968,11 +968,28 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
         raise HTTPException(400, "spec must be an object")
     deck_id = str(payload["deck_id"]) if payload.get("deck_id") else None
     owner_id = user["id"]
+    raw_id = payload.get("id")
+    existing = None
+    if raw_id not in (None, ""):
+        if not isinstance(raw_id, str):
+            raise HTTPException(400, "id must be a string")
+        existing = get_user_strategy(raw_id)
+        if not existing:
+            raise HTTPException(404, "Saved plan not found")
+    if existing:
+        if user.get("role") != "admin" and existing.get("owner_id") != user["id"]:
+            raise HTTPException(404, "Saved plan not found")
+        owner_id = existing.get("owner_id") or owner_id
+        if not deck_id:
+            deck_id = existing.get("deck_id")
     if deck_id:
         deck = get_deck(deck_id)
         if not _can_use_deck(user, deck):
             raise HTTPException(404, "Deck not found")
-        owner_id = deck.get("owner_id") or user["id"]
+        deck_owner = deck.get("owner_id") or user["id"]
+        if existing and existing.get("owner_id") and deck_owner != existing.get("owner_id"):
+            raise HTTPException(400, "That plan belongs to another set owner")
+        owner_id = deck_owner
     try:
         saved = save_user_strategy(
             owner_id=owner_id,
