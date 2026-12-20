@@ -52,6 +52,7 @@ def listed_strategies_for(viewer: dict | None) -> list[dict[str, Any]]:
                 "description": spec.get("description") or "Saved from Lab",
                 "source": "user",
                 "spec": spec,
+                "deck_id": row.get("deck_id"),
             }
         )
     return out
@@ -106,11 +107,15 @@ def lock_lab_cell(
         raise ValueError("experiment not found")
     cell = _cell_for_lock(experiment, cell_id)
     side_key = "a" if str(side).lower() == "a" else "b"
+    bound_deck = cell.get("deck_a_id") if side_key == "a" else cell.get("deck_b_id")
+    deck = get_deck(str(bound_deck)) if bound_deck else None
     if side_key == "a":
-        spec_src = cell.get("strategy_a") or "thrifty"
+        spec_src = cell.get("strategy_a")
     else:
-        spec_src = cell.get("strategy_b") or "shock"
-    spec = resolve_strategy_spec(spec_src, viewer).to_dict()
+        spec_src = cell.get("strategy_b")
+    from app.engine.deck_play import resolve_deck_strategy
+
+    spec = resolve_deck_strategy(spec_src, deck, viewer).to_dict()
     title = str(cell.get("title") or cell_id)
     owner_id = experiment["owner_id"]
     saved = save_user_strategy(
@@ -118,6 +123,7 @@ def lock_lab_cell(
         name=title,
         spec=spec,
         strategy_id=lock_strategy_id(owner_id, experiment["id"], cell_id),
+        deck_id=str(bound_deck) if bound_deck else None,
     )
     deck_out = None
     if apply_deck_id:
@@ -154,6 +160,7 @@ def lock_lab_cell(
             "name": saved["name"],
             "spec": saved["spec"],
             "source": "user",
+            "deck_id": saved.get("deck_id"),
         },
         "deck": deck_out,
     }

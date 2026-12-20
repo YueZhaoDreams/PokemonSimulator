@@ -163,3 +163,6 @@ def test_fight_dropdown_includes_saved_strategy_id():
     assert "Lock this run" in text
     assert "/lock" in text
     assert "source === \"user\"" in text
+    assert "deckStrategies" in text
+    lock = text[text.index("[data-lock-cell]") : text.index("let lightboxOpener")]
+    assert 'api("/api/decks")' in lock

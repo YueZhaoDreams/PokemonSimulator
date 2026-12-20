@@ -261,8 +261,8 @@ def _local_coach(message: str, tool_trace: list[dict], language: str | None = No
             "deck_a_id": a_id,
             "deck_b_id": b_id,
             "games": games,
-            "strategy_a": "thrifty",
-            "strategy_b": "shock",
+            "strategy_a": None,
+            "strategy_b": None,
             "question": message,
         }
     )

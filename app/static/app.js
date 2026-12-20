@@ -1,6 +1,7 @@
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 let state = { decks: [], strategies: [], rulePresets: [], scanCards: [], scanCrops: [], chatId: null, history: [], chatMode: "list", chatLang: "zh", chatOpened: false, rules: null, user: null, users: [] };
+let lastFightDeck = { a: "", b: "" };
 const CHAT_STORE = "family-cup-chat-id";
 const SFX_STORE = "family-cup-sfx";
 const PAD_LANG_STORE = "family-cup-lang";
@@ -824,13 +825,13 @@ function paintArena() {
   if ($("#nameB")) $("#nameB").textContent = b?.name || "Deck B";
   if ($("#mixA")) $("#mixA").innerHTML = mixHtml(a?.cards);
   if ($("#mixB")) $("#mixB").innerHTML = mixHtml(b?.cards);
-  const sa = state.strategies.find((s) => (s.id || s.name) === $("#stratA")?.value)
-    || state.strategies.find((s) => s.name === $("#stratA")?.value);
-  const sb = state.strategies.find((s) => (s.id || s.name) === $("#stratB")?.value)
-    || state.strategies.find((s) => s.name === $("#stratB")?.value);
+  const sa = selectedDeckStrategy("a");
+  const sb = selectedDeckStrategy("b");
   if ($("#stratBlurb")) {
     $("#stratBlurb").textContent = [sa?.description, sb?.description].filter(Boolean).join("  ·  ");
   }
+  paintDeckPlan("a", sa);
+  paintDeckPlan("b", sb);
   if ($("#arenaHint") && a && b) {
     const winning = stage.classList.contains("winner-a") ? "a"
       : stage.classList.contains("winner-b") ? "b"
@@ -990,6 +991,44 @@ function decksMatchingRule(preset, { includeSpare = true } = {}) {
   });
 }
 
+function deckStrategies(deck) {
+  return Array.isArray(deck?.strategies) ? deck.strategies : [];
+}
+
+function selectedDeckStrategy(side) {
+  const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
+  const stratId = $(side === "a" ? "#stratA" : "#stratB")?.value;
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  const plays = deckStrategies(deck);
+  return plays.find((s) => (s.id || s.name) === stratId) || plays.find((s) => s.name === stratId) || plays[0] || null;
+}
+
+function paintDeckPlan(side, strategy) {
+  const box = $(side === "a" ? "#planA" : "#planB");
+  if (!box) return;
+  if (!strategy) {
+    box.innerHTML = `<p class="tiny">This deck has no strategy yet.</p>`;
+    return;
+  }
+  const prefs = (strategy.preferences || []).map((pref) => {
+    const pct = Math.round(Math.max(0, Math.min(1, Number(pref.value) || 0)) * 100);
+    return `<div class="pref-row"><span>${esc(pref.label)}</span><i style="--w:${pct}%"></i><em>${pct}</em></div>`;
+  }).join("");
+  const combos = (strategy.combos || []).map((combo) => `
+    <article class="combo-card">
+      <strong>${esc(combo.title || combo.id || "Combo")}</strong>
+      <p class="tiny">${esc((combo.cards || []).join(" · "))}</p>
+      <p class="tiny">${esc(combo.preference || "")}</p>
+    </article>`).join("");
+  box.innerHTML = `
+    <p class="tiny">${esc(strategy.description || "")}</p>
+    <h3>Preferences</h3>
+    <div class="pref-list">${prefs || `<p class="tiny">No preference weights on this strategy.</p>`}</div>
+    <h3>Combos</h3>
+    <div class="combo-list">${combos || `<p class="tiny">No combo cards from this list matched.</p>`}</div>
+  `;
+}
+
 function fillFight() {
   const keep = {
     a: $("#deckA")?.value,
@@ -1018,25 +1057,28 @@ function fillFight() {
     : (lists[1] || lists[0]);
   pick($("#deckA"), keep.a, fallbackA?.id);
   pick($("#deckB"), keep.b, fallbackB?.id);
-  for (const id of ["stratA", "stratB"]) {
-    const sel = $(`#${id}`);
-    if (!sel) continue;
-    sel.innerHTML = state.strategies.map((s) => {
+  const fillSide = (side, keepStrat) => {
+    const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
+    const sel = $(side === "a" ? "#stratA" : "#stratB");
+    const deck = visible.find((d) => d.id === deckId) || (state.decks || []).find((d) => d.id === deckId);
+    if (!sel) return;
+    const plays = deckStrategies(deck);
+    sel.innerHTML = plays.map((s) => {
       const value = s.id || s.name;
       const label = s.source === "user" ? `${s.name} (saved)` : s.name;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
-  }
-  const stratFallbackA = [...($("#stratA")?.options || [])].some((o) => o.value === "thrifty") ? "thrifty" : null;
-  const stratFallbackB = [...($("#stratB")?.options || [])].some((o) => o.value === "shock") ? "shock" : null;
-  pick($("#stratA"), keep.sa, stratFallbackA);
-  pick($("#stratB"), keep.sb, stratFallbackB);
+    pick(sel, keepStrat, deck?.default_strategy_id || plays[0]?.id || plays[0]?.name || null);
+  };
+  fillSide("a", lastFightDeck.a && lastFightDeck.a === $("#deckA")?.value ? keep.sa : null);
+  fillSide("b", lastFightDeck.b && lastFightDeck.b === $("#deckB")?.value ? keep.sb : null);
   const now = {
     a: $("#deckA")?.value,
     b: $("#deckB")?.value,
     sa: $("#stratA")?.value,
     sb: $("#stratB")?.value,
   };
+  lastFightDeck = { a: now.a || "", b: now.b || "" };
   if (keep.a && (keep.a !== now.a || keep.b !== now.b || keep.sa !== now.sa || keep.sb !== now.sb)) {
     resetArenaResult();
   }
@@ -2577,6 +2619,9 @@ $("#runTrades").onclick = async () => {
       body: JSON.stringify({
         deck_a_id: $("#deckA").value,
         deck_b_id: $("#deckB").value,
+        strategy_a: $("#stratA").value,
+        strategy_b: $("#stratB").value,
+        rule_preset: currentRule(),
       }),
     });
     const rows = (rec.recommendations || []).map((t) =>
@@ -2945,8 +2990,8 @@ function stratLabel(spec) {
 
 function attemptSetupHtml(input) {
   if (!input) return "";
-  const sa = stratLabel(input.strategy_a) || "thrifty";
-  const sb = stratLabel(input.strategy_b) || "shock";
+  const sa = stratLabel(input.strategy_a) || "deck default";
+  const sb = stratLabel(input.strategy_b) || "deck default";
   const bits = [`A ${esc(sa)} vs B ${esc(sb)}`];
   if (input.patch_a || input.patch_b) bits.push("deck patch");
   if (input.card_overlay || input.card_overlay_a || input.card_overlay_b) bits.push("card overlay");
@@ -3051,6 +3096,7 @@ async function openLabExperiment(expId) {
           body: JSON.stringify({ cell_id: lockBtn.dataset.lockCell }),
         });
         state.strategies = await api("/api/strategies");
+        state.decks = await api("/api/decks");
         fillFight();
         await openLabExperiment(exp.id);
         renderLab();
@@ -3082,7 +3128,13 @@ $("#lightbox").addEventListener("click", (e) => {
   if (e.target.id === "lightbox") closeLightbox();
 });
 
-["deckA", "deckB", "stratA", "stratB"].forEach((id) => {
+["deckA", "deckB"].forEach((id) => {
+  $(`#${id}`)?.addEventListener("change", () => {
+    resetArenaResult();
+    fillFight();
+  });
+});
+["stratA", "stratB"].forEach((id) => {
   $(`#${id}`)?.addEventListener("change", () => {
     resetArenaResult();
     paintArena();

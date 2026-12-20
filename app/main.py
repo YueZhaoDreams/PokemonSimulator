@@ -81,7 +81,8 @@ from app.engine.fate.search import resolve_pool, search as search_fate
 from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
-from app.lab.owned import listed_strategies_for, lock_lab_cell, resolve_strategy_spec, user_strategy_option_id
+from app.engine.deck_play import attach_deck_play, resolve_deck_strategy
+from app.lab.owned import listed_strategies_for, lock_lab_cell, user_strategy_option_id
 from app.engine.trades import suggest_trades
 from app.lab.report import payload_cells, payload_conclusion, payload_results
 from app.lab.runner import run_lab_experiment
@@ -151,8 +152,10 @@ def _can_use_experiment(user: dict, experiment: dict | None) -> bool:
 
 def _visible_decks(user: dict) -> list[dict]:
     if user.get("role") == "admin":
-        return list_decks()
-    return list_decks(owner_id=user["id"])
+        decks = list_decks()
+    else:
+        decks = list_decks(owner_id=user["id"])
+    return [attach_deck_play(deck, user) for deck in decks]
 
 
 def _rule_presets_from_payload(payload: dict, *, default: list[str] | None = None) -> list[str] | None:
@@ -301,7 +304,7 @@ def api_deck(deck_id: str, user: dict = Depends(require_user)) -> dict:
     deck = get_deck(deck_id)
     if not _can_use_deck(user, deck):
         raise HTTPException(404, "Deck not found")
-    return deck
+    return attach_deck_play(deck, user)
 
 
 @app.post("/api/decks")
@@ -316,23 +319,29 @@ def api_create_deck(payload: dict, user: dict = Depends(require_user)) -> dict:
             cards = existing["cards"]
             if "cards" in payload and payload["cards"] is not None:
                 cards = payload["cards"]
-            return save_deck(
-                name,
-                cards,
-                source=payload.get("source", existing.get("source")),
-                deck_id=requested_id,
-                rule_presets=_rule_presets_from_payload(payload),
+            return attach_deck_play(
+                save_deck(
+                    name,
+                    cards,
+                    source=payload.get("source", existing.get("source")),
+                    deck_id=requested_id,
+                    rule_presets=_rule_presets_from_payload(payload),
+                ),
+                user,
             )
     cards = payload.get("cards") or []
-    return save_deck(
-        name,
-        cards,
-        source=payload.get("source"),
-        deck_id=requested_id,
-        owner_id=user["id"],
-        rule_presets=_rule_presets_from_payload(
-            payload, default=[user.get("rule_preset") or "s60"]
+    return attach_deck_play(
+        save_deck(
+            name,
+            cards,
+            source=payload.get("source"),
+            deck_id=requested_id,
+            owner_id=user["id"],
+            rule_presets=_rule_presets_from_payload(
+                payload, default=[user.get("rule_preset") or "s60"]
+            ),
         ),
+        user,
     )
 
 
@@ -344,13 +353,16 @@ def api_update_deck(deck_id: str, payload: dict, user: dict = Depends(require_us
     cards = existing["cards"]
     if "cards" in payload and payload["cards"] is not None:
         cards = payload["cards"]
-    return save_deck(
-        payload.get("name") or existing["name"],
-        cards,
-        source=payload.get("source", existing.get("source")),
-        deck_id=deck_id,
-        owner_id=existing.get("owner_id") or user["id"],
-        rule_presets=_rule_presets_from_payload(payload),
+    return attach_deck_play(
+        save_deck(
+            payload.get("name") or existing["name"],
+            cards,
+            source=payload.get("source", existing.get("source")),
+            deck_id=deck_id,
+            owner_id=existing.get("owner_id") or user["id"],
+            rule_presets=_rule_presets_from_payload(payload),
+        ),
+        user,
     )
 
 
@@ -748,8 +760,8 @@ def api_simulate(payload: dict, user: dict = Depends(require_user)) -> dict:
             [Card.from_dict(c) for c in deck_a["cards"]],
             [Card.from_dict(c) for c in deck_b["cards"]],
             rules,
-            resolve_strategy_spec(payload.get("strategy_a") or "thrifty", user),
-            resolve_strategy_spec(payload.get("strategy_b") or "shock", user),
+            resolve_deck_strategy(payload.get("strategy_a"), deck_a, user),
+            resolve_deck_strategy(payload.get("strategy_b"), deck_b, user),
             card_overlay=overlay,
             card_overlay_a=overlay_a,
             card_overlay_b=overlay_b,
@@ -777,8 +789,8 @@ def api_trades(payload: dict, user: dict = Depends(require_user)) -> dict:
             [Card.from_dict(c) for c in deck_a["cards"]],
             [Card.from_dict(c) for c in deck_b["cards"]],
             rules,
-            resolve_strategy_spec(payload.get("strategy_a") or "thrifty", user),
-            resolve_strategy_spec(payload.get("strategy_b") or "shock", user),
+            resolve_deck_strategy(payload.get("strategy_a"), deck_a, user),
+            resolve_deck_strategy(payload.get("strategy_b"), deck_b, user),
             games=int(payload.get("games") or 240),
         )
     except ValueError as exc:
@@ -929,6 +941,7 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
             name=str(payload.get("name") or ""),
             spec=spec,
             strategy_id=payload.get("id"),
+            deck_id=str(payload["deck_id"]) if payload.get("deck_id") else None,
         )
     except ValueError as exc:
         raise HTTPException(400, str(exc)) from exc
@@ -937,6 +950,7 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
         "name": saved["name"],
         "spec": saved["spec"],
         "source": "user",
+        "deck_id": saved.get("deck_id"),
     }
 
 
