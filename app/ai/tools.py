@@ -997,6 +997,8 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             "simulation_id": record["id"],
             "method": record["method"],
             "strategies": record["strategies"],
+            "strategy_ids": record["strategy_ids"],
+            "strategy_labels": record["strategy_labels"],
             "results": record["results"],
             "learning": record["learning"],
         }

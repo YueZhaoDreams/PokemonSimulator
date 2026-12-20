@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-46"' in html
-    assert 'src="/static/app.js?v=pad-46"' in html
+    assert 'href="/static/styles.css?v=pad-47"' in html
+    assert 'src="/static/app.js?v=pad-47"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -355,7 +355,9 @@ def test_app_js_keeps_simulator_contracts():
     assert "plan?.name || spec.name" in js
     assert "item.deck_a_id && item.deck_b_id" in js
     assert "item.kind === \"fight\" && item.deck_a_id && item.deck_b_id" in js
-    assert "rec.decks?.a?.id && rec.decks?.b?.id" in js
+    assert "fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id)" in js
+    assert "fightDecksPlayable(item.deck_a_id, item.deck_b_id)" in js
+    assert "plan.deck_id !== source.id" in js
     assert "strategy_ids" in js
     assert "function applyFightPlan" in js
     assert "shared.includes(currentRule())" in js

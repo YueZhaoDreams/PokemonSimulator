@@ -3020,35 +3020,42 @@ async function renameSelectedSet(deck) {
 
 async function carrySetPlan(source, copied) {
   if (!source || !copied) return copied;
-  const plan = deckStrategies(source).find((s) => s.default) || selectedSetStrategy(source);
-  if (plan?.source === "user" && plan.spec) {
+  const plans = deckStrategies(source);
+  const clonedByKey = {};
+  for (const plan of plans) {
+    if (plan?.source !== "user" || !plan.spec || plan.deck_id !== source.id) continue;
     const cloned = await api("/api/strategies", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
     });
+    clonedByKey[plan.id] = cloned;
+    clonedByKey[plan.name] = cloned;
+  }
+  const plan = plans.find((s) => s.default) || selectedSetStrategy(source);
+  let strategyId = null;
+  if (plan?.source === "user") {
+    strategyId = (clonedByKey[plan.id] || clonedByKey[plan.name])?.id || plan.id;
+  } else if (plan && (plan.id || plan.name)) {
+    const plays = deckStrategies(copied);
+    const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
+    strategyId = match ? (match.id || match.name) : null;
+  }
+  if (strategyId) {
     const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ strategy_id: cloned.id }),
+      body: JSON.stringify({ strategy_id: strategyId }),
     });
     const i = state.decks.findIndex((d) => d.id === copied.id);
     if (i >= 0) state.decks[i] = pinned;
     return pinned;
   }
-  if (plan && (plan.id || plan.name)) {
-    const plays = deckStrategies(copied);
-    const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
-    if (match) {
-      const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ strategy_id: match.id || match.name }),
-      });
-      const i = state.decks.findIndex((d) => d.id === copied.id);
-      if (i >= 0) state.decks[i] = pinned;
-      return pinned;
-    }
+  if (Object.keys(clonedByKey).length) {
+    const refreshed = await api(`/api/decks/${encodeURIComponent(copied.id)}`);
+    const i = state.decks.findIndex((d) => d.id === copied.id);
+    if (i >= 0) state.decks[i] = refreshed;
+    return refreshed;
   }
   return copied;
 }
@@ -4021,7 +4028,7 @@ function paintLabList() {
         ${item.preview ? `<div class="tiny">${esc(item.preview)}</div>` : ""}</div>
         <div class="lab-row-actions">
           <button class="secondary" data-lab-kind="${esc(item.kind)}" data-lab-id="${esc(item.id)}">Open report</button>
-          ${item.kind === "fight" && item.deck_a_id && item.deck_b_id ? `<button class="ghost" type="button" data-rematch="${esc(item.id)}">Fight again</button>` : ""}
+          ${item.kind === "fight" && fightDecksPlayable(item.deck_a_id, item.deck_b_id) ? `<button class="ghost" type="button" data-rematch="${esc(item.id)}">Fight again</button>` : ""}
         </div>
       </div>
     </div>`;
@@ -4178,7 +4185,7 @@ async function openLabFight(simId) {
     const rec = await api(`/api/simulations/${simId}`);
     $("#labDetail").innerHTML = `<div class="row lab-detail-tools"><button type="button" class="ghost" id="closeLabReport">Close report</button></div>`
       + resultPanel(rec, { replayHtml: replayHtml(rec, "labReplay") })
-      + (rec.decks?.a?.id && rec.decks?.b?.id ? `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>` : "")
+      + (fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id) ? `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>` : "")
       + `<div class="panel"><b>Sample game</b><p class="tiny">${(rec.sample_games?.[0]?.log || []).map((l) => esc(l)).join("<br>")}</p></div>`;
     bindReplay($("#labDetail"), "labReplay");
     $("#labRematch")?.addEventListener("click", () => rematchFight(simId));

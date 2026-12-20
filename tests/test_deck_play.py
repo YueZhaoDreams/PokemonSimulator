@@ -222,6 +222,7 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         row = next(item for item in seed_a_plan["strategies"] if item["id"] == saved.json()["id"])
         assert row["name"] == "Set A · thrifty tweak"
         assert row["source"] == "user"
+        assert row["deck_id"] == "seed-a"
         damage = next(pref for pref in row["preferences"] if pref["id"] == "prefer_damage")
         assert damage["value"] == 0.41
         seed_b_plan = client.get("/api/decks/seed-b").json()

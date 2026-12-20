@@ -563,15 +563,15 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
                 continue
             seen.add(sid)
             spec = row["spec"] if isinstance(row.get("spec"), dict) else {}
-            out.append(
-                _strategy_view(
-                    strategy_id=sid,
-                    name=row["name"],
-                    spec=spec,
-                    source="user",
-                    deck=deck,
-                )
+            view = _strategy_view(
+                strategy_id=sid,
+                name=row["name"],
+                spec=spec,
+                source="user",
+                deck=deck,
             )
+            view["deck_id"] = row.get("deck_id")
+            out.append(view)
     return out
 
 
