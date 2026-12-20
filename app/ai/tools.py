@@ -738,10 +738,10 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             return {"error": "spec must be an object"}
         deck_id = str(args["deck_id"]) if args.get("deck_id") else None
         owner_id = user["id"]
-        if deck_id:
-            deck = _usable_deck(deck_id)
-            if not deck:
-                return {"error": "deck not found"}
+        deck = _usable_deck(deck_id) if deck_id else None
+        if deck_id and not deck:
+            return {"error": "deck not found"}
+        if deck:
             owner_id = deck.get("owner_id") or user["id"]
         existing = get_user_strategy(str(args.get("id") or "")) if args.get("id") else None
         if args.get("id") and not existing:
@@ -749,8 +749,13 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
         if existing:
             if user.get("role") != "admin" and existing.get("owner_id") != user["id"]:
                 return {"error": "strategy not found"}
-            owner_id = existing.get("owner_id") or owner_id
-            if not deck_id:
+            if deck:
+                deck_owner = deck.get("owner_id") or user["id"]
+                if existing.get("owner_id") and deck_owner != existing.get("owner_id"):
+                    return {"error": "strategy not found"}
+                owner_id = deck_owner
+            else:
+                owner_id = existing.get("owner_id") or owner_id
                 deck_id = existing.get("deck_id")
         try:
             saved = save_user_strategy(

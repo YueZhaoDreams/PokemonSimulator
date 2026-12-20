@@ -200,6 +200,27 @@ def test_admin_chat_save_strategy_stays_on_the_set_owner(tmp_path, monkeypatch):
         assert row["name"] == "kid chat tweak"
         damage = next(pref for pref in row["preferences"] if pref["id"] == "prefer_damage")
         assert damage["value"] == 0.44
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        other = client.post("/api/decks", json={"name": "Admin other set", "cards": [{"name": "Cubone"}]}).json()
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            rebound = run_tool(
+                "save_strategy",
+                {
+                    "id": saved["id"],
+                    "deck_id": other["id"],
+                    "name": "kid chat tweak",
+                    "spec": {"name": "balanced", "prefer_damage": 0.51},
+                },
+            )
+            assert rebound.get("error") == "strategy not found"
+        finally:
+            reset_viewer(token)
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": "kid-chat-plan@example.com", "password": "play"})
+        stayed = client.get(f"/api/decks/{deck['id']}").json()
+        assert any(item["id"] == saved["id"] for item in stayed["strategies"])
 
 
 def test_fight_dropdown_includes_saved_strategy_id():

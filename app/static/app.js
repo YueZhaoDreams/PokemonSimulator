@@ -4007,7 +4007,10 @@ function paintLabList() {
     ? `<div class="panel"><p class="tiny">No fights for this rule in the loaded reports. Turn off This rule to see other matchups.</p></div>`
     : "";
   const cards = items.map((item) => {
-    const archived = item.kind === "fight" && !fightDecksPlayable(item.deck_a_id, item.deck_b_id);
+    const archived = item.kind === "fight" && item.deck_a_id && item.deck_b_id
+      && (state.decks || []).some((d) => d.id === item.deck_a_id)
+      && (state.decks || []).some((d) => d.id === item.deck_b_id)
+      && !fightDecksPlayable(item.deck_a_id, item.deck_b_id);
     const selected = open && open.kind === item.kind && open.id === item.id;
     return `
     <div class="panel${selected ? " lab-open" : ""}">
