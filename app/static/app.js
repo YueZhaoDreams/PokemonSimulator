@@ -3980,12 +3980,12 @@ function paintLabList() {
   const items = labCache.filter((item) => {
     if (open && open.kind === item.kind && open.id === item.id) return true;
     if (labFilter.kind !== "all" && item.kind !== labFilter.kind) return false;
-    if (labFilter.thisRule && item.kind === "fight" && !fightInCurrentRule(item)) return false;
+    if (labFilter.thisRule && item.kind === "fight" && item.deck_a_id && item.deck_b_id && !fightInCurrentRule(item)) return false;
     if (!q) return true;
     return `${item.title || ""} ${item.question} ${item.meta} ${item.preview || ""}`.toLowerCase().includes(q);
   });
   const hiddenFights = labFilter.thisRule
-    ? labCache.filter((item) => item.kind === "fight" && !fightInCurrentRule(item)).length
+    ? labCache.filter((item) => item.kind === "fight" && item.deck_a_id && item.deck_b_id && !fightInCurrentRule(item)).length
     : 0;
   const visibleFights = items.filter((item) => item.kind === "fight").length;
   const ruleNote = labFilter.thisRule && labFilter.kind !== "question" && !visibleFights && hiddenFights
@@ -4160,7 +4160,7 @@ async function openLabFight(simId) {
     const rec = await api(`/api/simulations/${simId}`);
     $("#labDetail").innerHTML = `<div class="row lab-detail-tools"><button type="button" class="ghost" id="closeLabReport">Close report</button></div>`
       + resultPanel(rec, { replayHtml: replayHtml(rec, "labReplay") })
-      + `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>`
+      + (rec.decks?.a?.id && rec.decks?.b?.id ? `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>` : "")
       + `<div class="panel"><b>Sample game</b><p class="tiny">${(rec.sample_games?.[0]?.log || []).map((l) => esc(l)).join("<br>")}</p></div>`;
     bindReplay($("#labDetail"), "labReplay");
     $("#labRematch")?.addEventListener("click", () => rematchFight(simId));

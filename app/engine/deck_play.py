@@ -542,7 +542,7 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
     owner_id = (viewer or {}).get("id")
     if not owner_id:
         return out
-    from app.db import list_user_strategies
+    from app.db import list_deck_user_strategies
     from app.lab.owned import user_strategy_option_id
 
     deck_id = str(deck.get("id") or "")
@@ -552,7 +552,7 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
         owners.add(deck_owner)
     seen: set[str] = set()
     for saved_owner in owners:
-        for row in list_user_strategies(saved_owner):
+        for row in list_deck_user_strategies(saved_owner, deck_id):
             sid = user_strategy_option_id(row["id"])
             if sid in seen:
                 continue

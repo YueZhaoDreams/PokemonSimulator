@@ -961,6 +961,21 @@ def list_user_strategies(owner_id: str, limit: int = 50) -> list[dict]:
     return [_user_strategy_from_row(row) for row in rows]
 
 
+def list_deck_user_strategies(owner_id: str, deck_id: str) -> list[dict]:
+    if not owner_id:
+        return []
+    with connect() as conn:
+        rows = conn.execute(
+            """
+            SELECT * FROM user_strategies
+            WHERE owner_id=? AND (deck_id=? OR deck_id IS NULL OR deck_id='')
+            ORDER BY updated_at DESC
+            """,
+            (owner_id, deck_id),
+        ).fetchall()
+    return [_user_strategy_from_row(row) for row in rows]
+
+
 def save_user_strategy(
     *,
     owner_id: str,

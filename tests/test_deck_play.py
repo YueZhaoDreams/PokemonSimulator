@@ -293,6 +293,27 @@ def test_locked_strategy_binds_to_the_cell_deck(tmp_path, monkeypatch):
         assert any(row["id"] == legacy_id for row in custom["strategies"])
 
 
+def test_old_saved_default_still_loads_after_many_newer_plans(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-many@example.com", "password": "play"})
+        deck = client.post("/api/decks", json={"name": "Many plans", "cards": [{"name": "Cubone"}]}).json()
+        first = client.post(
+            "/api/strategies",
+            json={"name": "First default", "deck_id": deck["id"], "spec": {"name": "balanced", "prefer_damage": 0.11}},
+        ).json()
+        pinned = client.post(f"/api/decks/{deck['id']}/default-strategy", json={"strategy_id": first["id"]})
+        assert pinned.status_code == 200, pinned.text
+        for i in range(51):
+            made = client.post(
+                "/api/strategies",
+                json={"name": f"Later {i}", "deck_id": deck["id"], "spec": {"name": "balanced", "prefer_damage": 0.2}},
+            )
+            assert made.status_code == 200, made.text
+        seen = client.get(f"/api/decks/{deck['id']}").json()
+        assert seen["default_strategy_id"] == first["id"]
+        assert any(row["id"] == first["id"] for row in seen["strategies"])
+
+
 def test_admin_saved_plan_stays_on_the_set_owner(tmp_path, monkeypatch):
     with _client(tmp_path, monkeypatch) as client:
         client.post("/api/auth/register", json={"email": "kid-plan@example.com", "password": "play"})
