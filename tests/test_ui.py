@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-44"' in html
-    assert 'src="/static/app.js?v=pad-44"' in html
+    assert 'href="/static/styles.css?v=pad-45"' in html
+    assert 'src="/static/app.js?v=pad-45"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -662,8 +662,10 @@ def test_fate_panel_sections_and_labels():
     assert "relative improvement, not the best deck" in js
     accept = js[js.index("async function acceptFateSuggestion") : js.index("async function loadFateReadout")]
     assert 'api("/api/decks"' in accept
+    assert "carrySetPlan(deck, copied)" in accept
     assert "data/lab" not in accept
     assert "seed-" not in accept
+    assert "async function carrySetPlan" in js
     named = js[js.index("function cardNamed") : js.index("async function acceptFateSuggestion")]
     assert 'deck.kind === "spare"' in named
     assert "function fateStill" in js

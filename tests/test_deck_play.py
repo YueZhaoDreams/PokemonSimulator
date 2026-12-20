@@ -314,6 +314,45 @@ def test_old_saved_default_still_loads_after_many_newer_plans(tmp_path, monkeypa
         assert any(row["id"] == first["id"] for row in seen["strategies"])
 
 
+def test_admin_lock_stays_on_the_set_owner(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-lock-owner@example.com", "password": "play"})
+        deck_a = client.post("/api/decks", json={"name": "Kid A", "cards": [{"name": "Cubone"}]}).json()
+        deck_b = client.post("/api/decks", json={"name": "Kid B", "cards": [{"name": "Cubone"}]}).json()
+        client.post("/api/auth/logout")
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        created = client.post(
+            "/api/lab/experiments",
+            json={
+                "question": "admin lock owner",
+                "games": 2,
+                "seed": 3,
+                "cells": [
+                    {
+                        "id": "owner-run",
+                        "title": "kid lock",
+                        "deck_a_id": deck_a["id"],
+                        "deck_b_id": deck_b["id"],
+                        "strategy_b": {"name": "balanced", "prefer_damage": 0.28},
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 200, created.text
+        locked = client.post(f"/api/lab/experiments/{created.json()['id']}/lock", json={"cell_id": "owner-run"})
+        assert locked.status_code == 200, locked.text
+        sid = locked.json()["strategy"]["id"]
+        pinned = client.post(f"/api/decks/{deck_b['id']}/default-strategy", json={"strategy_id": sid})
+        assert pinned.status_code == 200, pinned.text
+        client.post("/api/auth/logout")
+        kid = client.post("/api/auth/login", json={"email": "kid-lock-owner@example.com", "password": "play"})
+        assert kid.status_code == 200
+        seen = client.get(f"/api/decks/{deck_b['id']}").json()
+        assert seen["default_strategy_id"] == sid
+        assert any(row["id"] == sid for row in seen["strategies"])
+
+
 def test_admin_saved_plan_stays_on_the_set_owner(tmp_path, monkeypatch):
     with _client(tmp_path, monkeypatch) as client:
         client.post("/api/auth/register", json={"email": "kid-plan@example.com", "password": "play"})

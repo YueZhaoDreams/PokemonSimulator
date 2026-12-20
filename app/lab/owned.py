@@ -117,7 +117,7 @@ def lock_lab_cell(
 
     spec = resolve_deck_strategy(spec_src, deck, viewer).to_dict()
     title = str(cell.get("title") or cell_id)
-    owner_id = experiment["owner_id"]
+    owner_id = (deck.get("owner_id") if deck else None) or experiment["owner_id"]
     saved = save_user_strategy(
         owner_id=owner_id,
         name=title,

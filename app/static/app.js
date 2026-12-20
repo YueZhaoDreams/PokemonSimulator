@@ -2681,8 +2681,14 @@ async function acceptFateSuggestion(index) {
       }),
     });
     state.decks = await api("/api/decks");
-    fillAddToSet(saved.id);
-    fillViewSet(saved.id);
+    let copied = state.decks.find((d) => d.id === saved.id) || saved;
+    try {
+      copied = (await carrySetPlan(deck, copied)) || copied;
+    } catch (err) {
+      toast(err.message, "bad");
+    }
+    fillAddToSet(copied.id);
+    fillViewSet(copied.id);
     fillFight();
     renderDecks();
     renderCollection();
@@ -3012,10 +3018,44 @@ async function renameSelectedSet(deck) {
   }
 }
 
+async function carrySetPlan(source, copied) {
+  if (!source || !copied) return copied;
+  const plan = deckStrategies(source).find((s) => s.default) || selectedSetStrategy(source);
+  if (plan?.source === "user" && plan.spec) {
+    const cloned = await api("/api/strategies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
+    });
+    const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: cloned.id }),
+    });
+    const i = state.decks.findIndex((d) => d.id === copied.id);
+    if (i >= 0) state.decks[i] = pinned;
+    return pinned;
+  }
+  if (plan && (plan.id || plan.name)) {
+    const plays = deckStrategies(copied);
+    const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
+    if (match) {
+      const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategy_id: match.id || match.name }),
+      });
+      const i = state.decks.findIndex((d) => d.id === copied.id);
+      if (i >= 0) state.decks[i] = pinned;
+      return pinned;
+    }
+  }
+  return copied;
+}
+
 async function copySelectedSet(deck) {
   if (!deck) return;
   const cards = (deck.cards || []).map((card) => JSON.parse(JSON.stringify(card)));
-  const plan = deckStrategies(deck).find((s) => s.default) || selectedSetStrategy(deck);
   try {
     const saved = await api("/api/decks", {
       method: "POST",
@@ -3030,32 +3070,7 @@ async function copySelectedSet(deck) {
     state.decks = await api("/api/decks");
     let copied = state.decks.find((d) => d.id === saved.id) || saved;
     try {
-      if (plan?.source === "user" && plan.spec) {
-        const cloned = await api("/api/strategies", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
-        });
-        const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ strategy_id: cloned.id }),
-        });
-        const i = state.decks.findIndex((d) => d.id === copied.id);
-        if (i >= 0) state.decks[i] = pinned;
-      } else if (plan && (plan.id || plan.name)) {
-        const plays = deckStrategies(copied);
-        const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
-        if (match) {
-          const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ strategy_id: match.id || match.name }),
-          });
-          const i = state.decks.findIndex((d) => d.id === copied.id);
-          if (i >= 0) state.decks[i] = pinned;
-        }
-      }
+      copied = (await carrySetPlan(deck, copied)) || copied;
     } catch (err) {
       toast(err.message, "bad");
     }
