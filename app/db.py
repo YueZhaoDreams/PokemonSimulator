@@ -82,6 +82,7 @@ CREATE TABLE IF NOT EXISTS user_strategies (
     owner_id TEXT NOT NULL,
     name TEXT NOT NULL,
     spec_json TEXT NOT NULL,
+    deck_id TEXT,
     created_at TEXT NOT NULL,
     updated_at TEXT NOT NULL
 );
@@ -288,11 +289,15 @@ def _ensure_user_strategies(conn: sqlite3.Connection) -> None:
             owner_id TEXT NOT NULL,
             name TEXT NOT NULL,
             spec_json TEXT NOT NULL,
+            deck_id TEXT,
             created_at TEXT NOT NULL,
             updated_at TEXT NOT NULL
         )
         """
     )
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(user_strategies)")}
+    if "deck_id" not in cols:
+        conn.execute("ALTER TABLE user_strategies ADD COLUMN deck_id TEXT")
 
 
 def _ensure_user_rule_column(conn: sqlite3.Connection) -> None:
@@ -901,6 +906,7 @@ def _user_strategy_from_row(row: sqlite3.Row) -> dict:
         "owner_id": row["owner_id"],
         "name": row["name"],
         "spec": json.loads(row["spec_json"]),
+        "deck_id": row["deck_id"] if "deck_id" in row.keys() else None,
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
     }
@@ -934,6 +940,7 @@ def save_user_strategy(
     name: str,
     spec: dict,
     strategy_id: str | None = None,
+    deck_id: str | None = None,
 ) -> dict:
     if not owner_id:
         raise ValueError("owner_id is required")
@@ -955,21 +962,25 @@ def save_user_strategy(
     now = _now()
     spec_json = json.dumps(blob)
     with connect() as conn:
-        existing = conn.execute("SELECT id, owner_id FROM user_strategies WHERE id=?", (strategy_id,)).fetchone()
+        existing = conn.execute(
+            "SELECT id, owner_id, deck_id FROM user_strategies WHERE id=?",
+            (strategy_id,),
+        ).fetchone()
         if existing:
             if existing["owner_id"] != owner_id:
                 raise ValueError("strategy not found")
+            bound = deck_id if deck_id is not None else existing["deck_id"]
             conn.execute(
-                "UPDATE user_strategies SET name=?, spec_json=?, updated_at=? WHERE id=?",
-                (title, spec_json, now, strategy_id),
+                "UPDATE user_strategies SET name=?, spec_json=?, deck_id=?, updated_at=? WHERE id=?",
+                (title, spec_json, bound, now, strategy_id),
             )
         else:
             conn.execute(
                 """
-                INSERT INTO user_strategies(id, owner_id, name, spec_json, created_at, updated_at)
-                VALUES (?,?,?,?,?,?)
+                INSERT INTO user_strategies(id, owner_id, name, spec_json, deck_id, created_at, updated_at)
+                VALUES (?,?,?,?,?,?,?)
                 """,
-                (strategy_id, owner_id, title, spec_json, now, now),
+                (strategy_id, owner_id, title, spec_json, deck_id, now, now),
             )
     saved = get_user_strategy(strategy_id)
     if not saved:

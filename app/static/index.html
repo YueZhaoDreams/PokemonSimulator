@@ -9,7 +9,7 @@
   <title>Family Pokémon Cup</title>
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/icon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=pad-10" />
+  <link rel="stylesheet" href="/static/styles.css?v=pad-17" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to the arena</a>
@@ -210,8 +210,16 @@
           <div class="grow"><label for="deckB">Deck B</label><select id="deckB"></select></div>
         </div>
         <div class="row">
-          <div class="grow"><label for="stratA">A strategy</label><select id="stratA"></select></div>
-          <div class="grow"><label for="stratB">B strategy</label><select id="stratB"></select></div>
+          <div class="grow">
+            <label for="stratA">A strategy</label>
+            <select id="stratA"></select>
+            <div id="planA" class="deck-plan"></div>
+          </div>
+          <div class="grow">
+            <label for="stratB">B strategy</label>
+            <select id="stratB"></select>
+            <div id="planB" class="deck-plan"></div>
+          </div>
         </div>
         <p id="stratBlurb" class="tiny strat-blurb"></p>
         <div class="row">
@@ -337,6 +345,6 @@
   <button id="cubLauncher" type="button" aria-expanded="false" aria-controls="agentPanel" title="Combo Cub">
     <img src="/static/cub.png" alt="Combo Cub" />
   </button>
-  <script src="/static/app.js?v=pad-10"></script>
+  <script src="/static/app.js?v=pad-17"></script>
 </body>
 </html>

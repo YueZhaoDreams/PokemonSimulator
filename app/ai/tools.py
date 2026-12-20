@@ -32,6 +32,7 @@ from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
 from app.engine.trades import suggest_trades
+from app.engine.deck_play import resolve_deck_strategy
 from app.lab.owned import listed_strategies_for, lock_lab_cell, resolve_strategy_spec, user_strategy_option_id
 from app.lab.report import payload_cells, payload_conclusion, payload_results
 from app.lab.runner import run_lab_experiment
@@ -193,11 +194,11 @@ TOOL_SCHEMAS = [
                 "games": {"type": "integer", "default": 2000},
                 "strategy_a": {
                     "type": ["string", "object"],
-                    "description": "Preset name, user:<id> this trainer owns, or a StrategySpec overlay. Not printed look-N."
+                    "description": "Override: preset name, user:<id> this trainer owns, or a StrategySpec overlay. Omit to use the deck's default strategy. Not printed look-N."
                 },
                 "strategy_b": {
                     "type": ["string", "object"],
-                    "description": "Preset name, owned user strategy id, or StrategySpec overlay.",
+                    "description": "Override: preset name, owned user strategy id, or StrategySpec overlay. Omit to use the deck's default strategy.",
                 },
                 "question": {"type": "string"},
                 "queries": {"type": "array"},
@@ -944,8 +945,8 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
                 _cards(deck_a),
                 _cards(deck_b),
                 rules,
-                resolve_strategy_spec(args.get("strategy_a") or "thrifty", _VIEWER.get()),
-                resolve_strategy_spec(args.get("strategy_b") or "shock", _VIEWER.get()),
+                resolve_deck_strategy(args.get("strategy_a"), deck_a, _VIEWER.get()),
+                resolve_deck_strategy(args.get("strategy_b"), deck_b, _VIEWER.get()),
                 card_overlay=overlay,
                 card_overlay_a=overlay_a,
                 card_overlay_b=overlay_b,
@@ -975,8 +976,8 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             _cards(deck_a),
             _cards(deck_b),
             rules,
-            resolve_strategy_spec("balanced", _VIEWER.get()),
-            resolve_strategy_spec("control", _VIEWER.get()),
+            resolve_deck_strategy(args.get("strategy_a"), deck_a, _VIEWER.get()),
+            resolve_deck_strategy(args.get("strategy_b"), deck_b, _VIEWER.get()),
             games=int(args.get("games") or 240),
         )
         return rec

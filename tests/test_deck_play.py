@@ -1,0 +1,208 @@
+from app.config import ADMIN_EMAIL, ADMIN_PASSWORD
+from app.engine.deck_play import (
+    default_strategy_id_for,
+    strategies_for_deck,
+    shipped_strategy_names_for,
+)
+from app.main import app
+from fastapi.testclient import TestClient
+
+
+SEED_A = {
+    "id": "seed-a",
+    "cards": [{"name": "Dondozo"}, {"name": "Starly"}, {"name": "Staravia"}, {"name": "Staraptor"}, {"name": "Orthworm"}],
+}
+SEED_B = {
+    "id": "seed-b",
+    "cards": [{"name": "Spheal"}, {"name": "Sealeo"}, {"name": "Walrein"}, {"name": "Pikachu"}, {"name": "Electrike"}],
+}
+
+
+def _client(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.db.DB_PATH", tmp_path / "app.db")
+
+    async def _noop():
+        return None
+
+    monkeypatch.setattr("app.main.start_cursor_runtime", _noop)
+    monkeypatch.setattr("app.main.stop_cursor_runtime", _noop)
+    return TestClient(app)
+
+
+def test_seed_decks_carry_their_own_strategies():
+    assert shipped_strategy_names_for(SEED_A) == ["thrifty"]
+    assert default_strategy_id_for(SEED_A) == "thrifty"
+    assert shipped_strategy_names_for(SEED_B) == ["shock", "nuzzle", "control"]
+    assert default_strategy_id_for({"id": "seed-c60"}) == "party"
+    assert shipped_strategy_names_for({"id": "seed-c60"}) == ["party"]
+    assert shipped_strategy_names_for({"id": "seed-f"}) == ["carnival"]
+    assert default_strategy_id_for({"id": "seed-g"}) == "g"
+    assert default_strategy_id_for({"id": "seed-kecleon"}) == "kecleon"
+
+
+def test_strategy_view_shows_combos_and_preferences_from_the_list():
+    plays = strategies_for_deck(SEED_A)
+    assert plays[0]["id"] == "thrifty"
+    assert plays[0]["default"] is True
+    combo_ids = {row["id"] for row in plays[0]["combos"]}
+    assert "cmb_dondozo_hydro" in combo_ids
+    assert "cmb_staraptor_line" in combo_ids
+    prefs = {row["id"]: row["value"] for row in plays[0]["preferences"]}
+    assert "prefer_damage" in prefs
+    assert prefs["prefer_damage"] > 0
+    hydro = next(row for row in plays[0]["combos"] if row["id"] == "cmb_dondozo_hydro")
+    assert hydro["cards"] == ["Dondozo"]
+
+
+def test_shock_combos_drop_cards_missing_from_the_list():
+    plays = strategies_for_deck({"id": "seed-b", "cards": [{"name": "Pikachu"}]})
+    shock = next(row for row in plays if row["id"] == "shock")
+    titles = {row["title"] for row in shock["combos"]}
+    assert "Walrein line" not in titles
+    assert "Pikachu chip" in titles
+
+
+def test_custom_deck_matches_library_hooks_or_balanced():
+    cubone = {"id": "deck-cubone", "cards": [{"name": "Cubone"}]}
+    assert shipped_strategy_names_for(cubone) == ["balanced"]
+    partyish = {"id": "deck-party", "cards": [{"name": "Clefairy"}, {"name": "Mewtwo ex"}]}
+    assert "party" in shipped_strategy_names_for(partyish)
+    copied_b = {
+        "id": "deck-copy-b",
+        "cards": [{"name": name} for name in ("Pikachu", "Electrike", "Spheal", "Sealeo", "Walrein", "Plusle", "Roselia")],
+    }
+    assert shipped_strategy_names_for(copied_b)[0] == "shock"
+    copied_g = {
+        "id": "deck-copy-g",
+        "cards": [{"name": name} for name in ("Clefairy", "Ledyba", "Ledian", "Starly", "Staravia", "Staraptor", "Munkidori")],
+    }
+    assert shipped_strategy_names_for(copied_g)[0] == "g"
+    assert shipped_strategy_names_for({"id": "seed-e"})[0] == "shock"
+
+
+def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        decks = {row["id"]: row for row in client.get("/api/decks").json()}
+        seed_a = decks["seed-a"]
+        seed_b = decks["seed-b"]
+        assert seed_a["default_strategy_id"] == "thrifty"
+        assert [row["id"] for row in seed_a["strategies"]] == ["thrifty"]
+        assert [row["id"] for row in seed_b["strategies"][:3]] == ["shock", "nuzzle", "control"]
+        assert seed_b["strategies"][0]["combos"]
+        assert seed_b["strategies"][0]["preferences"]
+        copied_c60 = client.post(
+            "/api/decks",
+            json={"name": "Copied C60", "cards": decks["seed-c60"]["cards"]},
+        ).json()
+        copied_h = client.post(
+            "/api/decks",
+            json={"name": "Copied H", "cards": decks["seed-h"]["cards"]},
+        ).json()
+        copied_doll = client.post(
+            "/api/decks",
+            json={"name": "Copied Doll", "cards": decks["seed-doll"]["cards"]},
+        ).json()
+        assert copied_c60["default_strategy_id"] == "party"
+        assert copied_h["default_strategy_id"] == "nuzzle"
+        assert copied_doll["default_strategy_id"] == "doll"
+        cut_h = list(decks["seed-h"]["cards"])
+        cut_h.pop()
+        cut = client.post("/api/decks", json={"name": "Cut H", "cards": cut_h}).json()
+        assert cut["default_strategy_id"] == "nuzzle"
+        edited_h = list(decks["seed-h"]["cards"])[:-20] + [{"name": "Cubone"}] * 20
+        edited_h_deck = client.post("/api/decks", json={"name": "Edited H", "cards": edited_h}).json()
+        assert edited_h_deck["default_strategy_id"] == "nuzzle"
+        edited_doll = list(decks["seed-doll"]["cards"])[:-20] + [{"name": "Cubone"}] * 20
+        edited_doll_deck = client.post("/api/decks", json={"name": "Edited Doll", "cards": edited_doll}).json()
+        assert edited_doll_deck["default_strategy_id"] == "doll"
+        fetched = client.get("/api/decks/seed-b").json()
+        assert fetched["default_strategy_id"] == "shock"
+        doll = client.get("/api/decks/seed-doll").json()
+        doll_cards = {card for combo in doll["strategies"][0]["combos"] for card in combo["cards"]}
+        assert "Robo Substitute Team Flare Gear" in doll_cards
+        doll_wall = next(combo for combo in doll["strategies"][0]["combos"] if combo["id"] == "cmb_doll_wall")
+        assert "Cleffa" not in doll_wall["preference"]
+        locked_doll = client.post(
+            "/api/strategies",
+            json={
+                "name": "doll lock",
+                "deck_id": "seed-doll",
+                "spec": {"name": "doll", "prefer_damage": 0.2},
+            },
+        )
+        assert locked_doll.status_code == 200, locked_doll.text
+        doll_after = client.get("/api/decks/seed-doll").json()
+        saved = next(row for row in doll_after["strategies"] if row["id"] == locked_doll.json()["id"])
+        saved_ids = {combo["id"] for combo in saved["combos"]}
+        assert "cmb_doll_wall" in saved_ids
+        legacy = client.post(
+            "/api/strategies",
+            json={"name": "admin overlay", "spec": {"name": "thrifty", "prefer_damage": 0.41}},
+        )
+        assert legacy.status_code == 200, legacy.text
+        seed_a_after = client.get("/api/decks/seed-a").json()
+        assert any(row["id"] == legacy.json()["id"] for row in seed_a_after["strategies"])
+        sim = client.post(
+            "/api/simulate",
+            json={"deck_a_id": "seed-a", "deck_b_id": "seed-b", "games": 2, "seed": 1},
+        )
+        assert sim.status_code == 200, sim.text
+        assert sim.json()["strategies"]["a"]["name"] == "thrifty"
+        assert sim.json()["strategies"]["b"]["name"] == "shock"
+        override = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_b": "nuzzle",
+            },
+        )
+        assert override.status_code == 200, override.text
+        assert override.json()["strategies"]["b"]["name"] == "nuzzle"
+
+
+def test_locked_strategy_binds_to_the_cell_deck(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-play@example.com", "password": "play"})
+        deck_a = client.post("/api/decks", json={"name": "Play A", "cards": [{"name": "Cubone"}]}).json()
+        deck_b = client.post("/api/decks", json={"name": "Play B", "cards": [{"name": "Cubone"}]}).json()
+        assert deck_a["default_strategy_id"] == "balanced"
+        created = client.post(
+            "/api/lab/experiments",
+            json={
+                "question": "bind lock",
+                "games": 2,
+                "seed": 3,
+                "cells": [
+                    {
+                        "id": "bind-run",
+                        "title": "saved play",
+                        "deck_a_id": deck_a["id"],
+                        "deck_b_id": deck_b["id"],
+                        "strategy_b": {"name": "balanced", "prefer_damage": 0.22},
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 200, created.text
+        exp_id = created.json()["id"]
+        locked = client.post(f"/api/lab/experiments/{exp_id}/lock", json={"cell_id": "bind-run"})
+        assert locked.status_code == 200, locked.text
+        sid = locked.json()["strategy"]["id"]
+        assert locked.json()["strategy"]["deck_id"] == deck_b["id"]
+        refreshed_b = client.get(f"/api/decks/{deck_b['id']}").json()
+        refreshed_a = client.get(f"/api/decks/{deck_a['id']}").json()
+        assert any(row["id"] == sid for row in refreshed_b["strategies"])
+        assert not any(row["id"] == sid for row in refreshed_a["strategies"])
+        unbound = client.post(
+            "/api/strategies",
+            json={"name": "legacy overlay", "spec": {"name": "balanced", "prefer_damage": 0.31}},
+        )
+        assert unbound.status_code == 200, unbound.text
+        legacy_id = unbound.json()["id"]
+        custom = client.get(f"/api/decks/{deck_a['id']}").json()
+        assert any(row["id"] == legacy_id for row in custom["strategies"])

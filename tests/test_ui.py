@@ -38,6 +38,8 @@ REQUIRED_IDS = [
     "deckB",
     "stratA",
     "stratB",
+    "planA",
+    "planB",
     "games",
     "simQuestion",
     "runSim",
@@ -180,8 +182,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-10"' in html
-    assert 'src="/static/app.js?v=pad-10"' in html
+    assert 'href="/static/styles.css?v=pad-17"' in html
+    assert 'src="/static/app.js?v=pad-17"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -295,8 +297,18 @@ def test_app_js_keeps_simulator_contracts():
     assert "function resetArenaResult" in js
     assert "function bindReplay" in js
     assert "p_at_least_one" in js
-    assert "thrifty" in js
-    assert "shock" in js
+    assert "function fillFight" in js
+    assert "lastFightDeck" in js
+    assert "deck.strategies" in js or "deckStrategies" in js
+    assert "default_strategy_id" in js
+    assert "Preferences" in js
+    assert "Combos" in js
+    assert "planA" in js
+    assert "planB" in js
+    assert "deck default" in js
+    trades = js[js.index('$("#runTrades")') : js.index('$("#runTrades")') + 700]
+    assert "strategy_a" in trades
+    assert "strategy_b" in trades
     assert "Standard 30 cards, 2 of a name" in js
     assert "Standard 60 cards, 4 of a name" in js
     assert "30 Cards 4 of a name" in js
