@@ -1295,7 +1295,7 @@ async function saveSetPlan(deck) {
     spec[input.dataset.planPref] = Math.max(0, Math.min(1, Number(input.value) / 100));
   });
   const payload = { name, spec, deck_id: deck.id };
-  if (current.source === "user" && current.id) payload.id = current.id;
+  if (current.source === "user" && current.id && current.deck_id === deck.id) payload.id = current.id;
   try {
     const saved = await api("/api/strategies", {
       method: "POST",
@@ -3305,7 +3305,7 @@ function resultPlanHtml(rec, side) {
     : "";
   return `
     <div class="result-plan">
-      <b>${side.toUpperCase()}: ${esc(plan?.name || spec.name || side.toUpperCase())}</b>
+      <b>${side.toUpperCase()}: ${esc(plan?.name || rec.strategy_labels?.[side] || spec.name || side.toUpperCase())}</b>
       ${combos.length ? `<p class="tiny">${esc(combos.join(" · "))}</p>` : ""}
       ${writeup}
     </div>`;
@@ -3881,6 +3881,9 @@ function fightDecksPlayable(deckAId, deckBId) {
 }
 
 function fightInCurrentRule(item) {
+  const da = (state.decks || []).find((d) => d.id === item.deck_a_id);
+  const db = (state.decks || []).find((d) => d.id === item.deck_b_id);
+  if (!da || !db) return true;
   const ids = new Set(decksMatchingRule(currentRule()).map((d) => d.id));
   return ids.has(item.deck_a_id) && ids.has(item.deck_b_id);
 }
@@ -4213,10 +4216,28 @@ function stratLabel(spec) {
   return spec.name || "";
 }
 
-function attemptSetupHtml(input) {
+function deckDefaultPlanName(deckId) {
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  const plan = deckStrategies(deck).find((s) => s.default) || deckStrategies(deck)[0];
+  return plan?.name || "";
+}
+
+function attemptPlanName(input, attempt, side) {
+  const labeled = attempt?.strategy_labels?.[side];
+  if (labeled) return labeled;
+  const raw = input?.[`strategy_${side}`];
+  if (raw) {
+    const deck = (state.decks || []).find((d) => d.id === input?.[`deck_${side}_id`]);
+    const plan = matchDeckPlan(deck, typeof raw === "string" ? raw : null, typeof raw === "object" ? raw : null);
+    return plan?.name || stratLabel(raw);
+  }
+  return deckDefaultPlanName(input?.[`deck_${side}_id`]) || "deck default";
+}
+
+function attemptSetupHtml(input, attempt) {
   if (!input) return "";
-  const sa = stratLabel(input.strategy_a) || "deck default";
-  const sb = stratLabel(input.strategy_b) || "deck default";
+  const sa = attemptPlanName(input, attempt, "a");
+  const sb = attemptPlanName(input, attempt, "b");
   const bits = [`A ${esc(sa)} vs B ${esc(sb)}`];
   if (input.patch_a || input.patch_b) bits.push("deck patch");
   if (input.card_overlay || input.card_overlay_a || input.card_overlay_b) bits.push("card overlay");
@@ -4244,7 +4265,7 @@ function attemptReportHtml(attempt, seed, games, exp) {
     ${bar}
     ${insights ? `<p><b>What we learned</b></p>${insights}` : ""}
     ${queries}
-    ${attemptSetupHtml(attempt.input)}
+    ${attemptSetupHtml(attempt.input, attempt)}
     ${lockBtn}
   </div>`;
 }

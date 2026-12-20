@@ -7,7 +7,7 @@ from app.db import save_lab_experiment
 from app.engine.models import Card, FamilyRules, default_family_rules
 from app.engine.overlay import OverlayError
 from app.engine.montecarlo import query_key, run_simulation
-from app.engine.deck_play import resolve_deck_strategy
+from app.engine.deck_play import resolve_deck_strategy, strategy_label_for
 from app.lab.patches import apply_deck_patch
 from app.lab.report import cells_from_attempts, insights_list, input_fingerprint
 
@@ -90,6 +90,10 @@ def run_lab_experiment(
                 "title": cell.get("title") or cell_id,
                 "strategy_a": strat_a.to_dict(),
                 "strategy_b": strat_b.to_dict(),
+                "strategy_labels": {
+                    "a": strategy_label_for(deck_a, viewer, cell.get("strategy_a"), strat_a.to_dict()),
+                    "b": strategy_label_for(deck_b, viewer, cell.get("strategy_b"), strat_b.to_dict()),
+                },
                 "win_rate_a": results["win_rate_a"],
                 "win_rate_b": results["win_rate_b"],
                 "tie_rate": results["tie_rate"],

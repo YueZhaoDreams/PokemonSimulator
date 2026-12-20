@@ -294,6 +294,45 @@ def test_locked_strategy_binds_to_the_cell_deck(tmp_path, monkeypatch):
         assert any(row["id"] == legacy_id for row in custom["strategies"])
 
 
+def test_lab_run_names_the_saved_deck_default(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-lab-default@example.com", "password": "play"})
+        deck_a = client.post("/api/decks", json={"name": "Lab A", "cards": [{"name": "Cubone"}]}).json()
+        deck_b = client.post("/api/decks", json={"name": "Lab B", "cards": [{"name": "Cubone"}]}).json()
+        saved = client.post(
+            "/api/strategies",
+            json={"name": "Lab B saved", "deck_id": deck_b["id"], "spec": {"name": "balanced", "prefer_damage": 0.27}},
+        )
+        assert saved.status_code == 200, saved.text
+        pinned = client.post(
+            f"/api/decks/{deck_b['id']}/default-strategy",
+            json={"strategy_id": saved.json()["id"]},
+        )
+        assert pinned.status_code == 200, pinned.text
+        created = client.post(
+            "/api/lab/experiments",
+            json={
+                "question": "use saved default",
+                "games": 2,
+                "seed": 3,
+                "cells": [
+                    {
+                        "id": "default-run",
+                        "title": "saved default",
+                        "deck_a_id": deck_a["id"],
+                        "deck_b_id": deck_b["id"],
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 200, created.text
+        ran = client.post(f"/api/lab/experiments/{created.json()['id']}/run", json={})
+        assert ran.status_code == 200, ran.text
+        attempt = ran.json()["attempts"][0]
+        assert attempt["strategy_labels"]["b"] == "Lab B saved"
+        assert "strategy_b" not in (attempt.get("input") or {})
+
+
 def test_old_saved_default_still_loads_after_many_newer_plans(tmp_path, monkeypatch):
     with _client(tmp_path, monkeypatch) as client:
         client.post("/api/auth/register", json={"email": "kid-many@example.com", "password": "play"})

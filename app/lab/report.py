@@ -199,6 +199,7 @@ def attach_report(exp: dict | None) -> dict | None:
                 "queries": row.get("queries") or {},
                 "insights": insights if isinstance(insights, list) else [],
                 "decks": row.get("decks"),
+                "strategy_labels": row.get("strategy_labels"),
             }
         )
     out = dict(exp)
