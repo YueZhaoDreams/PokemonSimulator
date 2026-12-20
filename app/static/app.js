@@ -1405,6 +1405,7 @@ function swapFightSides() {
   fillFight();
   if (stratB && $("#stratA") && [...$("#stratA").options].some((o) => o.value === stratB)) $("#stratA").value = stratB;
   if (stratA && $("#stratB") && [...$("#stratB").options].some((o) => o.value === stratA)) $("#stratB").value = stratA;
+  rememberFight();
   resetArenaResult();
   paintArena();
 }

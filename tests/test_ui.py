@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-49"' in html
-    assert 'src="/static/app.js?v=pad-49"' in html
+    assert 'href="/static/styles.css?v=pad-50"' in html
+    assert 'src="/static/app.js?v=pad-50"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -345,6 +345,8 @@ def test_app_js_keeps_simulator_contracts():
     assert "function attemptPlanName" in js
     assert "if (!da || !db) return true;" in js
     assert "function swapFightSides" in js
+    swap = js[js.index("function swapFightSides") : js.index("function recalledFight")]
+    assert "rememberFight()" in swap
     assert "In these combos" in js
     assert "function setHoldLabel" in js
     assert "list ${index}" in js
