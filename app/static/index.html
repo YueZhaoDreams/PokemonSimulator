@@ -9,7 +9,7 @@
   <title>Family Pokémon Cup</title>
   <link rel="manifest" href="/static/manifest.json" />
   <link rel="icon" href="/static/icon.svg" />
-  <link rel="stylesheet" href="/static/styles.css?v=pad-17" />
+  <link rel="stylesheet" href="/static/styles.css?v=pad-39" />
 </head>
 <body>
   <a class="skip" href="#main">Skip to the arena</a>
@@ -69,20 +69,23 @@
   <main id="main" class="wrap">
     <section id="view-decks" class="hidden">
       <h2 class="screen-title">Card sets</h2>
-      <p class="lede">Sets for your rule. Change the rule in settings — keep at least one.</p>
+      <p class="lede">Sets for your rule. Each list carries its own strategies, combos, and preferences. Change the rule in settings — keep at least one.</p>
       <div class="panel">
         <div class="row">
           <div class="grow"><label for="viewSet">Set</label><select id="viewSet"></select></div>
           <button id="openAddCard" type="button">Add a card</button>
         </div>
-      </div>
-      <div id="userPanel" class="panel hidden">
-        <h3>Registered trainers</h3>
-        <p class="tiny">Admin can see every email that signed up. Seed sets stay on this account.</p>
-        <div id="userList"></div>
+        <label for="setRosterSearch">Find a set</label>
+        <input id="setRosterSearch" type="search" placeholder="Clefairy, demolish, Kecleon…" autocomplete="off" />
+        <div id="setRoster" class="set-roster" role="listbox" aria-label="Sets for this rule"></div>
       </div>
       <div id="deckList"></div>
       <div id="archiveList"></div>
+      <details id="userPanel" class="panel hidden">
+        <summary>Registered trainers</summary>
+        <p class="tiny">Admin can see every email that signed up. Seed sets stay on this account.</p>
+        <div id="userList"></div>
+      </details>
     </section>
 
     <section id="view-cards">
@@ -167,6 +170,8 @@
                 <p id="findHint" class="tiny">Search or scan. A photo of several cards starts a new set.</p>
                 <div id="addHits" class="search-hits" hidden></div>
               </div>
+              <label for="ownedSearch">Find a card you own</label>
+              <input id="ownedSearch" type="search" placeholder="Pikachu, Nest Ball, Water Energy…" autocomplete="off" />
               <div id="ownedGrid" class="grid"></div>
             </div>
         </div>
@@ -175,7 +180,7 @@
 
     <section id="view-fight" class="hidden">
       <h2 class="screen-title">Fight</h2>
-      <p class="lede">Two household sets, two strategies, then thousands of honest games — or watch one live.</p>
+      <p class="lede">Each set brings its own strategies, combos, and preferences. Pick both sides, then run thousands of honest games — or watch one live.</p>
       <div class="arena" id="arenaStage">
         <div class="corner" data-side="a">
           <div class="trainer-flag">A</div>
@@ -183,6 +188,7 @@
             <img id="faceA" alt="" />
           </div>
           <div id="nameA" class="ace-name">Deck A</div>
+          <div id="planNameA" class="tiny ace-plan"></div>
           <div id="mixA" class="type-mix"></div>
           <div class="prize-row" id="prizesA" aria-label="Prizes for A">
             <i></i><i></i><i></i>
@@ -198,6 +204,7 @@
             <img id="faceB" alt="" />
           </div>
           <div id="nameB" class="ace-name">Deck B</div>
+          <div id="planNameB" class="tiny ace-plan"></div>
           <div id="mixB" class="type-mix"></div>
           <div class="prize-row" id="prizesB" aria-label="Prizes for B">
             <i></i><i></i><i></i>
@@ -205,6 +212,8 @@
         </div>
       </div>
       <div class="panel">
+        <label for="fightSetSearch">Find a set</label>
+        <input id="fightSetSearch" type="search" placeholder="Clefairy, demolish, Kecleon…" autocomplete="off" />
         <div class="row">
           <div class="grow"><label for="deckA">Deck A</label><select id="deckA"></select></div>
           <div class="grow"><label for="deckB">Deck B</label><select id="deckB"></select></div>
@@ -213,12 +222,12 @@
           <div class="grow">
             <label for="stratA">A strategy</label>
             <select id="stratA"></select>
-            <div id="planA" class="deck-plan"></div>
+            <div id="stratChipsA" class="plan-switch"></div>
           </div>
           <div class="grow">
             <label for="stratB">B strategy</label>
             <select id="stratB"></select>
-            <div id="planB" class="deck-plan"></div>
+            <div id="stratChipsB" class="plan-switch"></div>
           </div>
         </div>
         <p id="stratBlurb" class="tiny strat-blurb"></p>
@@ -232,11 +241,19 @@
           </div>
         </div>
         <label for="simQuestion">Question to track</label>
-        <input id="simQuestion" value="What is the win rate, and how often can Pikachu paralyze Dondozo?" />
-        <div class="row" style="margin-top:10px">
+        <input id="simQuestion" value="What is the win rate?" />
+        <div class="row fight-actions">
           <button id="runSim" type="button">Simulate</button>
           <button id="watchOne" class="secondary" type="button">Watch 1 game</button>
           <button id="runTrades" class="secondary" type="button">Win-win trades</button>
+          <button id="swapFight" class="ghost" type="button">Swap sides</button>
+        </div>
+        <p id="fightReadyHint" class="tiny fight-ready-hint" hidden></p>
+        <div id="fightReadyActions" class="row fight-ready-actions" hidden></div>
+        <p class="tiny">Win-win trades looks for card swaps that help both lists.</p>
+        <div class="row plan-row">
+          <div class="grow"><div id="planA" class="deck-plan"></div></div>
+          <div class="grow"><div id="planB" class="deck-plan"></div></div>
         </div>
       </div>
       <div id="simOut" aria-live="polite"></div>
@@ -245,8 +262,18 @@
     <section id="view-lab" class="hidden">
       <h2 class="screen-title">Simulation lab</h2>
       <p>Each question is a report: the current conclusion, then every run you tried. Fight matchups land here too. If Combo Cub got it wrong, ask it to try another run on the same question.</p>
-      <div id="labList"></div>
+      <div class="panel lab-filters">
+        <label for="labSearch">Find a report</label>
+        <input id="labSearch" placeholder="Set, strategy, or question…" autocomplete="off" />
+        <div class="plan-switch" id="labKindSwitch">
+          <button type="button" data-lab-kind-filter="all" aria-pressed="true">All</button>
+          <button type="button" class="secondary" data-lab-kind-filter="fight" aria-pressed="false">Fights</button>
+          <button type="button" class="secondary" data-lab-kind-filter="question" aria-pressed="false">Questions</button>
+          <button type="button" id="labThisRule" data-lab-rule-filter="this" aria-pressed="true">This rule</button>
+        </div>
+      </div>
       <div id="labDetail" aria-live="polite"></div>
+      <div id="labList"></div>
       <div id="labSims"></div>
     </section>
   </main>
@@ -345,6 +372,6 @@
   <button id="cubLauncher" type="button" aria-expanded="false" aria-controls="agentPanel" title="Combo Cub">
     <img src="/static/cub.png" alt="Combo Cub" />
   </button>
-  <script src="/static/app.js?v=pad-17"></script>
+  <script src="/static/app.js?v=pad-39"></script>
 </body>
 </html>

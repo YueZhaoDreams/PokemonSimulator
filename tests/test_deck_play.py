@@ -60,6 +60,17 @@ def test_shock_combos_drop_cards_missing_from_the_list():
     titles = {row["title"] for row in shock["combos"]}
     assert "Walrein line" not in titles
     assert "Pikachu chip" in titles
+    chip = next(row for row in shock["combos"] if row["title"] == "Pikachu chip")
+    assert chip["cards"] == ["Pikachu"]
+    assert chip["missing"] == ["Electrike"]
+
+
+def test_partial_combo_lists_the_missing_partner():
+    plays = strategies_for_deck({"id": "seed-g", "cards": [{"name": "Ledyba"}, {"name": "Clefairy"}]})
+    plan = next(row for row in plays if row["id"] == "g")
+    ledian = next(row for row in plan["combos"] if row["id"] == "cmb_ledian_pattern")
+    assert ledian["cards"] == ["Ledyba"]
+    assert ledian["missing"] == ["Ledian"]
 
 
 def test_custom_deck_matches_library_hooks_or_balanced():
@@ -151,6 +162,12 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         assert sim.status_code == 200, sim.text
         assert sim.json()["strategies"]["a"]["name"] == "thrifty"
         assert sim.json()["strategies"]["b"]["name"] == "shock"
+        listed = client.get("/api/simulations").json()
+        latest = next(row for row in listed if row["id"] == sim.json()["id"])
+        assert latest["strategy_a"] == "thrifty"
+        assert latest["strategy_b"] == "shock"
+        assert latest["deck_a"]
+        assert latest["deck_b"]
         override = client.post(
             "/api/simulate",
             json={
@@ -163,6 +180,44 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         )
         assert override.status_code == 200, override.text
         assert override.json()["strategies"]["b"]["name"] == "nuzzle"
+        saved = client.post(
+            "/api/strategies",
+            json={
+                "name": "Set A · thrifty tweak",
+                "deck_id": "seed-a",
+                "spec": {"name": "thrifty", "prefer_damage": 0.41, "prefer_status": 0.22},
+            },
+        )
+        assert saved.status_code == 200, saved.text
+        seed_a_plan = client.get("/api/decks/seed-a").json()
+        row = next(item for item in seed_a_plan["strategies"] if item["id"] == saved.json()["id"])
+        assert row["name"] == "Set A · thrifty tweak"
+        assert row["source"] == "user"
+        damage = next(pref for pref in row["preferences"] if pref["id"] == "prefer_damage")
+        assert damage["value"] == 0.41
+        seed_b_plan = client.get("/api/decks/seed-b").json()
+        assert all(item["id"] != saved.json()["id"] for item in seed_b_plan["strategies"])
+        made_default = client.post(
+            "/api/decks/seed-a/default-strategy",
+            json={"strategy_id": saved.json()["id"]},
+        )
+        assert made_default.status_code == 200, made_default.text
+        assert made_default.json()["default_strategy_id"] == saved.json()["id"]
+        default_sim = client.post(
+            "/api/simulate",
+            json={"deck_a_id": "seed-a", "deck_b_id": "seed-b", "games": 2, "seed": 1},
+        )
+        assert default_sim.status_code == 200, default_sim.text
+        assert default_sim.json()["strategies"]["a"]["prefer_damage"] == 0.41
+        listed_ids = client.get("/api/simulations").json()
+        latest_ids = next(row for row in listed_ids if row["id"] == default_sim.json()["id"])
+        assert latest_ids["deck_a_id"] == "seed-a"
+        assert latest_ids["deck_b_id"] == "seed-b"
+        deleted = client.delete(f"/api/strategies/{saved.json()['id']}")
+        assert deleted.status_code == 200, deleted.text
+        seed_a_cleared = client.get("/api/decks/seed-a").json()
+        assert seed_a_cleared["default_strategy_id"] == "thrifty"
+        assert all(item["id"] != saved.json()["id"] for item in seed_a_cleared["strategies"])
 
 
 def test_locked_strategy_binds_to_the_cell_deck(tmp_path, monkeypatch):

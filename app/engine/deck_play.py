@@ -343,6 +343,27 @@ def _present(cards: list[str], names: set[str]) -> list[str]:
     return [name for name in cards if name in names]
 
 
+def _missing(cards: list[str], names: set[str]) -> list[str]:
+    return [name for name in cards if name not in names]
+
+
+def _combo_row(raw: dict[str, Any], names: set[str]) -> dict[str, Any] | None:
+    wanted = [str(name) for name in (raw.get("cards") or [])]
+    cards = _present(wanted, names)
+    if not cards:
+        return None
+    row: dict[str, Any] = {
+        "id": raw["id"],
+        "title": raw["title"],
+        "cards": cards,
+        "preference": raw.get("preference") or "",
+    }
+    missing = _missing(wanted, names)
+    if missing:
+        row["missing"] = missing
+    return row
+
+
 def preferences_from_spec(spec: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for key, label in PREFERENCE_KEYS:
@@ -360,17 +381,9 @@ def combos_for_strategy(strategy_name: str, deck: dict | None) -> list[dict[str,
     names = _card_names(deck)
     out: list[dict[str, Any]] = []
     for raw in SHIPPED_COMBOS.get(strategy_name, ()):
-        cards = _present(list(raw.get("cards") or []), names)
-        if not cards:
-            continue
-        out.append(
-            {
-                "id": raw["id"],
-                "title": raw["title"],
-                "cards": cards,
-                "preference": raw.get("preference") or "",
-            }
-        )
+        row = _combo_row(raw, names)
+        if row:
+            out.append(row)
     spec = STRATEGY_LIBRARY.get(strategy_name)
     if spec:
         keep = _present(list(spec.protect), names)
@@ -427,17 +440,9 @@ def _user_combos(spec: dict[str, Any], deck: dict | None) -> list[dict[str, Any]
     library_name = spec.get("name") if spec.get("name") in SHIPPED_COMBOS else None
     if library_name:
         for raw in SHIPPED_COMBOS[library_name]:
-            cards = _present(list(raw.get("cards") or []), names)
-            if not cards:
-                continue
-            out.append(
-                {
-                    "id": raw["id"],
-                    "title": raw["title"],
-                    "cards": cards,
-                    "preference": raw.get("preference") or "",
-                }
-            )
+            row = _combo_row(raw, names)
+            if row:
+                out.append(row)
     keep = _present([str(n) for n in (spec.get("protect") or [])], names)
     if keep:
         out.append(
@@ -562,7 +567,9 @@ def resolve_deck_strategy(value: object, deck: dict | None, viewer: dict | None 
     from app.lab.owned import resolve_strategy_spec
 
     if value in (None, ""):
-        return resolve_strategy_spec(default_strategy_id_for(deck), viewer)
+        attached = attach_deck_play(deck, viewer) if deck else None
+        chosen = (attached or {}).get("default_strategy_id") or default_strategy_id_for(deck)
+        return resolve_strategy_spec(chosen, viewer)
     return resolve_strategy_spec(value, viewer)
 
 
@@ -570,7 +577,17 @@ def attach_deck_play(deck: dict | None, viewer: dict | None = None) -> dict | No
     if not deck:
         return deck
     out = dict(deck)
+    stored = str(out.get("default_strategy_id") or "").strip()
     plays = strategies_for_deck(out, viewer)
+    match = None
+    if stored:
+        match = next((row for row in plays if row.get("id") == stored or row.get("name") == stored), None)
+    if match:
+        for row in plays:
+            row["default"] = row.get("id") == match.get("id")
+        out["strategies"] = plays
+        out["default_strategy_id"] = match["id"]
+        return out
     out["strategies"] = plays
     out["default_strategy_id"] = next((row["id"] for row in plays if row.get("default")), default_strategy_id_for(out))
     return out

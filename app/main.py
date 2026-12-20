@@ -37,6 +37,7 @@ from app.db import (
     create_scan_job,
     create_user,
     delete_deck,
+    delete_user_strategy,
     delete_session,
     finish_scan_job,
     get_deck,
@@ -61,6 +62,7 @@ from app.db import (
     save_rules,
     save_simulation,
     save_user_strategy,
+    set_deck_default_strategy,
     user_from_session,
 )
 from app.engine.models import (
@@ -81,7 +83,7 @@ from app.engine.fate.search import resolve_pool, search as search_fate
 from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
-from app.engine.deck_play import attach_deck_play, resolve_deck_strategy
+from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategies_for_deck
 from app.lab.owned import listed_strategies_for, lock_lab_cell, user_strategy_option_id
 from app.engine.trades import suggest_trades
 from app.lab.report import payload_cells, payload_conclusion, payload_results
@@ -364,6 +366,22 @@ def api_update_deck(deck_id: str, payload: dict, user: dict = Depends(require_us
         ),
         user,
     )
+
+
+@app.post("/api/decks/{deck_id}/default-strategy")
+def api_set_deck_default_strategy(deck_id: str, payload: dict, user: dict = Depends(require_user)) -> dict:
+    existing = get_deck(deck_id)
+    if not _can_use_deck(user, existing):
+        raise HTTPException(404, "Deck not found")
+    strategy_id = str(payload.get("strategy_id") or "").strip()
+    if not strategy_id:
+        raise HTTPException(400, "strategy_id required")
+    plays = strategies_for_deck(existing, user)
+    match = next((row for row in plays if row.get("id") == strategy_id or row.get("name") == strategy_id), None)
+    if not match:
+        raise HTTPException(400, "That strategy is not on this set")
+    saved = set_deck_default_strategy(deck_id, match["id"])
+    return attach_deck_play(saved, user)
 
 
 @app.delete("/api/decks/{deck_id}")
@@ -952,6 +970,15 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
         "source": "user",
         "deck_id": saved.get("deck_id"),
     }
+
+
+@app.delete("/api/strategies/{strategy_id:path}")
+def api_delete_strategy(strategy_id: str, user: dict = Depends(require_user)) -> dict:
+    if not str(strategy_id).startswith("user:"):
+        raise HTTPException(400, "Only a saved plan can be deleted")
+    if not delete_user_strategy(user["id"], strategy_id):
+        raise HTTPException(404, "Saved plan not found")
+    return {"ok": True}
 
 
 @app.post("/api/lab/experiments/{exp_id}/lock")

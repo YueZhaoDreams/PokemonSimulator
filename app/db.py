@@ -39,7 +39,8 @@ CREATE TABLE IF NOT EXISTS decks (
     cards_json TEXT NOT NULL,
     created_at TEXT NOT NULL,
     owner_id TEXT,
-    rules_json TEXT
+    rules_json TEXT,
+    default_strategy_id TEXT
 );
 CREATE TABLE IF NOT EXISTS chats (
     id TEXT PRIMARY KEY,
@@ -131,6 +132,7 @@ def init_db() -> None:
         admin_id = _ensure_admin(conn)
         _upsert_seed_decks(conn, owner_id=admin_id)
         _ensure_archived_column(conn)
+        _ensure_deck_default_strategy_column(conn)
         _ensure_user_rule_column(conn)
         conn.execute(
             "UPDATE decks SET owner_id=? WHERE owner_id IS NULL OR owner_id=''",
@@ -328,6 +330,12 @@ def _ensure_archived_column(conn: sqlite3.Connection) -> None:
     for row in rows:
         archived = 1 if deck_archived_for_presets(_presets_for_archive(row)) else 0
         conn.execute("UPDATE decks SET archived=? WHERE id=?", (archived, row["id"]))
+
+
+def _ensure_deck_default_strategy_column(conn: sqlite3.Connection) -> None:
+    cols = {row[1] for row in conn.execute("PRAGMA table_info(decks)")}
+    if "default_strategy_id" not in cols:
+        conn.execute("ALTER TABLE decks ADD COLUMN default_strategy_id TEXT")
 
 
 def _ensure_scan_jobs(conn: sqlite3.Connection) -> None:
@@ -582,13 +590,13 @@ def list_decks(owner_id: str | None = None) -> list[dict]:
     with connect() as conn:
         if owner_id:
             rows = conn.execute(
-                "SELECT id, name, source, cards_json, created_at, owner_id, rules_json, archived FROM decks "
+                "SELECT id, name, source, cards_json, created_at, owner_id, rules_json, archived, default_strategy_id FROM decks "
                 "WHERE owner_id=? ORDER BY created_at",
                 (owner_id,),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT id, name, source, cards_json, created_at, owner_id, rules_json, archived FROM decks ORDER BY created_at"
+                "SELECT id, name, source, cards_json, created_at, owner_id, rules_json, archived, default_strategy_id FROM decks ORDER BY created_at"
             ).fetchall()
     decks = []
     for row in rows:
@@ -620,6 +628,7 @@ def _deck_dict(row: sqlite3.Row, cards: list) -> dict:
         "rule_preset": rule_preset_summary(presets),
         "rule_presets": presets,
         "archived": _row_archived(row, presets),
+        "default_strategy_id": row["default_strategy_id"] if "default_strategy_id" in keys else None,
         "cards": _fill_deck_card_images(cards),
     }
 
@@ -714,6 +723,16 @@ def save_deck(
     return get_deck(deck_id)
 
 
+def set_deck_default_strategy(deck_id: str, strategy_id: str | None) -> dict | None:
+    stored = (strategy_id or "").strip() or None
+    with connect() as conn:
+        conn.execute(
+            "UPDATE decks SET default_strategy_id=? WHERE id=?",
+            (stored, deck_id),
+        )
+    return get_deck(deck_id)
+
+
 def delete_deck(deck_id: str) -> None:
     with connect() as conn:
         conn.execute("DELETE FROM decks WHERE id=?", (deck_id,))
@@ -728,7 +747,7 @@ def save_simulation(record: dict) -> dict:
     return record
 
 
-def list_simulations(limit: int = 30) -> list[dict]:
+def list_simulations(limit: int = 200) -> list[dict]:
     with connect() as conn:
         rows = conn.execute(
             "SELECT id, created_at, question, record_json FROM simulations ORDER BY created_at DESC LIMIT ?",
@@ -745,6 +764,12 @@ def list_simulations(limit: int = 30) -> list[dict]:
                 "win_rate_a": record.get("results", {}).get("win_rate_a"),
                 "games": record.get("method", {}).get("games"),
                 "learning": record.get("learning", {}).get("insights", [])[:3],
+                "deck_a": (record.get("decks") or {}).get("a", {}).get("name"),
+                "deck_b": (record.get("decks") or {}).get("b", {}).get("name"),
+                "deck_a_id": (record.get("decks") or {}).get("a", {}).get("id"),
+                "deck_b_id": (record.get("decks") or {}).get("b", {}).get("id"),
+                "strategy_a": (record.get("strategies") or {}).get("a", {}).get("name"),
+                "strategy_b": (record.get("strategies") or {}).get("b", {}).get("name"),
             }
         )
     return out
@@ -986,6 +1011,28 @@ def save_user_strategy(
     if not saved:
         raise RuntimeError("strategy was not saved")
     return saved
+
+
+def delete_user_strategy(owner_id: str, strategy_id: str) -> bool:
+    raw = (strategy_id or "").strip()
+    if raw.startswith("user:"):
+        raw = raw[5:]
+    if not owner_id or not raw:
+        return False
+    option_id = f"user:{raw}"
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT id, owner_id FROM user_strategies WHERE id=?",
+            (raw,),
+        ).fetchone()
+        if not row or row["owner_id"] != owner_id:
+            return False
+        conn.execute("DELETE FROM user_strategies WHERE id=?", (raw,))
+        conn.execute(
+            "UPDATE decks SET default_strategy_id=NULL WHERE default_strategy_id IN (?, ?)",
+            (raw, option_id),
+        )
+    return True
 
 
 def get_chat(chat_id: str) -> dict | None:
