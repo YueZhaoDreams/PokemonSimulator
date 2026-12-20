@@ -32,7 +32,7 @@ from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
 from app.engine.trades import suggest_trades
-from app.engine.deck_play import attach_deck_play, resolve_deck_strategy
+from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, resolve_strategy_spec, user_strategy_option_id
 from app.lab.report import payload_cells, payload_conclusion, payload_results
 from app.lab.runner import run_lab_experiment
@@ -961,6 +961,11 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
         record["strategy_ids"] = {
             "a": str(args.get("strategy_a") or attached_a.get("default_strategy_id") or ""),
             "b": str(args.get("strategy_b") or attached_b.get("default_strategy_id") or ""),
+        }
+        viewer = _VIEWER.get()
+        record["strategy_labels"] = {
+            "a": strategy_label_for(deck_a, viewer, record["strategy_ids"]["a"], record.get("strategies", {}).get("a")),
+            "b": strategy_label_for(deck_b, viewer, record["strategy_ids"]["b"], record.get("strategies", {}).get("b")),
         }
         save_simulation(record)
         return {

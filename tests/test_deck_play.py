@@ -320,3 +320,25 @@ def test_admin_saved_plan_stays_on_the_set_owner(tmp_path, monkeypatch):
         seen = client.get(f"/api/decks/{deck['id']}").json()
         assert seen["default_strategy_id"] == saved.json()["id"]
         assert any(row["id"] == saved.json()["id"] for row in seen["strategies"])
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        other = client.post("/api/decks", json={"name": "Admin Cubone", "cards": [{"name": "Cubone"}]}).json()
+        labeled = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": deck["id"],
+                "deck_b_id": other["id"],
+                "games": 2,
+                "seed": 1,
+                "strategy_a": saved.json()["id"],
+            },
+        )
+        assert labeled.status_code == 200, labeled.text
+        listed = next(row for row in client.get("/api/simulations").json() if row["id"] == labeled.json()["id"])
+        assert listed["strategy_a"] == "Kid Cubone tweak"
+        deleted = client.delete(f"/api/strategies/{saved.json()['id']}")
+        assert deleted.status_code == 200, deleted.text
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": "kid-plan@example.com", "password": "play"})
+        cleared = client.get(f"/api/decks/{deck['id']}").json()
+        assert all(row["id"] != saved.json()["id"] for row in cleared["strategies"])

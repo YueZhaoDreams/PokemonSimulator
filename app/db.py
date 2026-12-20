@@ -768,8 +768,10 @@ def list_simulations(limit: int = 200) -> list[dict]:
                 "deck_b": (record.get("decks") or {}).get("b", {}).get("name"),
                 "deck_a_id": (record.get("decks") or {}).get("a", {}).get("id"),
                 "deck_b_id": (record.get("decks") or {}).get("b", {}).get("id"),
-                "strategy_a": (record.get("strategies") or {}).get("a", {}).get("name"),
-                "strategy_b": (record.get("strategies") or {}).get("b", {}).get("name"),
+                "strategy_a": (record.get("strategy_labels") or {}).get("a")
+                or (record.get("strategies") or {}).get("a", {}).get("name"),
+                "strategy_b": (record.get("strategy_labels") or {}).get("b")
+                or (record.get("strategies") or {}).get("b", {}).get("name"),
             }
         )
     return out

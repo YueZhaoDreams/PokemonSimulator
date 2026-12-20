@@ -559,7 +559,7 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
             bound = row.get("deck_id")
             if bound and bound != deck_id:
                 continue
-            if not bound and saved_owner != owner_id and viewer.get("role") != "admin":
+            if not bound and saved_owner != (deck_owner or owner_id):
                 continue
             seen.add(sid)
             spec = row["spec"] if isinstance(row.get("spec"), dict) else {}
@@ -603,3 +603,12 @@ def attach_deck_play(deck: dict | None, viewer: dict | None = None) -> dict | No
     out["strategies"] = plays
     out["default_strategy_id"] = next((row["id"] for row in plays if row.get("default")), default_strategy_id_for(out))
     return out
+
+
+def strategy_label_for(deck: dict | None, viewer: dict | None, strategy_id: object, spec: dict | None = None) -> str:
+    attached = attach_deck_play(deck, viewer) or {}
+    wanted = str(strategy_id or attached.get("default_strategy_id") or "").strip()
+    for row in attached.get("strategies") or []:
+        if row.get("id") == wanted or row.get("name") == wanted:
+            return str(row.get("name") or wanted)
+    return str((spec or {}).get("name") or wanted)

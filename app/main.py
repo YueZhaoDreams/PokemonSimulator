@@ -47,6 +47,7 @@ from app.db import (
     get_rules,
     get_scan_job,
     get_simulation,
+    get_user_strategy,
     get_user_by_email,
     get_user_by_id,
     init_db,
@@ -84,7 +85,7 @@ from app.engine.fate.search import resolve_pool, search as search_fate
 from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
-from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategies_for_deck
+from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategies_for_deck, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, user_strategy_option_id
 from app.engine.trades import suggest_trades
 from app.lab.report import payload_cells, payload_conclusion, payload_results
@@ -795,6 +796,10 @@ def api_simulate(payload: dict, user: dict = Depends(require_user)) -> dict:
         "a": str(payload.get("strategy_a") or attached_a.get("default_strategy_id") or ""),
         "b": str(payload.get("strategy_b") or attached_b.get("default_strategy_id") or ""),
     }
+    record["strategy_labels"] = {
+        "a": strategy_label_for(deck_a, user, record["strategy_ids"]["a"], record.get("strategies", {}).get("a")),
+        "b": strategy_label_for(deck_b, user, record["strategy_ids"]["b"], record.get("strategies", {}).get("b")),
+    }
     save_simulation(record)
     return record
 
@@ -991,7 +996,12 @@ def api_save_strategy(payload: dict, user: dict = Depends(require_user)) -> dict
 def api_delete_strategy(strategy_id: str, user: dict = Depends(require_user)) -> dict:
     if not str(strategy_id).startswith("user:"):
         raise HTTPException(400, "Only a saved plan can be deleted")
-    if not delete_user_strategy(user["id"], strategy_id):
+    saved = get_user_strategy(strategy_id)
+    if not saved:
+        raise HTTPException(404, "Saved plan not found")
+    if user.get("role") != "admin" and saved.get("owner_id") != user["id"]:
+        raise HTTPException(404, "Saved plan not found")
+    if not delete_user_strategy(saved["owner_id"], strategy_id):
         raise HTTPException(404, "Saved plan not found")
     return {"ok": True}
 
