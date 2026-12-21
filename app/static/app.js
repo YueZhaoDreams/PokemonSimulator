@@ -3621,7 +3621,7 @@ function watchCardHtml(card, opts = {}) {
   if (Number.isFinite(Number(card.hp))) meta.push(`${card.remaining}/${card.hp}`);
   if (card.tool) meta.push(card.tool);
   if ((card.status || []).length) meta.push((card.status || []).join(" · "));
-  const detail = meta.length ? `<div class="tiny watch-detail">${esc(meta.join(" · "))}</div>` : "";
+  const detail = meta.length ? `<div class="tiny watch-detail">${meta.map((line) => `<div title="${esc(line)}">${esc(line)}</div>`).join("")}</div>` : "";
   return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}"><div class="watch-art">${img}${hpBar}${energy}</div><strong>${esc(card.name || "")}</strong>${detail}</div>`;
 }
 

@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-68"' in html
-    assert 'src="/static/app.js?v=pad-68"' in html
+    assert 'href="/static/styles.css?v=pad-69"' in html
+    assert 'src="/static/app.js?v=pad-69"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -518,6 +518,12 @@ def test_app_js_keeps_simulator_contracts():
     assert "watchBenchCards" in js
     assert "watch-art" in js
     assert "watch-detail" in js
+    assert "card.tool" in js
+    css = _read("styles.css")
+    watch_slot = css[css.index(".watch-slot {") : css.index(".watch-slot.active")]
+    assert "flex: 0 0 auto" in watch_slot
+    assert ".watch-piles" in css and "padding-bottom: 12px" in css
+    assert ".watch-bench, .watch-hand" in css
     assert "watchSessions" in js
     paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
     assert "outerHTML" not in paint
