@@ -64,15 +64,16 @@ def run_simulation(
         results.append(result)
         _apply_queries(result, queries or [], query_hits)
         if want_trace:
-            sample_traces.append(
-                {
-                    "winner": result.winner,
-                    "reason": result.reason,
-                    "turns": result.turns,
-                    "first_player": result.first_player,
-                    "log": result.trace[:80],
-                }
-            )
+            sample = {
+                "winner": result.winner,
+                "reason": result.reason,
+                "turns": result.turns,
+                "first_player": result.first_player,
+                "log": result.trace if games == 1 else result.trace[:80],
+            }
+            if games == 1:
+                sample["frames"] = result.frames
+            sample_traces.append(sample)
 
     elapsed = time.perf_counter() - started
     learning = learn_from_games(results, cards_a, cards_b)

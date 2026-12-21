@@ -35,6 +35,10 @@ def test_one_game_completes():
     assert result.turns >= 1
     assert len(result.opening_a) == 7
     assert len(result.prized_a) == 3
+    assert result.frames
+    assert result.frames[0]["a"]["active"]["name"]
+    assert "deck_count" in result.frames[0]["a"]
+    assert result.frames[-1]["log"]
 
 
 def test_paralysis_blocks_attack_flag():
@@ -57,3 +61,25 @@ def test_small_monte_carlo():
     assert record["results"]["wins_a"] + record["results"]["wins_b"] + record["results"]["ties"] == 40
     assert "insights" in record["learning"]
     assert record["method"]["games"] == 40
+    assert "frames" not in (record["sample_games"][0] or {})
+
+
+def test_watch_one_game_keeps_board_frames():
+    a = build_fallback_deck(["Dondozo"] + ["Sobble"] * 10 + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Litten"] * 9)
+    b = build_fallback_deck(["Pikachu"] + ["Electrike"] * 10 + ["Shauna"] * 4 + ["Grass Energy"] * 4 + ["Cubone"] * 9)
+    record = run_simulation(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        games=1,
+        seed=3,
+        question="Watch one game",
+    )
+    sample = record["sample_games"][0]
+    assert sample["frames"]
+    assert sample["frames"][0]["a"]["active"]["name"]
+    assert sample["frames"][0]["b"]["prizes_left"] >= 0
+    assert sample["log"]
+    assert len(sample["frames"]) >= len(sample["log"])

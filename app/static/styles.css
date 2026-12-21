@@ -926,7 +926,44 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .log-line.status { color: var(--type-grass); }
 .log-line.evolve { color: var(--type-water); }
 .log-line.play { color: #93c5fd; }
-.replay-controls { display: flex; gap: 8px; margin-top: 8px; }
+.replay-controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.watch-board {
+  display: grid; gap: 10px; margin-top: 10px; padding: 12px;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(255, 203, 5, 0.12), transparent 50%),
+    linear-gradient(180deg, #152036, #0e1624);
+  border: 1px solid var(--line); border-radius: 18px;
+}
+.watch-meta { text-align: center; color: #c9d7ee; }
+.watch-side { display: grid; gap: 8px; }
+.watch-side header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; }
+.watch-side[data-side="b"] header b { color: var(--red); }
+.watch-side[data-side="a"] header b { color: #7eb6ff; }
+.watch-active, .watch-bench, .watch-hand { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; }
+.watch-slot {
+  width: 78px; min-height: 118px; padding: 4px;
+  border-radius: 10px; background: #0b0f16; border: 1px solid #334155;
+  display: grid; gap: 2px; justify-items: center; text-align: center;
+}
+.watch-slot.active { width: 108px; min-height: 156px; border-color: var(--yellow); box-shadow: 0 0 16px rgba(255, 203, 5, 0.25); }
+.watch-slot img { width: 100%; height: 78px; object-fit: cover; border-radius: 6px; }
+.watch-slot.active img { height: 112px; }
+.watch-slot strong { font-size: 11px; line-height: 1.2; }
+.watch-slot.empty { place-items: center; color: #8aa0bf; min-height: 72px; }
+.watch-hp { width: 100%; height: 6px; border-radius: 99px; background: #2a3548; overflow: hidden; }
+.watch-hp i { display: block; height: 100%; background: #3dd68c; }
+.watch-energy { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; }
+.watch-energy b {
+  font-size: 9px; padding: 1px 4px; border-radius: 99px;
+  background: #1b3a6b; color: #fff;
+}
+.watch-status { font-size: 10px; color: var(--type-grass); }
+.watch-caption {
+  text-align: center; font-weight: 800; padding: 8px 10px;
+  border-radius: 12px; background: #1b3a6b; color: white;
+}
+.watch-hand .watch-slot { width: 58px; min-height: 86px; }
+.watch-hand .watch-slot img { height: 58px; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom));

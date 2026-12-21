@@ -155,6 +155,7 @@ class GameResult:
     prizes_taken_a: int
     prizes_taken_b: int
     fate: dict[str, Any] = field(default_factory=dict)
+    frames: list[dict[str, Any]] = field(default_factory=list)
 
 
 class Game:
@@ -173,6 +174,7 @@ class Game:
         self.rng = rng
         self.trace_on = trace
         self.trace: list[str] = []
+        self.frames: list[dict[str, Any]] = []
         self.events: dict[str, int] = {}
         self.turn = 0
         self.stadium_name: str | None = None
@@ -218,6 +220,76 @@ class Game:
     def _log(self, message: str) -> None:
         if self.trace_on:
             self.trace.append(message)
+            self._record_frame(message)
+
+    def _status_labels(self, status: int) -> list[str]:
+        labels = []
+        if status & ST_PARALYZED:
+            labels.append("Paralyzed")
+        if status & ST_ASLEEP:
+            labels.append("Asleep")
+        if status & ST_CONFUSED:
+            labels.append("Confused")
+        if status & ST_POISONED:
+            labels.append("Poisoned")
+        if status & ST_BURNED:
+            labels.append("Burned")
+        return labels
+
+    def _card_view(self, player: Player, card_i: int) -> dict[str, Any]:
+        card = player.card(card_i)
+        return {
+            "name": card.name,
+            "image": card.image,
+            "category": card.category,
+            "stage": card.stage,
+        }
+
+    def _mon_view(self, player: Player, mon: Pokemon | None) -> dict[str, Any] | None:
+        if mon is None:
+            return None
+        card = player.card(mon.card_i)
+        hp = self._max_hp(player, mon)
+        return {
+            "name": card.name,
+            "image": card.image,
+            "stage": card.stage,
+            "hp": hp,
+            "damage": mon.damage,
+            "remaining": max(0, hp - mon.damage),
+            "energy": [player.card(i).name for i in mon.energy],
+            "tool": player.card(mon.tool).name if mon.tool is not None else None,
+            "status": self._status_labels(mon.status),
+            "underneath": [player.card(i).name for i in mon.underneath],
+        }
+
+    def _side_view(self, player: Player) -> dict[str, Any]:
+        discard_top = self._card_view(player, player.discard[-1]) if player.discard else None
+        return {
+            "active": self._mon_view(player, player.active),
+            "bench": [self._mon_view(player, mon) for mon in player.bench],
+            "hand": [self._card_view(player, i) for i in player.hand],
+            "hand_count": len(player.hand),
+            "deck_count": len(player.deck),
+            "discard_count": len(player.discard),
+            "discard_top": discard_top,
+            "prizes_left": len(player.prizes),
+            "prizes_taken": player.prizes_taken,
+        }
+
+    def _record_frame(self, message: str) -> None:
+        if not self.trace_on or not getattr(self, "players", None):
+            return
+        self.frames.append(
+            {
+                "turn": self.turn,
+                "current": getattr(self, "current", None),
+                "stadium": self.stadium_name,
+                "log": message,
+                "a": self._side_view(self.players["a"]),
+                "b": self._side_view(self.players["b"]),
+            }
+        )
 
     def _bump(self, key: str, n: int = 1) -> None:
         self.events[key] = self.events.get(key, 0) + n
@@ -1052,6 +1124,8 @@ class Game:
         if not b.active:
             return self._finish("a", no_starter_b)
 
+        if self.trace_on:
+            self._record_frame("Setup complete")
         self._log(f"First player: {self.first.upper()}")
         for _ in range(self.rules.max_turns):
             self.turn += 1
@@ -1081,11 +1155,14 @@ class Game:
             prizes_taken_a=a.prizes_taken,
             prizes_taken_b=b.prizes_taken,
             fate=self._fate_sides(),
+            frames=self.frames,
         )
 
     def _finish(self, winner: str, reason: str) -> GameResult:
         self.winner = winner
         self.reason = reason
+        if self.trace_on:
+            self._record_frame(reason)
         a = self.players["a"]
         b = self.players["b"]
         return GameResult(
@@ -1104,6 +1181,7 @@ class Game:
             prizes_taken_a=a.prizes_taken,
             prizes_taken_b=b.prizes_taken,
             fate=self._fate_sides(),
+            frames=self.frames,
         )
 
     def _finish_by_damage(self) -> None:

@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-60"' in html
-    assert 'src="/static/app.js?v=pad-60"' in html
+    assert 'href="/static/styles.css?v=pad-61"' in html
+    assert 'src="/static/app.js?v=pad-61"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -503,7 +503,12 @@ def test_app_js_keeps_simulator_contracts():
     assert "rule_preset" in js
     assert "ex = 2 prizes · Mega ex = 3" in js
     assert "max ${rules.max_copies_except_basic_energy} of a name" in js
-    assert 'bindReplay($("#simOut"), "watchReplay")' in js
+    assert 'bindReplay($("#simOut"), "watchReplay", rec)' in js
+    assert "function watchBoardHtml" in js
+    assert "function playWatch" in js
+    assert "data-watch-pause" in js
+    assert "data-watch-step" in js
+    assert "watch-board" in js
     assert "in opening ${hand}" in js
     assert "Looking for win-win trades" in js
     assert "function beginStadiumRun" in js
