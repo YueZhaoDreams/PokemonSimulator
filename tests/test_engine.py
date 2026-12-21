@@ -41,6 +41,16 @@ def test_one_game_completes():
     assert result.frames[-1]["log"]
     setup = next(frame for frame in result.frames if frame["log"] == "Setup complete")
     assert setup["log_index"] == -1
+    draws = [frame for frame in result.frames if frame["log"] in {"A draws", "B draws"}]
+    assert draws
+    assert all(frame["log_index"] == -1 for frame in draws)
+    for index, frame in enumerate(result.frames):
+        if frame["log"] not in {"A draws", "B draws"}:
+            continue
+        who = "a" if frame["log"].startswith("A") else "b"
+        previous = result.frames[index - 1]
+        assert frame[who]["hand_count"] == previous[who]["hand_count"] + 1
+        assert frame[who]["deck_count"] == previous[who]["deck_count"] - 1
     for frame in result.frames:
         idx = frame["log_index"]
         if idx >= 0:

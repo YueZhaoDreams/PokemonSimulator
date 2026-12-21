@@ -1314,6 +1314,8 @@ class Game:
             if not drawn:
                 self.winner, self.reason = ("b" if who == "a" else "a"), f"{who} decked out"
                 return True
+            if self.trace_on:
+                self._record_frame(f"{me.name} draws", log_index=-1)
 
         self.flip_script_used = False
         self.last_ditch_used = False
@@ -1981,6 +1983,9 @@ class Game:
                 self._log(f"{me.name} plays {card.name}")
                 self._bump("proxy_play")
                 self._bump(f"saw_play:{card.name}")
+                benched = next((mon for mon in me.bench if mon.card_i == found), None)
+                if benched is not None:
+                    self._on_benched(me, benched, from_hand=True)
                 self._mew_refresh_bench(me, strat)
                 continue
             if self._is_tool_card(card):
@@ -8876,7 +8881,6 @@ class Game:
             return False
         mon = Pokemon(card_i=card_i, played_turn=self.turn)
         me.bench.append(mon)
-        self._on_benched(me, mon, from_hand=True)
         return True
 
     def _setup_bench_hold(self, player: Player) -> int:
@@ -20302,11 +20306,13 @@ class Game:
         if me.active is None:
             me.hand.remove(host)
             me.active = Pokemon(card_i=host, played_turn=self.turn)
+            self._log(f"{me.name} promotes {me.card(host).name}")
             return True
         if len(me.bench) >= self._bench_limit(me):
             return False
         me.hand.remove(host)
         me.bench.append(Pokemon(card_i=host, played_turn=self.turn))
+        self._log(f"{me.name} benches {me.card(host).name}")
         self._on_benched(me, me.bench[-1], from_hand=True)
         return True
 
@@ -20475,7 +20481,14 @@ class Game:
             if bounce is not None and len(me.in_play()) >= 2:
                 name = me.card(bounce.card_i).name.lower()
                 event = "big_jump" if name == "lopunny" else "leave_it_to_the_wind" if name == "jumpluff" else "return_self_to_hand"
+                bounce_name = me.card(bounce.card_i).name
                 if self._return_mon_to_hand(me, bounce, event=event):
+                    if event == "big_jump":
+                        self._log(f"{bounce_name} Big Jump")
+                    elif event == "leave_it_to_the_wind":
+                        self._log(f"{bounce_name} Leave It to the Wind")
+                    else:
+                        self._log(f"{me.name} returns {bounce_name} to hand")
                     self._replay_host(me, who)
                     self._evolve(me, foe, who)
                     continue
@@ -21609,6 +21622,10 @@ class Game:
                 return False
             self._bump("proxy_play")
             self._bump(f"saw_play:{card.name}")
+            self._log(f"{me.name} plays {card.name}")
+            benched = next((mon for mon in me.bench if mon.card_i == card_i), None)
+            if benched is not None:
+                self._on_benched(me, benched, from_hand=True)
             return True
         if self._is_tool_card(card):
             if not self._attach_tool(me, who, card_i):

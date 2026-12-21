@@ -237,10 +237,15 @@ def test_mill_plays_the_doll_onto_the_bench():
         deck=("Water Energy",) * 12,
     )
     board.seat("b", active=("Wiglett", [], 0), deck=("Water Energy",) * 12)
+    game._log("A benches Wiglett")
+    previous = len(game.frames) - 1
     game._play_trainers(me, game.players["b"], "a")
     assert len(me.bench) == 1
     assert me.card(me.bench[0].card_i).name == "Lillie's Poké Doll"
     assert "Lillie's Poké Doll" not in {me.card(i).name for i in me.discard}
+    play = next(frame for frame in game.frames if frame["log"] == "A plays Lillie's Poké Doll")
+    assert any(mon["name"] == "Lillie's Poké Doll" for mon in play["a"]["bench"])
+    assert all(mon["name"] != "Lillie's Poké Doll" for mon in game.frames[previous]["a"]["bench"])
 
 
 def test_snorlax_doll_is_not_an_item_play_and_can_be_set_up():
