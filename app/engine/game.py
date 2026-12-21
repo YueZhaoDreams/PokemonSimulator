@@ -336,18 +336,6 @@ class Game:
                 continue
             side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") not in gone]
 
-    def _drop_ko_from_frames(self, start: int, end: int, who: str, card_i: int) -> None:
-        if not self.trace_on or start >= end:
-            return
-        for frame in self.frames[start:end]:
-            side = frame.get(who)
-            if not isinstance(side, dict):
-                continue
-            active = side.get("active")
-            if isinstance(active, dict) and active.get("card_i") == card_i:
-                side["active"] = None
-            side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") != card_i]
-
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
             return
@@ -8733,18 +8721,19 @@ class Game:
             return
         top = [foe.deck.pop(0) for _ in range(n)]
         rest: list[int] = []
-        discarded = 0
+        discarded: list[int] = []
         for card_i in top:
             card = foe.card(card_i)
             if card.is_item:
                 foe.discard.append(card_i)
-                discarded += 1
+                discarded.append(card_i)
                 self._bump("sisters_item")
-                self._log(f"{me.name} discards {card.name}")
             else:
                 rest.append(card_i)
         foe.deck.extend(rest)
         self.rng.shuffle(foe.deck)
+        for card_i in discarded:
+            self._log(f"{me.name} discards {foe.card(card_i).name}")
         self._bump("miss_fortune_sisters")
         if not discarded:
             self._bump("sisters_miss")
@@ -10973,12 +10962,10 @@ class Game:
         if not knocked:
             return False
         frame_start = len(self.frames)
-        watch_from = frame_start
-        if self._snipe_watch_from is not None:
-            watch_from = min(watch_from, self._snipe_watch_from)
-            self._snipe_watch_from = None
+        snipe_frame = self._snipe_watch_from
+        self._snipe_watch_from = None
         if self.trace_on:
-            self._promote_paint_from = watch_from
+            self._promote_paint_from = frame_start
         won = False
         slayer_who = "a" if slayer.name == "A" else "b"
         for where, mon in knocked:
@@ -10996,7 +10983,6 @@ class Game:
             if stadium_cut:
                 self._bump("market_prize_cut", stadium_cut)
             self._discard_mon(victim_owner, mon)
-            self._drop_ko_from_frames(watch_from, frame_start, victim_who, mon.card_i)
             if mill_n:
                 self._mill_opponent(victim_owner, slayer, mill_n)
                 self._bump("shovel_mill")
@@ -11016,23 +11002,29 @@ class Game:
                 won = True
         discard_start = len(self.frames)
         discarded = self._enforce_tera_bench(victim_owner)
-        self._drop_bench_from_frames(watch_from, discard_start, victim_who, discarded)
+        self._drop_bench_from_frames(frame_start, discard_start, victim_who, discarded)
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             victim_owner.active = None
         if won:
             self.winner, self.reason = slayer_who, "took all prize cards"
             self._promote_paint_from = None
+            if snipe_frame is not None:
+                self._refresh_frame(snipe_frame)
             return True
         if victim_owner.active is None:
             if not victim_owner.bench:
                 self.winner, self.reason = slayer_who, "opponent has no Pokémon in play"
                 self._promote_paint_from = None
+                if snipe_frame is not None:
+                    self._refresh_frame(snipe_frame)
                 return True
             idx = self._promote_idx(victim_owner, victim_who)
             victim_owner.active = victim_owner.bench.pop(idx)
             self._paint_promoted_active(victim_owner)
         else:
             self._promote_paint_from = None
+        if snipe_frame is not None:
+            self._refresh_frame(snipe_frame)
         return False
 
     def _ko_tool_mods(self, owner: Player, mon: Pokemon) -> tuple[int, int]:
@@ -16030,10 +16022,11 @@ class Game:
         for card_i in take:
             me.hand.append(card_i)
             self._bump(f"tutor:{me.card(card_i).name}:drayton")
-            self._log(f"{me.name} Drayton finds {me.card(card_i).name}")
         leftover = [i for i in seen if i not in take]
         me.deck.extend(leftover)
         self.rng.shuffle(me.deck)
+        for card_i in take:
+            self._log(f"{me.name} Drayton finds {me.card(card_i).name}")
         self._bump("drayton")
 
     def _iris_discard_choice(self, me: Player, who: str) -> int | None:

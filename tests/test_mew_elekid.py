@@ -191,6 +191,8 @@ def test_mew_ex_copies_the_extreme_knock_out_and_elekid_stays_benched():
     assert [_name(foe, m) for m in foe.in_play()] == ["Mime Jr.", "Igglybuff"]
     snipe = next(frame for frame in game.frames if "Snipe Knocks Out" in frame["log"])
     assert all(mon["name"] != "Mew ex" for mon in snipe["b"]["bench"])
+    assert snipe["b"]["discard_top"]["name"] == "Mew ex"
+    assert snipe["a"]["prizes_taken"] == 2
 
 
 def test_a_one_prize_bench_knock_out_does_not_use_crackling_shot():

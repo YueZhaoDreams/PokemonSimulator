@@ -257,3 +257,32 @@ def test_watch_energy_loto_take_frame_returns_the_rest_to_the_deck():
     assert take["a"]["deck_count"] == len(me.deck)
     assert any(card["name"] == "Lightning Energy" for card in take["a"]["hand"])
     assert take["a"]["deck_count"] == len(me.cards) - 1
+
+
+def test_watch_drayton_find_frames_return_the_rest_to_the_deck():
+    a = build_fallback_deck(["Drayton", "Pikachu", "Hop"] + ["Lightning Energy"] * 27)
+    b = build_fallback_deck(["Cubone"] * 20 + ["Shauna"] * 4 + ["Grass Energy"] * 6)
+    game = Game(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        Random(1),
+        trace=True,
+    )
+    me = game.players["a"]
+    _clear_player(me)
+    pikachu = next(i for i, card in enumerate(me.cards) if card.name == "Pikachu")
+    hop = next(i for i, card in enumerate(me.cards) if card.name == "Hop")
+    energies = [i for i, card in enumerate(me.cards) if card.name == "Lightning Energy"][:5]
+    looked = [pikachu, hop, *energies]
+    me.deck = looked + [i for i in range(len(me.cards)) if i not in looked]
+    me.hand = []
+    game.frames.clear()
+    game._drayton(me, "a")
+    find_frames = [frame for frame in game.frames if "Drayton finds" in (frame.get("log") or "")]
+    assert find_frames
+    for frame in find_frames:
+        assert frame["a"]["deck_count"] == len(me.deck)
+        assert any(card["name"] == "Pikachu" for card in frame["a"]["hand"])

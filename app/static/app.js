@@ -4640,6 +4640,7 @@ function experimentReportHtml(exp) {
 }
 
 async function openLabExperiment(expId) {
+  stopReplay();
   rememberLab("question", expId);
   paintLabList();
   let exp;

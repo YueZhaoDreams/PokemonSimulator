@@ -442,9 +442,14 @@ def test_sisters_discards_the_items_in_the_top_five():
         active=("Wiglett", []),
         deck=["Nest Ball", "Water Energy", "Wiglett", "Switch", "Boss's Orders"],
     )
+    board.game.frames.clear()
     board.game._resolve_trainer(me, foe, fallback_named("Miss Fortune Sisters"), "a")
     assert sorted(foe.card(i).name for i in foe.discard) == ["Nest Ball", "Switch"]
     assert sorted(foe.card(i).name for i in foe.deck) == ["Boss's Orders", "Water Energy", "Wiglett"]
+    discard_frames = [frame for frame in board.game.frames if "discards" in (frame.get("log") or "")]
+    assert discard_frames
+    for frame in discard_frames:
+        assert frame["b"]["deck_count"] == len(foe.deck)
 
 
 def test_level_ball_takes_wiglett_and_leaves_mew_ex():
