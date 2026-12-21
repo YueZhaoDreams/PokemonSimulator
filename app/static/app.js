@@ -3638,6 +3638,9 @@ function replayHtml(rec, boxId) {
   const frames = sample.frames || [];
   if (!log.length && !frames.length) return "";
   const board = frames.length ? watchBoardHtml(frames[0], boxId) : "";
+  const startLog = frames.length
+    ? (Number.isInteger(frames[0].log_index) ? frames[0].log_index : -1)
+    : 0;
   const controls = frames.length
     ? `<button type="button" data-watch-play="${boxId}">Play</button>
       <button class="secondary" type="button" data-watch-pause="${boxId}">Pause</button>
@@ -3649,7 +3652,7 @@ function replayHtml(rec, boxId) {
     <div class="tiny">Sample game · ${esc(sample.turns)} turns · winner ${esc(sample.winner)} · ${esc(sample.reason || "")}</div>
     ${board}
     <div class="replay" id="${boxId}">${log.map((line, i) =>
-      `<div class="log-line ${classifyLog(line)}${i === 0 ? " current" : ""}">${esc(line)}</div>`
+      `<div class="log-line ${classifyLog(line)}${i === startLog ? " current" : ""}">${esc(line)}</div>`
     ).join("")}</div>
     <div class="replay-controls">${controls}</div>
   </div>`;
@@ -3721,6 +3724,7 @@ function playWatch(boxId) {
   step();
 }
 function bindReplay(root, boxId, rec) {
+  stopReplay();
   const frames = rec?.sample_games?.[0]?.frames || [];
   watchSessions.set(boxId, { frames, index: 0 });
   root?.querySelector("[data-replay]")?.addEventListener("click", () => playLog(boxId));
@@ -4281,6 +4285,7 @@ function rememberLab(kind, id) {
 }
 
 function closeLabReport() {
+  stopReplay();
   rememberLab("", "");
   const detail = $("#labDetail");
   if (detail) detail.innerHTML = "";
@@ -4520,6 +4525,7 @@ async function rematchFight(simId) {
 }
 
 async function openLabFight(simId) {
+  stopReplay();
   rememberLab("fight", simId);
   paintLabList();
   try {

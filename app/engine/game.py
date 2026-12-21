@@ -295,6 +295,13 @@ class Game:
         snap = self._frame_snapshot(str(last.get("log") or ""), int(last.get("log_index", -1)))
         last.update(snap)
 
+    def _refresh_frames_since(self, start: int) -> None:
+        if not self.trace_on or not getattr(self, "players", None):
+            return
+        for frame in self.frames[start:]:
+            snap = self._frame_snapshot(str(frame.get("log") or ""), int(frame.get("log_index", -1)))
+            frame.update(snap)
+
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
             return
@@ -4668,6 +4675,7 @@ class Game:
                         int(eff.get("count") or 0),
                         str(eff.get("except_name") or ""),
                     )
+        self._refresh_last_frame()
 
     def _hand_pokemon_type_count(self, me: Player) -> int:
         """Different types among Pokémon in hand. A dual-type card counts as both."""
@@ -10882,6 +10890,7 @@ class Game:
         victim_owner.bench = still_bench
         if not knocked:
             return False
+        frame_start = len(self.frames)
         won = False
         slayer_who = "a" if slayer.name == "A" else "b"
         for where, mon in knocked:
@@ -10919,16 +10928,16 @@ class Game:
             victim_owner.active = None
         if won:
             self.winner, self.reason = slayer_who, "took all prize cards"
-            self._refresh_last_frame()
+            self._refresh_frames_since(frame_start)
             return True
         if victim_owner.active is None:
             if not victim_owner.bench:
                 self.winner, self.reason = slayer_who, "opponent has no Pokémon in play"
-                self._refresh_last_frame()
+                self._refresh_frames_since(frame_start)
                 return True
             idx = self._promote_idx(victim_owner, victim_who)
             victim_owner.active = victim_owner.bench.pop(idx)
-        self._refresh_last_frame()
+        self._refresh_frames_since(frame_start)
         return False
 
     def _ko_tool_mods(self, owner: Player, mon: Pokemon) -> tuple[int, int]:

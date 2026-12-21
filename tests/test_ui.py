@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-62"' in html
-    assert 'src="/static/app.js?v=pad-62"' in html
+    assert 'href="/static/styles.css?v=pad-63"' in html
+    assert 'src="/static/app.js?v=pad-63"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -514,6 +514,13 @@ def test_app_js_keeps_simulator_contracts():
     assert "log_index" in js
     assert 'id="watchBoard"' not in js
     assert 'String(text ?? "")' in js
+    assert "i === startLog" in js
+    close_lab = js[js.index("function closeLabReport") : js.index("function fightLabTitle")]
+    assert "stopReplay()" in close_lab
+    open_lab = js[js.index("async function openLabFight") : js.index("function showLabDetail")]
+    assert "stopReplay()" in open_lab
+    bind = js[js.index("function bindReplay") : js.index("function burstConfetti")]
+    assert "stopReplay()" in bind
     assert "in opening ${hand}" in js
     assert "Looking for win-win trades" in js
     assert "function beginStadiumRun" in js

@@ -104,7 +104,7 @@ def test_kecleon_list_is_sixty_and_named():
     assert pictures["Dual Ball"]["image"] == ball.image
 
 
-def _game():
+def _game(*, trace: bool = False):
     foe = build_fallback_deck(["Starly"] + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Cubone"] * 51)
     return Game(
         build_kecleon_deck(),
@@ -113,6 +113,7 @@ def _game():
         StrategySpec.from_dict("kecleon"),
         StrategySpec.from_dict("balanced"),
         Random(1),
+        trace=trace,
     )
 
 
@@ -175,6 +176,30 @@ def test_scoundrel_ring_searches_only_from_the_hand():
     assert "Fezandipiti ex" not in found
     assert "M Latios-EX" not in found
     assert game.events.get("scoundrel_ring") == 3
+
+    traced = _game(trace=True)
+    traced_me = traced.players["a"]
+    traced_kecleon = _idx(traced_me, "Kecleon")
+    traced_hoopa = _idx(traced_me, "Hoopa-EX")
+    traced_package = [
+        _idx(traced_me, "M Gardevoir-EX"),
+        _idx(traced_me, "M Steelix-EX"),
+        _idx(traced_me, "Volcanion-EX"),
+        _idx(traced_me, "M Latios-EX"),
+        _idx(traced_me, "Fezandipiti ex"),
+    ]
+    traced_me.active = Pokemon(card_i=traced_kecleon, played_turn=0)
+    traced_me.bench = []
+    traced_me.hand = [traced_hoopa]
+    traced_me.deck = traced_package + [
+        i
+        for i in range(len(traced_me.cards))
+        if i not in {traced_kecleon, traced_hoopa, *traced_package} and traced_me.card(i).name != "Jirachi-EX"
+    ]
+    traced_me.discard = []
+    traced._play_basics(traced_me)
+    bench_frame = next(frame for frame in traced.frames if frame["log"] == "A benches Hoopa-EX")
+    assert {"M Gardevoir-EX", "M Steelix-EX", "Volcanion-EX"} <= {card["name"] for card in bench_frame["a"]["hand"]}
 
     game.events.clear()
     me.bench.clear()
