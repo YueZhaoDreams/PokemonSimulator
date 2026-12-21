@@ -118,6 +118,7 @@ def test_lab_experiments_are_owned_and_stay_out_of_git(tmp_path, monkeypatch):
         assert sim.status_code == 200
         assert sim.json()["id"]
         assert list_simulations()
+        assert list_simulations.__defaults__ == (200,)
 
     after = {path.name: path.stat().st_mtime_ns for path in lab_dir.glob("*")} if lab_dir.exists() else {}
     assert after == before

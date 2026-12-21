@@ -1,6 +1,6 @@
 import asyncio
 
-from app.ai.coach import _cut_target, _deck_for_cut, _deck_for_junk, _intent, _local_coach, ask_coach
+from app.ai.coach import _cut_target, _deck_for_cut, _deck_for_junk, _intent, _local_coach, _narrate_sim, ask_coach
 from app.ai.tools import run_tool
 from app.db import init_db
 
@@ -151,6 +151,25 @@ def test_local_coach_greeting_plus_match_still_simulates():
     zh = _local_coach("嗨，帮我对打", trace_zh)
     assert "%" in zh or "胜" in zh
     assert trace_zh and trace_zh[0]["tool"] == "simulate_match"
+
+
+def test_narrate_sim_uses_saved_plan_labels():
+    result = {
+        "method": {"games": 2, "seed": 1, "how": "honest games"},
+        "strategies": {
+            "a": {"name": "thrifty", "description": "library"},
+            "b": {"name": "shock", "description": "library"},
+        },
+        "strategy_labels": {"a": "Set A · thrifty tweak", "b": "shock"},
+        "results": {"win_rate_a": 0.5, "win_rate_b": 0.5, "tie_rate": 0.0},
+        "learning": {"insights": []},
+        "simulation_id": "sim-label",
+    }
+    english = _narrate_sim(result, "en")
+    chinese = _narrate_sim(result, "zh")
+    assert "Set A · thrifty tweak" in english
+    assert "Set A · thrifty tweak" in chinese
+    assert "A = thrifty" not in english
 
 
 def test_preset_from_chat_message_does_not_treat_160_as_standard_60():

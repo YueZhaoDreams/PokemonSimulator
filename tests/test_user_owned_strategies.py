@@ -1,5 +1,5 @@
 from app.ai.tools import reset_viewer, run_tool, use_viewer
-from app.config import ROOT
+from app.config import ADMIN_EMAIL, ADMIN_PASSWORD, ROOT
 from app.engine.strategies import STRATEGY_LIBRARY
 from app.main import app
 from fastapi.testclient import TestClient
@@ -101,6 +101,9 @@ def test_lock_saves_personal_strategy_hidden_from_second_trainer(tmp_path, monke
                 },
             )
             assert chat_sim.get("strategies", {}).get("b", {}).get("prefer_damage") == 0.17
+            assert chat_sim.get("strategy_labels", {}).get("b") == "tried mill overlay"
+            stored = client.get(f"/api/simulations/{chat_sim['simulation_id']}").json()
+            assert stored["strategy_ids"]["b"] == sid
             again = run_tool("lock_lab_cell", {"experiment_id": exp_id, "cell_id": "mill-run"})
             assert again["strategy"]["id"] == sid
             listed_again = [row for row in run_tool("list_strategies", {}) if row.get("source") == "user"]
@@ -136,6 +139,8 @@ def test_lock_saves_personal_strategy_hidden_from_second_trainer(tmp_path, monke
             },
         )
         assert denied_own_decks.status_code == 400
+        stolen_delete = client.delete(f"/api/strategies/{sid}")
+        assert stolen_delete.status_code == 404
         bad_spec = client.post("/api/strategies", json={"name": "nope", "spec": "shock"})
         assert bad_spec.status_code == 400
         bad_id = client.post("/api/strategies", json={"name": "nope", "spec": {"name": "shock"}, "id": 12})
@@ -155,6 +160,107 @@ def test_lock_saves_personal_strategy_hidden_from_second_trainer(tmp_path, monke
     after_app = {path.name: path.stat().st_mtime_ns for path in app_dir.glob("*")}
     assert after_lab == before_lab
     assert after_app == before_app
+
+
+def test_admin_chat_save_strategy_stays_on_the_set_owner(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-chat-plan@example.com", "password": "play"})
+        deck = client.post("/api/decks", json={"name": "Kid chat set", "cards": [{"name": "Cubone"}]}).json()
+        client.post("/api/auth/logout")
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            saved = run_tool(
+                "save_strategy",
+                {
+                    "name": "kid chat tweak",
+                    "deck_id": deck["id"],
+                    "spec": {"name": "balanced", "prefer_damage": 0.36},
+                },
+            )
+            assert saved.get("id", "").startswith("user:"), saved
+            assert saved.get("deck_id") == deck["id"]
+            updated = run_tool(
+                "save_strategy",
+                {
+                    "id": saved["id"],
+                    "name": "kid chat tweak",
+                    "spec": {"name": "balanced", "prefer_damage": 0.44},
+                },
+            )
+            assert updated.get("id") == saved["id"], updated
+            assert updated["spec"]["prefer_damage"] == 0.44
+        finally:
+            reset_viewer(token)
+        client.post("/api/auth/logout")
+        kid = client.post("/api/auth/login", json={"email": "kid-chat-plan@example.com", "password": "play"})
+        assert kid.status_code == 200
+        seen = client.get(f"/api/decks/{deck['id']}").json()
+        row = next(item for item in seen["strategies"] if item["id"] == saved["id"])
+        assert row["name"] == "kid chat tweak"
+        damage = next(pref for pref in row["preferences"] if pref["id"] == "prefer_damage")
+        assert damage["value"] == 0.44
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        other = client.post("/api/decks", json={"name": "Admin other set", "cards": [{"name": "Cubone"}]}).json()
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            rebound = run_tool(
+                "save_strategy",
+                {
+                    "id": saved["id"],
+                    "deck_id": other["id"],
+                    "name": "kid chat tweak",
+                    "spec": {"name": "balanced", "prefer_damage": 0.51},
+                },
+            )
+            assert rebound.get("error") == "strategy not found"
+        finally:
+            reset_viewer(token)
+        client.post("/api/auth/logout")
+        client.post("/api/auth/login", json={"email": "kid-chat-plan@example.com", "password": "play"})
+        stayed = client.get(f"/api/decks/{deck['id']}").json()
+        assert any(item["id"] == saved["id"] for item in stayed["strategies"])
+
+
+def test_chat_lists_every_saved_plan_including_set_owner_rows(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-many-plans@example.com", "password": "play"})
+        deck = client.post("/api/decks", json={"name": "Many plans", "cards": [{"name": "Cubone"}]}).json()
+        ids = []
+        for index in range(51):
+            saved = client.post(
+                "/api/strategies",
+                json={
+                    "name": f"plan {index}",
+                    "deck_id": deck["id"],
+                    "spec": {"name": "balanced", "prefer_damage": 0.11 + (index * 0.001)},
+                },
+            )
+            assert saved.status_code == 200, saved.text
+            ids.append(saved.json()["id"])
+        listed = client.get("/api/strategies").json()
+        listed_ids = {row.get("id") for row in listed}
+        assert ids[0] in listed_ids
+        assert ids[-1] in listed_ids
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            tool_ids = {row.get("id") for row in run_tool("list_strategies", {})}
+            assert ids[0] in tool_ids
+        finally:
+            reset_viewer(token)
+        client.post("/api/auth/logout")
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        admin_listed = {row.get("id") for row in client.get("/api/strategies").json()}
+        assert ids[0] in admin_listed
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            admin_tool = {row.get("id") for row in run_tool("list_strategies", {})}
+            assert ids[0] in admin_tool
+        finally:
+            reset_viewer(token)
 
 
 def test_fight_dropdown_includes_saved_strategy_id():

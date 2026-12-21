@@ -45,6 +45,7 @@ REQUIRED_IDS = [
     "runSim",
     "watchOne",
     "runTrades",
+    "swapFight",
     "simOut",
     "view-chat",
     "agentPanel",
@@ -65,6 +66,8 @@ REQUIRED_IDS = [
     "sendChat",
     "view-lab",
     "labList",
+    "labSearch",
+    "labThisRule",
     "labDetail",
     "labSims",
     "sfxToggle",
@@ -182,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-17"' in html
-    assert 'src="/static/app.js?v=pad-17"' in html
+    assert 'href="/static/styles.css?v=pad-60"' in html
+    assert 'src="/static/app.js?v=pad-60"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -196,6 +199,7 @@ def test_index_keeps_combo_cub_controls():
     assert "Speak replies" not in html
     assert ">🎤 Talk<" in html
     assert "Sets for your rule" in html
+    assert "strategies, combos, and preferences" in html
     assert 'id="rulePreset"' not in html
     assert 'id="userRule"' in html
     assert "keep at least one" in html
@@ -212,16 +216,37 @@ def test_index_keeps_combo_cub_controls():
     assert ">Pad<" in html
     assert "Every card you own" not in html
     lab = html[html.index('id="view-lab"') : html.index("<nav")]
-    assert lab.index('id="labList"') < lab.index('id="labDetail"') < lab.index('id="labSims"')
+    assert lab.index('id="labSearch"') < lab.index('id="labDetail"') < lab.index('id="labList"') < lab.index('id="labSims"')
     assert "current conclusion" in lab
+    assert "This rule" in lab
+    assert 'id="labThisRule"' in lab
+    assert 'aria-pressed="true"' in lab[lab.index('id="labThisRule"') - 80 : lab.index('id="labThisRule"') + 80]
     assert "Experiments compare several cells" not in lab
     decks = html[html.index('id="view-decks"') : html.index('id="view-cards"')]
-    assert "Find a card" not in decks
+    assert 'id="findPanel"' not in decks
     assert "Add a card" in decks
+    assert 'id="setRoster"' in decks
+    assert 'id="setRosterSearch"' in decks
+    assert decks.index('id="deckList"') < decks.index('id="userPanel"')
+    assert "<details id=\"userPanel\"" in decks
     cards = html[html.index('id="view-cards"') : html.index('id="view-fight"')]
     assert 'id="addToSet"' not in cards
     assert 'id="ownedGrid"' in cards
+    assert 'id="ownedSearch"' in cards
+    assert "Find a card you own" in cards
     assert "Add to set" in html[html.index('id="addToSetBar"') : html.index("id=\"lightbox\"")]
+    fight = html[html.index('id="view-fight"') : html.index('id="view-lab"')]
+    assert fight.index('class="row fight-actions"') < fight.index('id="planA"')
+    assert fight.index('id="runSim"') < fight.index('id="planA"')
+    assert 'id="swapFight"' in fight
+    assert 'id="stratChipsA"' in fight
+    assert 'id="stratChipsB"' in fight
+    assert 'id="planNameA"' in fight
+    assert 'id="planNameB"' in fight
+    assert 'id="fightSetSearch"' in fight
+    assert 'id="fightReadyHint"' in fight
+    assert 'id="fightReadyActions"' in fight
+    assert "Win-win trades looks for card swaps that help both lists." in fight
 
 
 def test_styles_keep_stadium_tokens_and_reduced_motion():
@@ -236,6 +261,8 @@ def test_styles_keep_stadium_tokens_and_reduced_motion():
     assert ".scan-btn input" in css
     assert "opacity: 0" in css
     assert ".card-sheet" in css
+    assert "#main .panel h3" in css
+    assert "#main .data-table td" in css
     assert ".hit-add" in css
     assert ".hit-code" in css
     assert "body.card-sheet-open" in css
@@ -306,6 +333,148 @@ def test_app_js_keeps_simulator_contracts():
     assert "planA" in js
     assert "planB" in js
     assert "deck default" in js
+    assert "function setPlanHtml" in js
+    assert "Fight this set" in js
+    assert "How this plan plays" in js
+    assert "data-combo-card" in js
+    assert "Save as my plan" in js
+    assert "function saveSetPlan" in js
+    assert "current.id && !current.deck_id" in js
+    assert "rec.strategy_labels?.[side]" in js
+    assert "startsWith(\"user:\")" in js
+    assert "function attemptPlanName" in js
+    assert "if (!da || !db) return true;" in js
+    assert "function swapFightSides" in js
+    swap = js[js.index("function swapFightSides") : js.index("function recalledFight")]
+    assert "rememberFight()" in swap
+    assert "In these combos" in js
+    open_plan = js[js.index("function openSetPlan") : js.index("function isLocalDetailCard")]
+    assert "ruleSets()" in open_plan
+    assert "Archived sets stay out of fights." in open_plan
+    assert "That set is not in the current rule." in open_plan
+    assert "fillViewSet(deckId)" in open_plan
+    assert "function setHoldLabel" in js
+    assert "list ${index}" in js
+    assert "function deckOptionLabel" in js
+    assert "list ${index}" in js
+    assert "function liveNameTwins" in js
+    assert "starter" in js
+    assert "Use as Fight default" in js
+    assert "Delete this plan" in js
+    assert "Fight again" in js
+    assert "function rematchFight" in js
+    rematch = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
+    assert "That recorded plan is no longer on this set." in rematch
+    assert "That custom plan is not on this set." in rematch
+    assert "specsClose" in rematch
+    assert "state.strategies" in rematch
+    assert "resolveStrat(\"a\")" in rematch
+    assert "resolveStrat(\"b\")" in rematch
+    assert rematch.index("resolveStrat(\"a\")") < rematch.index("applyStrat(\"a\"")
+    saved_view = js[js.index("function savedStrategyView") : js.index("function libraryStrategyView")]
+    assert "preferences" in saved_view
+    assert "cmb_saved_keep" in saved_view
+    library_view = js[js.index("function libraryStrategyView") : js.index("function guestPlanView")]
+    assert "spec.protect" in library_view
+    assert "spec.search_aces" in library_view
+    selected = js[js.index("function selectedDeckStrategy") : js.index("function deckCardByName")]
+    assert "guestPlanView" in selected
+    assert "isLibraryPlanId" in selected
+    guest = js[js.index("function guestPlanView") : js.index("function ensureFightStratOption")]
+    assert 'startsWith("user:")' in guest
+    assert "savedStrategyView" in guest
+    assert "libraryStrategyView" in guest
+    set_plan = js[js.index("function selectedSetStrategy") : js.index("function planSaveHtml")]
+    assert "guestPlanView" in set_plan
+    swap = js[js.index("function swapFightSides") : js.index("function recalledFight")]
+    assert "ensureFightStratOption" in swap
+    match = js[js.index("function matchDeckPlan") : js.index("function recordPlan")]
+    assert "isLibraryPlanId" in match
+    fill = js[js.index("function fillFight") : js.index("function renderEditor")]
+    assert "ensureFightStratOption" in fill
+    helper = js[js.index("function ensureFightStratOption") : js.index("function isLibraryPlanId")]
+    assert 'startsWith("user:")' in helper
+    assert 'row.source === "user"' in helper
+    assert 'row.source === "library"' in helper
+    rematch_lib = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
+    assert "libraryStrategyView" in rematch_lib
+    assert "isLibraryPlanId" in rematch_lib
+    assert 'strategy.deck_id || deck.id' in js
+    assert "This saved overlay is shared across your sets." in js
+    assert "This overlay is shared across your sets." in js
+    assert "function matchDeckPlan" in js
+    assert "rec.strategy_labels?.[side] || plan?.name || spec.name" in js
+    assert "item.deck_a_id && item.deck_b_id" in js
+    assert "item.kind === \"fight\" && item.deck_a_id && item.deck_b_id" in js
+    assert "fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id)" in js
+    assert "fightDecksPlayable(item.deck_a_id, item.deck_b_id)" in js
+    playable = js[js.index("function fightDecksPlayable") : js.index("function fightInCurrentRule")]
+    assert "cardCount(da) === wantSize" in playable
+    assert "cardCount(db) === wantSize" in playable
+    lab_list = js[js.index("function paintLabList") : js.index("function bindLabFilters")]
+    assert "Boolean(da?.archived || db?.archived)" in lab_list
+    assert "archived matchup" in lab_list
+    assert "plan.deck_id !== source.id" in js
+    assert "strategy_ids" in js
+    assert "function applyFightPlan" in js
+    assert "shared.includes(currentRule())" in js
+    assert "Those sets are archived and stay out of fights." in js
+    assert "Could not load that matchup into Fight." in js
+    assert "function paintLabList" in js
+    assert "Find a card in this set" in js
+    assert "Edit this plan" in js
+    assert "Open in Lab" in js
+    assert "function bindResultActions" in js
+    assert "function theaterBeats" in js
+    assert "function renameSelectedSet" in js
+    assert "function copySelectedSet" in js
+    assert "Copy this set" in js
+    assert "family-cup-fight" in js
+    assert "<details class=\"panel\" id=\"fatePanel\"" in js
+    assert "function paintSetRoster" in js
+    assert "family-cup-set" in js
+    assert "combo-chip missing" in js
+    assert "Same set" in js
+    assert "panel.dataset.loaded" in js
+    assert "<details class=\"panel\" id=\"archivePanel\"" in js
+    assert "family-cup-view" in js
+    assert "function ruleDeckSize" in js
+    assert " · incomplete" in js
+    assert "plan-missing" in js
+    assert "thisRule: true" in js
+    assert "Starter" in js
+    assert "Household" in js
+    assert "function fightListsReady" in js
+    assert "Each list needs" in js
+    assert "function fightVisibleDecks" in js
+    assert "function fightDeckHaystack" in js
+    assert "function clearFightSearch" in js
+    assert "fightReadyHint" in js
+    assert "function openFightSet" in js
+    assert "Open A in Sets" in js
+    assert "Archived sets stay out of fights." in js
+    assert "Add cards before Fight." in js
+    assert "function fightLabTitle" in js
+    assert "function rememberLab" in js
+    assert "Close report" in js
+    assert "family-cup-lab" in js
+    assert "No fights for this rule in the loaded reports." in js
+    assert "Pick two different sets." in js
+    assert "function jumpToSetCard" in js
+    assert "family-cup-lab-filter" in js
+    assert "family-cup-games" in js
+    assert "function recalledLabFilter" in js
+    assert "fightThisSet" in js
+    assert 'id="fightThisSet"${cardCount(deck) === ruleDeckSize() ? "" : " disabled"}' in js
+    assert "family-cup-question" in js
+    assert "function recalledQuestion" in js
+    assert "function addMissingComboCard" in js
+    assert "fightDeckHaystack(deck).includes(q)" in js
+    assert "30-card Family Cup decks" not in js
+    assert "function makeSetPlanDefault" in js
+    assert "function deleteSetPlan" in js
+    assert "/api/strategies" in js
+    assert "/default-strategy" in js
     trades = js[js.index('$("#runTrades")') : js.index('$("#runTrades")') + 700]
     assert "strategy_a" in trades
     assert "strategy_b" in trades
@@ -452,15 +621,18 @@ def test_app_js_keeps_simulator_contracts():
     assert "startsWith(\"seed-\")" in js
     assert "data-delete-set" in js
     assert "function selectedSet" in js
-    start = js.index("function renderDecks")
+    start = js.index("function setCardsHtml")
     chunk = js[start : js.index("async function deleteSelectedSet")]
     assert "selectedSet()" in chunk
-    assert "sortedSetCards(d.cards)" in chunk
-    assert "cardTile(card, { deckId: d.id, index })" in chunk
+    assert "sortedSetCards(deck.cards)" in chunk
+    assert "cardTile(card, { deckId: deck.id, index })" in chunk
+    assert "setPlanHtml(d)" in chunk
     assert "state.decks.map" not in chunk
-    lab_js = js[js.index("async function renderLab") : js.index("function queryRateLine")]
+    lab_js = js[js.index("function paintLabList") : js.index("function queryRateLine")]
     assert '$("#labSims").innerHTML' in lab_js
     assert "Open report" in lab_js
+    assert "r.deck_a" in lab_js
+    assert "r.strategy_a" in lab_js
     assert "Open matrix" not in js
     assert "function showLabDetail" in js
     assert "function openCardPicker" in js
@@ -550,8 +722,16 @@ def test_fate_panel_sections_and_labels():
     assert "relative improvement, not the best deck" in js
     accept = js[js.index("async function acceptFateSuggestion") : js.index("async function loadFateReadout")]
     assert 'api("/api/decks"' in accept
+    assert "carrySetPlan(deck, copied)" in accept
     assert "data/lab" not in accept
     assert "seed-" not in accept
+    assert "async function carrySetPlan" in js
+    carry = js[js.index("async function carrySetPlan") : js.index("async function copySelectedSet")]
+    assert "cloned?.id || null" in carry
+    assert "|| plan.id" not in carry
+    assert "clonedByKey[plan.name]" not in carry
+    assert "deck_id: copied.id" in carry
+    assert "but the plan did not carry." in js
     named = js[js.index("function cardNamed") : js.index("async function acceptFateSuggestion")]
     assert 'deck.kind === "spare"' in named
     assert "function fateStill" in js

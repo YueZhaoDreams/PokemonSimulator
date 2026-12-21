@@ -9,11 +9,13 @@ from typing import Any
 from app.db import (
     get_deck,
     get_user_strategy,
+    list_all_user_strategies,
     list_user_strategies,
     save_deck,
     save_lab_experiment,
     save_user_strategy,
 )
+from app.engine.deck_play import preferences_from_spec
 from app.engine.strategies import StrategySpec, list_strategies
 from app.lab.patches import apply_deck_patch
 from app.lab.report import cells_from_attempts
@@ -43,7 +45,8 @@ def listed_strategies_for(viewer: dict | None) -> list[dict[str, Any]]:
     owner_id = (viewer or {}).get("id")
     if not owner_id:
         return out
-    for row in list_user_strategies(owner_id):
+    rows = list_all_user_strategies() if (viewer or {}).get("role") == "admin" else list_user_strategies(owner_id)
+    for row in rows:
         spec = row["spec"] if isinstance(row.get("spec"), dict) else {}
         out.append(
             {
@@ -53,6 +56,7 @@ def listed_strategies_for(viewer: dict | None) -> list[dict[str, Any]]:
                 "source": "user",
                 "spec": spec,
                 "deck_id": row.get("deck_id"),
+                "preferences": preferences_from_spec(spec),
             }
         )
     return out
@@ -79,7 +83,15 @@ def resolve_strategy_spec(value: object, viewer: dict | None = None) -> Strategy
         if not _can_use_strategy(viewer, row):
             raise ValueError("strategy not found")
         return StrategySpec.from_dict(row["spec"])
-    return StrategySpec.from_dict(raw)
+    key = raw.lower().replace(" ", "").replace("_", "-")
+    if key in {"gplus", "g-plus"}:
+        key = "g"
+    from app.engine.strategies import STRATEGY_LIBRARY
+
+    found = STRATEGY_LIBRARY.get(key) or STRATEGY_LIBRARY.get(key.replace("-", "_"))
+    if found is not None:
+        return found
+    raise ValueError("strategy not found")
 
 
 def _cell_for_lock(experiment: dict, cell_id: str) -> dict:
@@ -117,7 +129,7 @@ def lock_lab_cell(
 
     spec = resolve_deck_strategy(spec_src, deck, viewer).to_dict()
     title = str(cell.get("title") or cell_id)
-    owner_id = experiment["owner_id"]
+    owner_id = (deck.get("owner_id") if deck else None) or experiment["owner_id"]
     saved = save_user_strategy(
         owner_id=owner_id,
         name=title,

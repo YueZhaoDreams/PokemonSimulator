@@ -93,6 +93,7 @@ SHIPPED_COMBOS: dict[str, tuple[dict[str, Any], ...]] = {
             "id": "cmb_hydro_insurance",
             "title": "Hydro insurance bench",
             "cards": ["Wailmer", "Sudowoodo", "Relicanth"],
+            "need": 2,
             "preference": "Bench two non-Lightning Pokémon so Hydro Splash cannot wipe the board.",
         },
     ),
@@ -343,6 +344,38 @@ def _present(cards: list[str], names: set[str]) -> list[str]:
     return [name for name in cards if name in names]
 
 
+def _missing(cards: list[str], names: set[str]) -> list[str]:
+    return [name for name in cards if name not in names]
+
+
+def _printing_base(name: str) -> str:
+    text = str(name or "").strip()
+    if text.lower().endswith(" ex"):
+        text = text[:-3].strip()
+    return text.casefold()
+
+
+def _combo_row(raw: dict[str, Any], names: set[str]) -> dict[str, Any] | None:
+    wanted = [str(name) for name in (raw.get("cards") or [])]
+    cards = _present(wanted, names)
+    if not cards:
+        return None
+    row: dict[str, Any] = {
+        "id": raw["id"],
+        "title": raw["title"],
+        "cards": cards,
+        "preference": raw.get("preference") or "",
+    }
+    present_bases = {_printing_base(name) for name in cards}
+    missing = [name for name in _missing(wanted, names) if _printing_base(name) not in present_bases]
+    need = raw.get("need")
+    if need is not None and len(cards) >= int(need):
+        missing = []
+    if missing:
+        row["missing"] = missing
+    return row
+
+
 def preferences_from_spec(spec: dict[str, Any]) -> list[dict[str, Any]]:
     rows = []
     for key, label in PREFERENCE_KEYS:
@@ -360,17 +393,9 @@ def combos_for_strategy(strategy_name: str, deck: dict | None) -> list[dict[str,
     names = _card_names(deck)
     out: list[dict[str, Any]] = []
     for raw in SHIPPED_COMBOS.get(strategy_name, ()):
-        cards = _present(list(raw.get("cards") or []), names)
-        if not cards:
-            continue
-        out.append(
-            {
-                "id": raw["id"],
-                "title": raw["title"],
-                "cards": cards,
-                "preference": raw.get("preference") or "",
-            }
-        )
+        row = _combo_row(raw, names)
+        if row:
+            out.append(row)
     spec = STRATEGY_LIBRARY.get(strategy_name)
     if spec:
         keep = _present(list(spec.protect), names)
@@ -427,17 +452,9 @@ def _user_combos(spec: dict[str, Any], deck: dict | None) -> list[dict[str, Any]
     library_name = spec.get("name") if spec.get("name") in SHIPPED_COMBOS else None
     if library_name:
         for raw in SHIPPED_COMBOS[library_name]:
-            cards = _present(list(raw.get("cards") or []), names)
-            if not cards:
-                continue
-            out.append(
-                {
-                    "id": raw["id"],
-                    "title": raw["title"],
-                    "cards": cards,
-                    "preference": raw.get("preference") or "",
-                }
-            )
+            row = _combo_row(raw, names)
+            if row:
+                out.append(row)
     keep = _present([str(n) for n in (spec.get("protect") or [])], names)
     if keep:
         out.append(
@@ -525,7 +542,7 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
     owner_id = (viewer or {}).get("id")
     if not owner_id:
         return out
-    from app.db import list_user_strategies
+    from app.db import list_deck_user_strategies
     from app.lab.owned import user_strategy_option_id
 
     deck_id = str(deck.get("id") or "")
@@ -535,34 +552,76 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
         owners.add(deck_owner)
     seen: set[str] = set()
     for saved_owner in owners:
-        for row in list_user_strategies(saved_owner):
+        for row in list_deck_user_strategies(saved_owner, deck_id):
             sid = user_strategy_option_id(row["id"])
             if sid in seen:
                 continue
             bound = row.get("deck_id")
             if bound and bound != deck_id:
                 continue
-            if not bound and saved_owner != owner_id and viewer.get("role") != "admin":
+            if not bound and saved_owner != (deck_owner or owner_id):
                 continue
             seen.add(sid)
             spec = row["spec"] if isinstance(row.get("spec"), dict) else {}
-            out.append(
-                _strategy_view(
-                    strategy_id=sid,
-                    name=row["name"],
-                    spec=spec,
-                    source="user",
-                    deck=deck,
-                )
+            view = _strategy_view(
+                strategy_id=sid,
+                name=row["name"],
+                spec=spec,
+                source="user",
+                deck=deck,
             )
+            view["deck_id"] = row.get("deck_id")
+            out.append(view)
     return out
+
+
+def library_strategy_key(value: object) -> str | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    key = raw.lower().replace(" ", "").replace("_", "-")
+    if key in {"gplus", "g-plus"}:
+        key = "g"
+    if key in STRATEGY_LIBRARY:
+        return key
+    alt = key.replace("-", "_")
+    if alt in STRATEGY_LIBRARY:
+        return alt
+    return None
+
+
+def _deck_strategy_match(value: object, deck: dict | None, viewer: dict | None = None) -> dict | None:
+    raw = str(value or "").strip()
+    if not raw or not deck:
+        return None
+    attached = attach_deck_play(deck, viewer) or {}
+    plays = attached.get("strategies") or []
+    by_id = next((row for row in plays if row.get("id") == raw), None)
+    if by_id:
+        return by_id
+    if library_strategy_key(raw):
+        return None
+    return next(
+        (row for row in plays if row.get("source") == "user" and row.get("name") == raw),
+        None,
+    )
 
 
 def resolve_deck_strategy(value: object, deck: dict | None, viewer: dict | None = None) -> StrategySpec:
     from app.lab.owned import resolve_strategy_spec
 
     if value in (None, ""):
-        return resolve_strategy_spec(default_strategy_id_for(deck), viewer)
+        attached = attach_deck_play(deck, viewer) if deck else None
+        chosen = (attached or {}).get("default_strategy_id") or default_strategy_id_for(deck)
+        return resolve_strategy_spec(chosen, viewer)
+    if isinstance(value, str) and not str(value).startswith("user:"):
+        match = _deck_strategy_match(value, deck, viewer)
+        if match:
+            chosen = match.get("id") if match.get("source") == "user" else (match.get("name") or match.get("id"))
+            return resolve_strategy_spec(chosen, viewer)
+        library = library_strategy_key(value)
+        if library:
+            return resolve_strategy_spec(library, viewer)
     return resolve_strategy_spec(value, viewer)
 
 
@@ -570,7 +629,64 @@ def attach_deck_play(deck: dict | None, viewer: dict | None = None) -> dict | No
     if not deck:
         return deck
     out = dict(deck)
+    stored = str(out.get("default_strategy_id") or "").strip()
     plays = strategies_for_deck(out, viewer)
+    match = None
+    if stored:
+        match = next((row for row in plays if row.get("id") == stored or row.get("name") == stored), None)
+    if match:
+        for row in plays:
+            row["default"] = row.get("id") == match.get("id")
+        out["strategies"] = plays
+        out["default_strategy_id"] = match["id"]
+        return out
     out["strategies"] = plays
     out["default_strategy_id"] = next((row["id"] for row in plays if row.get("default")), default_strategy_id_for(out))
     return out
+
+
+def recorded_strategy_id(value: object, fallback: object = "") -> str:
+    if isinstance(value, dict):
+        raw = value.get("id") or ""
+        return str(raw).strip()
+    if value in (None, ""):
+        return str(fallback or "").strip()
+    return str(value).strip()
+
+
+def recorded_deck_strategy_id(
+    value: object,
+    deck: dict | None,
+    viewer: dict | None = None,
+    fallback: object = "",
+) -> str:
+    if isinstance(value, dict) or value in (None, ""):
+        return recorded_strategy_id(value, fallback)
+    raw = str(value).strip()
+    match = _deck_strategy_match(raw, deck, viewer)
+    if match:
+        return str(match.get("id") or raw)
+    library = library_strategy_key(raw)
+    if library:
+        return library
+    return raw
+
+
+def strategy_label_for(deck: dict | None, viewer: dict | None, strategy_id: object, spec: dict | None = None) -> str:
+    attached = attach_deck_play(deck, viewer) or {}
+    wanted = str(strategy_id or attached.get("default_strategy_id") or "").strip()
+    for row in attached.get("strategies") or []:
+        if row.get("id") == wanted or row.get("name") == wanted:
+            return str(row.get("name") or wanted)
+    if wanted.startswith("user:"):
+        from app.db import get_user_strategy
+
+        row = get_user_strategy(wanted)
+        if row and (
+            not viewer
+            or viewer.get("role") == "admin"
+            or row.get("owner_id") == viewer.get("id")
+            or row.get("owner_id") == (deck or {}).get("owner_id")
+        ):
+            return str(row.get("name") or wanted)
+    return str((spec or {}).get("name") or wanted)

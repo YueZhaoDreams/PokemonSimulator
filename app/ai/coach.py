@@ -285,8 +285,8 @@ def _narrate_sim(result: dict, lang: str = "en") -> str:
         lines = [
             f"用家庭杯规则跑了 **{method['games']:,}** 局，种子 {method['seed']}。",
             method["how"],
-            f"策略：A = {result['strategies']['a']['name']}（{result['strategies']['a']['description']}）· "
-            f"B = {result['strategies']['b']['name']}（{result['strategies']['b']['description']}）。",
+            f"策略：A = {(result.get('strategy_labels') or {}).get('a') or result['strategies']['a']['name']}（{result['strategies']['a']['description']}）· "
+            f"B = {(result.get('strategy_labels') or {}).get('b') or result['strategies']['b']['name']}（{result['strategies']['b']['description']}）。",
             "",
             f"**结果：** A 胜 {res['win_rate_a']:.1%} · B 胜 {res['win_rate_b']:.1%} · 平 {res['tie_rate']:.1%}。",
         ]
@@ -306,8 +306,8 @@ def _narrate_sim(result: dict, lang: str = "en") -> str:
     lines = [
         f"Ran **{method['games']:,} games** with seed {method['seed']} in the family-rules engine.",
         method["how"],
-        f"Strategies: A = {result['strategies']['a']['name']} ({result['strategies']['a']['description']}) · "
-        f"B = {result['strategies']['b']['name']} ({result['strategies']['b']['description']}).",
+        f"Strategies: A = {(result.get('strategy_labels') or {}).get('a') or result['strategies']['a']['name']} ({result['strategies']['a']['description']}) · "
+        f"B = {(result.get('strategy_labels') or {}).get('b') or result['strategies']['b']['name']} ({result['strategies']['b']['description']}).",
         "",
         f"**Results:** A wins {res['win_rate_a']:.1%} · B wins {res['win_rate_b']:.1%} · ties {res['tie_rate']:.1%}.",
     ]

@@ -2,10 +2,25 @@ const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 let state = { decks: [], strategies: [], rulePresets: [], scanCards: [], scanCrops: [], chatId: null, history: [], chatMode: "list", chatLang: "zh", chatOpened: false, rules: null, user: null, users: [] };
 let lastFightDeck = { a: "", b: "" };
+const setPlanPick = {};
+let setCardQuery = "";
+let lastSetCardsId = "";
+let labCache = [];
 const CHAT_STORE = "family-cup-chat-id";
 const SFX_STORE = "family-cup-sfx";
 const PAD_LANG_STORE = "family-cup-lang";
 const SHINY_STORE = "family-cup-shiny";
+const FIGHT_STORE = "family-cup-fight";
+const SET_STORE = "family-cup-set";
+const VIEW_STORE = "family-cup-view";
+const LAB_STORE = "family-cup-lab";
+const LAB_FILTER_STORE = "family-cup-lab-filter";
+const GAMES_STORE = "family-cup-games";
+const QUESTION_STORE = "family-cup-question";
+const labFilter = recalledLabFilter();
+let setRosterQuery = "";
+let fightDeckQuery = "";
+let ownedCardQuery = "";
 const REDUCE = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 const TYPE_TINT = {
@@ -38,14 +53,20 @@ Hi! I’m Combo Cub — talk or type here and I’ll help with Family Cup.
 
 中文和英文都可以。English or 中文 is fine.`;
 
-const THEATER_BEATS = [
-  "Shuffling both 30-card Family Cup decks…",
-  "Setting 3 prize cards face-down…",
-  "Mulligan until a Basic Pokémon…",
-  "Attaching a Pokémon as matching energy…",
-  "First player skips the draw and the attack…",
-  "Checking paralysis, knockouts, and prize takes…",
-];
+function theaterBeats() {
+  const size = Number(state.rules?.deck_size) || (currentRule() === "s30" ? 30 : 60);
+  const prizes = prizeCount();
+  const beats = [
+    `Shuffling both ${size}-card Family Cup decks…`,
+    `Setting ${prizes} prize cards face-down…`,
+    "Mulligan until a Basic Pokémon…",
+  ];
+  if (state.rules?.pokemon_as_energy) beats.push("Attaching a Pokémon as matching energy…");
+  else beats.push("Attaching Energy from hand…");
+  beats.push("First player skips the draw and the attack…");
+  beats.push("Checking paralysis, knockouts, and prize takes…");
+  return beats;
+}
 
 async function api(path, opts = {}) {
   const res = await fetch(path, opts);
@@ -175,7 +196,27 @@ function show(view) {
   }
   if (view === "fight") fillFight();
   if (view === "lab") renderLab();
+  rememberView(view);
   ping("click");
+}
+
+function recalledView() {
+  try {
+    const view = localStorage.getItem(VIEW_STORE);
+    if (view === "cards" || view === "decks" || view === "fight" || view === "lab") return view;
+  } catch {
+    /* private mode */
+  }
+  return "cards";
+}
+
+function rememberView(view) {
+  if (view !== "cards" && view !== "decks" && view !== "fight" && view !== "lab") return;
+  try {
+    localStorage.setItem(VIEW_STORE, view);
+  } catch {
+    /* private mode */
+  }
 }
 
 function markdownInline(text) {
@@ -687,7 +728,7 @@ function startTheater() {
   let i = 0;
   const tick = () => {
     const extra = theaterNames();
-    const pool = THEATER_BEATS.concat(extra);
+    const pool = theaterBeats().concat(extra);
     line.textContent = pool[i % pool.length];
     i += 1;
   };
@@ -827,8 +868,14 @@ function paintArena() {
   if ($("#mixB")) $("#mixB").innerHTML = mixHtml(b?.cards);
   const sa = selectedDeckStrategy("a");
   const sb = selectedDeckStrategy("b");
+  if ($("#planNameA")) $("#planNameA").textContent = sa ? `${sa.name}${sa.default ? " · default" : ""}` : "";
+  if ($("#planNameB")) $("#planNameB").textContent = sb ? `${sb.name}${sb.default ? " · default" : ""}` : "";
   if ($("#stratBlurb")) {
-    $("#stratBlurb").textContent = [sa?.description, sb?.description].filter(Boolean).join("  ·  ");
+    const bits = [
+      sa ? `A ${sa.name}` : "",
+      sb ? `B ${sb.name}` : "",
+    ].filter(Boolean);
+    $("#stratBlurb").textContent = bits.length ? bits.join("  ·  ") : "";
   }
   paintDeckPlan("a", sa);
   paintDeckPlan("b", sb);
@@ -837,11 +884,19 @@ function paintArena() {
       : stage.classList.contains("winner-b") ? "b"
       : stage.classList.contains("winner-tie") ? "tie"
       : "";
-    if (winning === "a") $("#arenaHint").textContent = `${a.name} takes it`;
-    else if (winning === "b") $("#arenaHint").textContent = `${b.name} takes it`;
+    const size = ruleDeckSize();
+    const shortA = cardCount(a) !== size;
+    const shortB = cardCount(b) !== size;
+    if (a.id === b.id && !winning) $("#arenaHint").textContent = "Same set";
+    else if (!winning && shortA && shortB) $("#arenaHint").textContent = "Both short";
+    else if (!winning && shortA) $("#arenaHint").textContent = "A short";
+    else if (!winning && shortB) $("#arenaHint").textContent = "B short";
+    else if (winning === "a") $("#arenaHint").textContent = `${sa?.name || "A"} wins`;
+    else if (winning === "b") $("#arenaHint").textContent = `${sb?.name || "B"} wins`;
     else if (winning === "tie") $("#arenaHint").textContent = "Even match";
-    else $("#arenaHint").textContent = `${a.name} vs ${b.name}`;
+    else $("#arenaHint").textContent = `${sa?.name || "A"} vs ${sb?.name || "B"}`;
   }
+  paintFightReady();
 }
 
 async function loadApp() {
@@ -867,9 +922,12 @@ async function loadApp() {
   const preset = state.rulePresets?.find((p) => p.preset === currentRule());
   paintRules(preset || health.rules);
   fillFight();
+  if ($("#games")) $("#games").value = recalledGames();
+  if ($("#simQuestion")) $("#simQuestion").value = recalledQuestion();
   renderUsers();
-  show("cards");
-  showPadCatalog();
+  const start = recalledView();
+  show(start);
+  if (start === "cards") showPadCatalog();
 }
 
 function renderUsers() {
@@ -995,38 +1053,596 @@ function deckStrategies(deck) {
   return Array.isArray(deck?.strategies) ? deck.strategies : [];
 }
 
+function applyFightPlan(deckId, strategyId) {
+  if (!deckId || !strategyId) return;
+  for (const side of ["a", "b"]) {
+    const deckSel = $(side === "a" ? "#deckA" : "#deckB");
+    const stratSel = $(side === "a" ? "#stratA" : "#stratB");
+    if (deckSel?.value !== deckId || !stratSel) continue;
+    if ([...stratSel.options].some((o) => o.value === strategyId)) stratSel.value = strategyId;
+  }
+  rememberFight();
+  paintArena();
+}
+
+function savedStrategyView(row, deck) {
+  if (!row) return null;
+  const spec = row.spec && typeof row.spec === "object" ? row.spec : {};
+  const prefKeys = [
+    ["prefer_damage", "Damage"],
+    ["prefer_status", "Status"],
+    ["bench_fill", "Bench"],
+    ["evolve_asap", "Evolve"],
+    ["attach_pokemon_as_energy", "Pokémon as Energy"],
+    ["item_spend", "Items"],
+    ["self_preserve", "Preserve"],
+  ];
+  const preferences = Array.isArray(row.preferences) && row.preferences.length
+    ? row.preferences
+    : prefKeys.flatMap(([id, label]) => {
+      const value = Number(spec[id]);
+      return Number.isFinite(value) ? [{ id, label, value }] : [];
+    });
+  const names = new Set((deck?.cards || []).map((card) => card?.name).filter(Boolean));
+  const comboFrom = (id, title, cards, preference) => {
+    const wanted = (cards || []).filter(Boolean);
+    if (!wanted.length) return null;
+    const present = wanted.filter((name) => names.has(name));
+    const missing = wanted.filter((name) => !names.has(name));
+    if (!present.length && !missing.length) return null;
+    return { id, title, cards: present, missing, preference };
+  };
+  const combos = Array.isArray(row.combos) && row.combos.length
+    ? row.combos
+    : [
+      comboFrom("cmb_saved_keep", "Keep", spec.protect, "Saved keep list for this overlay."),
+      comboFrom("cmb_saved_search", "Search", spec.search_aces, "Saved search preference."),
+      comboFrom("cmb_saved_closers", "Closers", spec.closers, "Saved closers."),
+    ].filter(Boolean);
+  return {
+    ...row,
+    spec,
+    description: row.description || spec.description || "",
+    preferences,
+    combos,
+  };
+}
+
+function libraryStrategyView(row, deck) {
+  if (!row) return null;
+  const spec = row.spec && typeof row.spec === "object" ? row.spec : row;
+  const prefKeys = [
+    ["prefer_damage", "Damage"],
+    ["prefer_status", "Status"],
+    ["bench_fill", "Bench"],
+    ["evolve_asap", "Evolve"],
+    ["attach_pokemon_as_energy", "Pokémon as Energy"],
+    ["item_spend", "Items"],
+    ["self_preserve", "Preserve"],
+  ];
+  const preferences = Array.isArray(row.preferences) && row.preferences.length
+    ? row.preferences
+    : prefKeys.flatMap(([id, label]) => {
+      const value = Number(spec[id]);
+      return Number.isFinite(value) ? [{ id, label, value }] : [];
+    });
+  const names = new Set((deck?.cards || []).map((card) => card?.name).filter(Boolean));
+  const comboFrom = (id, title, cards, preference) => {
+    const wanted = (cards || []).filter(Boolean);
+    if (!wanted.length) return null;
+    const present = wanted.filter((name) => names.has(name));
+    const missing = wanted.filter((name) => !names.has(name));
+    if (!present.length && !missing.length) return null;
+    return { id, title, cards: present, missing, preference };
+  };
+  const combos = Array.isArray(row.combos) && row.combos.length
+    ? row.combos
+    : [
+      comboFrom(`cmb_keep_${row.name || row.id}`, "Keep", spec.protect, "Do not spend these as Energy or as cheap prizes."),
+      comboFrom(`cmb_search_${row.name || row.id}`, "Search", spec.search_aces, "Search prefers these cards."),
+      comboFrom(`cmb_closers_${row.name || row.id}`, "Closers", spec.closers, "This plan's closers."),
+    ].filter(Boolean);
+  return {
+    ...row,
+    id: row.id || row.name,
+    name: row.name || row.id,
+    source: "library",
+    spec,
+    description: row.description || spec.description || "",
+    preferences,
+    combos,
+    deck_id: deck?.id || row.deck_id || null,
+  };
+}
+
+function guestPlanView(strategyId, deck) {
+  if (!strategyId) return null;
+  if (String(strategyId).startsWith("user:")) {
+    return savedStrategyView((state.strategies || []).find((row) => row.id === strategyId && row.source === "user"), deck);
+  }
+  return libraryStrategyView(
+    (state.strategies || []).find((row) => row.source === "library" && (row.id === strategyId || row.name === strategyId)),
+    deck,
+  );
+}
+
+function ensureFightStratOption(sel, strategyId) {
+  if (!sel || !strategyId || [...sel.options].some((o) => o.value === strategyId)) return;
+  if (String(strategyId).startsWith("user:")) {
+    const saved = (state.strategies || []).find((row) => row.id === strategyId && row.source === "user");
+    if (!saved) return;
+    const opt = document.createElement("option");
+    opt.value = saved.id;
+    opt.textContent = `${saved.name} (saved)`;
+    sel.appendChild(opt);
+    return;
+  }
+  const lib = (state.strategies || []).find((row) => row.source === "library" && (row.id === strategyId || row.name === strategyId));
+  if (!lib) return;
+  const opt = document.createElement("option");
+  opt.value = lib.id || lib.name;
+  opt.textContent = lib.name || strategyId;
+  sel.appendChild(opt);
+}
+
+function isLibraryPlanId(planId) {
+  const raw = String(planId || "");
+  return Boolean(raw) && (state.strategies || []).some((row) => row.source === "library" && (row.id === raw || row.name === raw));
+}
+
 function selectedDeckStrategy(side) {
   const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
   const stratId = $(side === "a" ? "#stratA" : "#stratB")?.value;
   const deck = (state.decks || []).find((d) => d.id === deckId);
   const plays = deckStrategies(deck);
-  return plays.find((s) => (s.id || s.name) === stratId) || plays.find((s) => s.name === stratId) || plays[0] || null;
+  return plays.find((s) => s.id === stratId)
+    || plays.find((s) => (s.id || s.name) === stratId && s.source !== "user")
+    || (!isLibraryPlanId(stratId) ? plays.find((s) => s.name === stratId) : null)
+    || guestPlanView(stratId, deck)
+    || plays[0]
+    || null;
+}
+
+function deckCardByName(deck, name) {
+  const folded = foldName(name);
+  return (deck?.cards || []).find((card) => foldName(card.name) === folded) || { name };
+}
+
+function comboCopyCount(deck, name) {
+  const folded = foldName(name);
+  return (deck?.cards || []).filter((card) => foldName(card.name) === folded).length;
+}
+
+function comboChip(name, deck, missing) {
+  const copies = comboCopyCount(deck, name);
+  const label = missing ? `${name} · missing` : (copies > 1 ? `${name} ×${copies}` : name);
+  const cls = missing ? "combo-chip missing" : "combo-chip";
+  return `<button type="button" class="${cls}" data-combo-card="${esc(name)}" data-combo-deck="${esc(deck?.id || "")}">${esc(label)}</button>`;
+}
+
+function comboCardsHtml(combo, deck) {
+  const cards = combo.cards || [];
+  const missing = combo.missing || [];
+  if (!cards.length && !missing.length) return "";
+  return `<div class="combo-chips">${cards.map((name) => comboChip(name, deck, false)).join("")}${missing.map((name) => comboChip(name, deck, true)).join("")}</div>`;
+}
+
+function planHtml(strategy, deck, opts = {}) {
+  if (!strategy) return `<p class="tiny">This deck has no strategy yet.</p>`;
+  const prefs = (strategy.preferences || []).map((pref) => {
+    const pct = Math.round(Math.max(0, Math.min(1, Number(pref.value) || 0)) * 100);
+    return `<div class="pref-row"><span>${esc(pref.label)}</span><i style="--w:${pct}%"></i><em>${pct}</em></div>`;
+  }).join("");
+  const missingCards = [...new Set((strategy.combos || []).flatMap((combo) => combo.missing || []))];
+  const missNote = missingCards.length
+    ? `<p class="tiny plan-missing">${missingCards.length === 1 ? "1 combo card is" : `${missingCards.length} combo cards are`} missing from this list: ${esc(missingCards.join(", "))}</p>`
+    : "";
+  const combos = (strategy.combos || []).map((combo) => `
+    <article class="combo-card">
+      <strong>${esc(combo.title || combo.id || "Combo")}</strong>
+      ${comboCardsHtml(combo, deck)}
+      <p class="tiny">${esc(combo.preference || "")}</p>
+    </article>`).join("");
+  const writeup = strategy.description
+    ? `<details class="plan-writeup"><summary>How this plan plays</summary><p class="tiny">${esc(strategy.description)}</p></details>`
+    : "";
+  const prefBlock = opts.compact
+    ? `<details class="plan-writeup"><summary>Preferences</summary><div class="pref-list">${prefs || `<p class="tiny">No preference weights on this strategy.</p>`}</div></details>`
+    : `<h3>Preferences</h3><div class="pref-list">${prefs || `<p class="tiny">No preference weights on this strategy.</p>`}</div>`;
+  const source = strategy.source === "user" ? "saved" : "shipped";
+  const edit = opts.edit && deck
+    ? `<button type="button" class="ghost" data-edit-plan="${esc(strategy.deck_id || deck.id)}" data-edit-strat="${esc(strategy.id || strategy.name || "")}">Edit this plan</button>`
+    : "";
+  return `
+    <div class="plan-head">
+      <div>
+        <div class="plan-kicker">${esc(source)} plan</div>
+        <strong>${esc(strategy.name || strategy.id || "Strategy")}</strong>
+      </div>
+      <div class="plan-head-tools">
+        ${strategy.default ? `<span class="plan-default">Deck default</span>` : ""}
+        ${edit}
+      </div>
+    </div>
+    ${writeup}
+    ${prefBlock}
+    <h3>Combos</h3>
+    ${missNote}
+    <div class="combo-list">${combos || `<p class="tiny">No combo cards from this list matched.</p>`}</div>
+  `;
+}
+
+function bindPlanCards(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-combo-card]").forEach((btn) => {
+    btn.onclick = () => {
+      const deck = (state.decks || []).find((d) => d.id === btn.dataset.comboDeck);
+      const name = btn.dataset.comboCard;
+      if ($("#view-decks") && !$("#view-decks").classList.contains("hidden") && deck && $("#viewSet")?.value === deck.id) {
+        jumpToSetCard(deck, name);
+        return;
+      }
+      if (deck && btn.classList.contains("missing")) {
+        addMissingComboCard(deck, name);
+        return;
+      }
+      openCardDetail(deckCardByName(deck, name));
+    };
+  });
+  root.querySelectorAll("[data-edit-plan]").forEach((btn) => {
+    btn.onclick = () => openSetPlan(btn.dataset.editPlan, btn.dataset.editStrat);
+  });
+}
+
+function fightStratChipsHtml(side, deck, current) {
+  const plays = deckStrategies(deck).slice();
+  if (current && !plays.some((s) => (s.id || s.name) === (current.id || current.name))) plays.push(current);
+  if (plays.length < 2) return "";
+  return `<div class="plan-switch">${plays.map((s) => {
+    const value = s.id || s.name;
+    const base = s.source === "user" ? `${s.name} (saved)` : s.name;
+    const label = s.default ? `${base} · default` : base;
+    const on = current && (current.id || current.name) === value;
+    return `<button type="button" class="${on ? "" : "secondary"}" data-fight-side="${esc(side)}" data-fight-strat="${esc(value)}" aria-pressed="${on ? "true" : "false"}">${esc(label)}</button>`;
+  }).join("")}</div>`;
+}
+
+function bindFightStratChips(root, side) {
+  root?.querySelectorAll("[data-fight-strat]").forEach((btn) => {
+    btn.onclick = () => {
+      const sel = $(side === "a" ? "#stratA" : "#stratB");
+      if (!sel) return;
+      sel.value = btn.dataset.fightStrat;
+      resetArenaResult();
+      rememberFight();
+      paintArena();
+    };
+  });
+}
+
+function paintFightStratChips(side, deck, current) {
+  const box = $(side === "a" ? "#stratChipsA" : "#stratChipsB");
+  if (!box) return;
+  box.innerHTML = fightStratChipsHtml(side, deck, current);
+  bindFightStratChips(box, side);
 }
 
 function paintDeckPlan(side, strategy) {
   const box = $(side === "a" ? "#planA" : "#planB");
   if (!box) return;
-  if (!strategy) {
-    box.innerHTML = `<p class="tiny">This deck has no strategy yet.</p>`;
+  const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  box.innerHTML = planHtml(strategy, deck, { compact: true, edit: true });
+  bindPlanCards(box);
+  paintFightStratChips(side, deck, strategy);
+}
+
+function selectedSetStrategy(deck) {
+  const plays = deckStrategies(deck);
+  const picked = setPlanPick[deck?.id];
+  return plays.find((s) => s.id === picked)
+    || plays.find((s) => (s.id || s.name) === picked && s.source !== "user")
+    || (!isLibraryPlanId(picked) ? plays.find((s) => s.name === picked) : null)
+    || guestPlanView(picked, deck)
+    || plays.find((s) => s.default)
+    || plays[0]
+    || null;
+}
+
+function planSaveHtml(deck, strategy) {
+  if (!strategy) return "";
+  const prefs = (strategy.preferences || []).filter((pref) => pref.id && pref.id !== "hold_as_energy");
+  const sliders = prefs.map((pref) => {
+    const pct = Math.round(Math.max(0, Math.min(1, Number(pref.value) || 0)) * 100);
+    return `<label>${esc(pref.label)}<input type="range" min="0" max="100" value="${pct}" data-plan-pref="${esc(pref.id)}" /><em>${pct}</em></label>`;
+  }).join("");
+  const saveLabel = strategy.source === "user" ? "Update this plan" : "Save as my plan";
+  const onSet = deckStrategies(deck).some((row) => (row.id || row.name) === (strategy.id || strategy.name));
+  const defaultBtn = strategy.default || !onSet
+    ? ""
+    : `<button type="button" class="secondary" id="makePlanDefault">Use as Fight default</button>`;
+  const deleteBtn = strategy.source === "user"
+    ? `<button type="button" class="danger" id="deletePlanBtn">Delete this plan</button>`
+    : "";
+  return `
+    <div class="plan-tools">${defaultBtn}${deleteBtn}</div>
+    <details class="plan-save">
+      <summary>${esc(saveLabel)}</summary>
+      <p class="tiny">${strategy.source === "user" && strategy.id && !strategy.deck_id
+        ? "This saved overlay is shared across your sets. Combos still come from the printed list. Saving also makes this the Fight default."
+        : "Saved plans stay on this set. Combos still come from the printed list. Saving also makes this the Fight default."}</p>
+      <label for="savePlanName">Name</label>
+      <input id="savePlanName" value="${esc(strategy.source === "user" ? strategy.name : `${deck.name} · ${strategy.name}`)}" />
+      <div class="pref-edit">${sliders || `<p class="tiny">No preference weights to edit.</p>`}</div>
+      <button type="button" id="savePlanBtn">${esc(saveLabel)}</button>
+    </details>`;
+}
+
+function setPlanHtml(deck) {
+  const plays = deckStrategies(deck).slice();
+  const current = selectedSetStrategy(deck);
+  if (current && !plays.some((s) => (s.id || s.name) === (current.id || current.name))) plays.push(current);
+  const chips = plays.map((s) => {
+    const value = s.id || s.name;
+    const base = s.source === "user" ? `${s.name} (saved)` : s.name;
+    const label = s.default ? `${base} · default` : base;
+    const on = current && (current.id || current.name) === value;
+    return `<button type="button" class="${on ? "" : "secondary"}" data-set-plan="${esc(value)}" aria-pressed="${on ? "true" : "false"}">${esc(label)}</button>`;
+  }).join("");
+  return `
+    <div class="panel" id="setPlanPanel" data-deck-id="${esc(deck.id)}">
+      <div class="plan-head">
+        <h3>Plan</h3>
+        <button type="button" id="fightThisSet"${cardCount(deck) === ruleDeckSize() ? "" : " disabled"}>Fight this set</button>
+      </div>
+      <p class="tiny">This list's strategies travel with the deck. Fight uses the default unless you override it.</p>
+      <div class="plan-switch">${chips || `<p class="tiny">No strategy on this list yet.</p>`}</div>
+      <div id="setPlanBody" class="deck-plan">${planHtml(current, deck)}</div>
+      ${planSaveHtml(deck, current)}
+    </div>`;
+}
+
+function bindSetPlan(deck) {
+  const panel = $("#setPlanPanel");
+  if (!panel) return;
+  bindPlanCards(panel);
+  panel.querySelectorAll("[data-set-plan]").forEach((btn) => {
+    btn.onclick = () => {
+      setPlanPick[deck.id] = btn.dataset.setPlan;
+      renderDecks();
+    };
+  });
+  panel.querySelectorAll("[data-plan-pref]").forEach((input) => {
+    input.oninput = () => {
+      const em = input.parentElement?.querySelector("em");
+      if (em) em.textContent = input.value;
+    };
+  });
+  $("#fightThisSet")?.addEventListener("click", () => fightThisSet(deck.id, selectedSetStrategy(deck)?.id || selectedSetStrategy(deck)?.name));
+  $("#savePlanBtn")?.addEventListener("click", () => saveSetPlan(deck));
+  $("#makePlanDefault")?.addEventListener("click", () => makeSetPlanDefault(deck));
+  $("#deletePlanBtn")?.addEventListener("click", () => deleteSetPlan(deck));
+}
+
+async function saveSetPlan(deck) {
+  const current = selectedSetStrategy(deck);
+  if (!current) return;
+  const name = ($("#savePlanName")?.value || "").trim() || `${deck.name} plan`;
+  const spec = { ...(current.spec || {}) };
+  document.querySelectorAll("[data-plan-pref]").forEach((input) => {
+    spec[input.dataset.planPref] = Math.max(0, Math.min(1, Number(input.value) / 100));
+  });
+  const payload = { name, spec };
+  if (current.source === "user" && current.id) payload.id = current.id;
+  if (!(current.source === "user" && current.id && !current.deck_id)) payload.deck_id = deck.id;
+  try {
+    const saved = await api("/api/strategies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    state.decks = await api("/api/decks");
+    state.strategies = await api("/api/strategies");
+    setPlanPick[deck.id] = saved.id;
+    try {
+      await api(`/api/decks/${encodeURIComponent(deck.id)}/default-strategy`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ strategy_id: saved.id }),
+      });
+      state.decks = await api("/api/decks");
+    } catch (err) {
+      toast(err.message, "bad");
+    }
+    fillFight();
+    applyFightPlan(deck.id, saved.id);
+    renderDecks();
+    toast(`Saved ${saved.name} on ${deck.name}`);
+  } catch (err) {
+    toast(err.message, "bad");
+  }
+}
+
+async function makeSetPlanDefault(deck) {
+  const current = selectedSetStrategy(deck);
+  if (!current) return;
+  try {
+    const saved = await api(`/api/decks/${encodeURIComponent(deck.id)}/default-strategy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: current.id || current.name }),
+    });
+    const i = state.decks.findIndex((d) => d.id === deck.id);
+    if (i >= 0) state.decks[i] = saved;
+    else state.decks = await api("/api/decks");
+    fillFight();
+    applyFightPlan(deck.id, saved.default_strategy_id || current.id || current.name);
+    renderDecks();
+    toast(`${current.name} is the Fight default for ${deck.name}`);
+  } catch (err) {
+    toast(err.message, "bad");
+  }
+}
+
+async function deleteSetPlan(deck) {
+  const current = selectedSetStrategy(deck);
+  if (!current || current.source !== "user" || !current.id) return;
+  const shared = !current.deck_id;
+  const ask = shared
+    ? `Delete ${current.name}? This overlay is shared across your sets. Fight will fall back to the shipped plan.`
+    : `Delete ${current.name}? Fight will fall back to the shipped plan.`;
+  if (!window.confirm(ask)) return;
+  try {
+    await api(`/api/strategies/${encodeURIComponent(current.id)}`, { method: "DELETE" });
+    delete setPlanPick[deck.id];
+    state.decks = await api("/api/decks");
+    state.strategies = await api("/api/strategies");
+    fillFight();
+    renderDecks();
+    toast(`Deleted ${current.name}`);
+  } catch (err) {
+    toast(err.message, "bad");
+  }
+}
+
+function fightThisSet(deckId, strategyId) {
+  const visible = decksMatchingRule(currentRule());
+  const deck = visible.find((d) => d.id === deckId);
+  if (!deck) {
+    toast("That set is not in the current rule.", "bad");
     return;
   }
-  const prefs = (strategy.preferences || []).map((pref) => {
-    const pct = Math.round(Math.max(0, Math.min(1, Number(pref.value) || 0)) * 100);
-    return `<div class="pref-row"><span>${esc(pref.label)}</span><i style="--w:${pct}%"></i><em>${pct}</em></div>`;
-  }).join("");
-  const combos = (strategy.combos || []).map((combo) => `
-    <article class="combo-card">
-      <strong>${esc(combo.title || combo.id || "Combo")}</strong>
-      <p class="tiny">${esc((combo.cards || []).join(" · "))}</p>
-      <p class="tiny">${esc(combo.preference || "")}</p>
-    </article>`).join("");
-  box.innerHTML = `
-    <p class="tiny">${esc(strategy.description || "")}</p>
-    <h3>Preferences</h3>
-    <div class="pref-list">${prefs || `<p class="tiny">No preference weights on this strategy.</p>`}</div>
-    <h3>Combos</h3>
-    <div class="combo-list">${combos || `<p class="tiny">No combo cards from this list matched.</p>`}</div>
-  `;
+  if (cardCount(deck) !== ruleDeckSize()) {
+    toast(`Each list needs ${ruleDeckSize()} cards for this rule.`, "bad");
+    return;
+  }
+  show("fight");
+  clearFightSearch();
+  fillFight();
+  const sel = $("#deckA");
+  if (sel && [...sel.options].some((o) => o.value === deckId)) sel.value = deckId;
+  fillFight();
+  if ($("#deckB")?.value === deckId) {
+    const other = visible.find((d) => d.id !== deckId && d.kind !== "spare") || visible.find((d) => d.id !== deckId);
+    if (other && $("#deckB")) {
+      $("#deckB").value = other.id;
+      fillFight();
+    }
+  }
+  if (strategyId && $("#stratA")) {
+    ensureFightStratOption($("#stratA"), strategyId);
+    if ([...$("#stratA").options].some((o) => o.value === strategyId)) {
+      $("#stratA").value = strategyId;
+      rememberFight();
+      paintArena();
+    }
+  }
+  $("#main")?.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" });
+}
+
+function swapFightSides() {
+  const deckA = $("#deckA")?.value;
+  const deckB = $("#deckB")?.value;
+  const stratA = $("#stratA")?.value;
+  const stratB = $("#stratB")?.value;
+  if ($("#deckA") && deckB) $("#deckA").value = deckB;
+  if ($("#deckB") && deckA) $("#deckB").value = deckA;
+  fillFight();
+  ensureFightStratOption($("#stratA"), stratB);
+  ensureFightStratOption($("#stratB"), stratA);
+  if (stratB && $("#stratA") && [...$("#stratA").options].some((o) => o.value === stratB)) $("#stratA").value = stratB;
+  if (stratA && $("#stratB") && [...$("#stratB").options].some((o) => o.value === stratA)) $("#stratB").value = stratA;
+  rememberFight();
+  resetArenaResult();
+  paintArena();
+}
+
+function recalledFight() {
+  try {
+    return JSON.parse(localStorage.getItem(FIGHT_STORE) || "null");
+  } catch {
+    return null;
+  }
+}
+
+function rememberFight() {
+  try {
+    localStorage.setItem(FIGHT_STORE, JSON.stringify({
+      rule: currentRule(),
+      a: $("#deckA")?.value || "",
+      b: $("#deckB")?.value || "",
+      sa: $("#stratA")?.value || "",
+      sb: $("#stratB")?.value || "",
+    }));
+  } catch {
+    /* private mode */
+  }
+}
+
+function fightDeckHaystack(deck) {
+  const plays = deckStrategies(deck).map((s) => s.name).join(" ");
+  const cards = (deck?.cards || []).map((c) => c?.name || "").join(" ");
+  return `${deck?.name || ""} ${deckDefaultName(deck)} ${plays} ${cards}`.toLowerCase();
+}
+
+function fightVisibleDecks() {
+  const visible = decksMatchingRule(currentRule());
+  const q = fightDeckQuery.trim().toLowerCase();
+  if (!q) return visible;
+  const keep = new Set([$("#deckA")?.value, $("#deckB")?.value].filter(Boolean));
+  return visible.filter((deck) => keep.has(deck.id) || fightDeckHaystack(deck).includes(q));
+}
+
+function clearFightSearch() {
+  fightDeckQuery = "";
+  const input = $("#fightSetSearch");
+  if (input) input.value = "";
+}
+
+function fightListsReady() {
+  const a = (state.decks || []).find((d) => d.id === $("#deckA")?.value);
+  const b = (state.decks || []).find((d) => d.id === $("#deckB")?.value);
+  if (!a || !b) return "Pick two sets.";
+  if (a.id === b.id) return "Pick two different sets.";
+  const size = ruleDeckSize();
+  if (cardCount(a) !== size || cardCount(b) !== size) return `Each list needs ${size} cards for this rule.`;
+  return "";
+}
+
+function openFightSet(side) {
+  const id = $(side === "a" ? "#deckA" : "#deckB")?.value;
+  if (!id) return;
+  show("decks");
+  fillViewSet(id);
+  rememberSet(id);
+  renderDecks();
+}
+
+function paintFightReady() {
+  const reason = fightListsReady();
+  const blocked = Boolean(reason);
+  for (const id of ["runSim", "watchOne", "runTrades"]) {
+    const btn = $(`#${id}`);
+    if (btn) btn.toggleAttribute("disabled", blocked);
+  }
+  const hint = $("#fightReadyHint");
+  if (hint) {
+    hint.hidden = !blocked;
+    hint.textContent = blocked ? reason : "";
+  }
+  const actions = $("#fightReadyActions");
+  if (!actions) return;
+  const a = (state.decks || []).find((d) => d.id === $("#deckA")?.value);
+  const b = (state.decks || []).find((d) => d.id === $("#deckB")?.value);
+  const size = ruleDeckSize();
+  const bits = [];
+  if (a && cardCount(a) !== size) bits.push(`<button type="button" class="secondary" data-open-fight-set="a">Open A in Sets</button>`);
+  if (b && cardCount(b) !== size) bits.push(`<button type="button" class="secondary" data-open-fight-set="b">Open B in Sets</button>`);
+  actions.hidden = !bits.length;
+  actions.innerHTML = bits.join("");
+  actions.querySelectorAll("[data-open-fight-set]").forEach((btn) => {
+    btn.onclick = () => openFightSet(btn.dataset.openFightSet);
+  });
 }
 
 function fillFight() {
@@ -1036,19 +1652,27 @@ function fillFight() {
     sa: $("#stratA")?.value,
     sb: $("#stratB")?.value,
   };
+  const recalled = recalledFight();
+  if (!keep.a && recalled && recalled.rule === currentRule()) {
+    keep.a = recalled.a;
+    keep.b = recalled.b;
+    keep.sa = recalled.sa;
+    keep.sb = recalled.sb;
+    if (!lastFightDeck.a) lastFightDeck = { a: keep.a || "", b: keep.b || "" };
+  }
   const pick = (sel, preferred, fallback) => {
     if (!sel) return;
     if (preferred && [...sel.options].some((o) => o.value === preferred)) sel.value = preferred;
     else if (fallback) sel.value = fallback;
   };
   const rule = currentRule();
-  const visible = decksMatchingRule(rule);
+  const visible = fightVisibleDecks();
   for (const id of ["deckA", "deckB"]) {
     const sel = $(`#${id}`);
     if (!sel) continue;
-    sel.innerHTML = visible.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${d.count})</option>`).join("");
+    sel.innerHTML = visible.map((d) => `<option value="${esc(d.id)}">${esc(deckOptionLabel(d))}</option>`).join("");
   }
-  const lists = visible.filter((d) => d.kind !== "spare");
+  const lists = decksMatchingRule(rule).filter((d) => d.kind !== "spare");
   const fallbackA = rule === "s30"
     ? (lists.find((d) => d.id === "seed-t") || lists[0])
     : (lists.find((d) => d.id === "seed-c60") || lists.find((d) => d.id === "seed-g") || lists[0]);
@@ -1065,9 +1689,11 @@ function fillFight() {
     const plays = deckStrategies(deck);
     sel.innerHTML = plays.map((s) => {
       const value = s.id || s.name;
-      const label = s.source === "user" ? `${s.name} (saved)` : s.name;
+      const base = s.source === "user" ? `${s.name} (saved)` : s.name;
+      const label = s.default ? `${base} · default` : base;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
+    if (keepStrat) ensureFightStratOption(sel, keepStrat);
     pick(sel, keepStrat, deck?.default_strategy_id || plays[0]?.id || plays[0]?.name || null);
   };
   fillSide("a", lastFightDeck.a && lastFightDeck.a === $("#deckA")?.value ? keep.sa : null);
@@ -1082,7 +1708,9 @@ function fillFight() {
   if (keep.a && (keep.a !== now.a || keep.b !== now.b || keep.sa !== now.sa || keep.sb !== now.sb)) {
     resetArenaResult();
   }
+  rememberFight();
   paintArena();
+  paintFightReady();
 }
 
 function renderEditor() {
@@ -1304,21 +1932,82 @@ function cardCount(d) {
   return (d.cards || []).length;
 }
 
+function ruleDeckSize() {
+  const fromRules = Number(state.rules?.deck_size);
+  if (fromRules) return fromRules;
+  return currentRule() === "s30" ? 30 : 60;
+}
+
+function setSizeLabel(deck) {
+  const count = cardCount(deck);
+  const size = ruleDeckSize();
+  return count === size ? `${count} cards` : `${count} / ${size} cards`;
+}
+
 function ruleSets() {
   return decksMatchingRule(currentRule(), { includeSpare: false });
+}
+
+function recalledSet() {
+  try {
+    return localStorage.getItem(SET_STORE) || "";
+  } catch {
+    return "";
+  }
+}
+
+function rememberSet(id) {
+  if (!id) return;
+  try {
+    localStorage.setItem(SET_STORE, id);
+  } catch {
+    /* private mode */
+  }
 }
 
 function fillViewSet(preferred) {
   const sel = $("#viewSet");
   if (!sel) return;
-  const keep = preferred || sel.value;
+  const keep = preferred || sel.value || recalledSet();
   const lists = ruleSets();
   sel.innerHTML = lists.map((d) =>
-    `<option value="${esc(d.id)}">${esc(d.name)} (${cardCount(d)})</option>`
+    `<option value="${esc(d.id)}">${esc(deckOptionLabel(d))}</option>`
   ).join("");
   if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
   else if (lists[0]) sel.value = lists[0].id;
+  rememberSet(sel.value);
   $("#openAddCard")?.toggleAttribute("disabled", !sel.value);
+  paintSetRoster();
+}
+
+function paintSetRoster() {
+  const box = $("#setRoster");
+  if (!box) return;
+  const q = setRosterQuery.trim().toLowerCase();
+  const current = $("#viewSet")?.value;
+  let lists = ruleSets().filter((deck) => {
+    if (!q) return true;
+    return fightDeckHaystack(deck).includes(q);
+  });
+  const currentDeck = ruleSets().find((deck) => deck.id === current);
+  if (currentDeck && !lists.some((deck) => deck.id === current)) lists = [currentDeck, ...lists];
+  const button = (deck) => {
+    const on = deck.id === current;
+    return `<button type="button" role="option" class="${on ? "" : "secondary"}" data-pick-set="${esc(deck.id)}" aria-selected="${on ? "true" : "false"}">${esc(deckOptionLabel(deck))}</button>`;
+  };
+  const starters = lists.filter((deck) => String(deck.id || "").startsWith("seed-"));
+  const household = lists.filter((deck) => !String(deck.id || "").startsWith("seed-"));
+  const group = (title, rows) => rows.length ? `<div class="set-roster-group"><span class="tiny">${esc(title)}</span>${rows.map(button).join("")}</div>` : "";
+  box.innerHTML = (group("Starter", starters) + group("Household", household)) || `<p class="tiny">No sets match that search.</p>`;
+  box.querySelectorAll("[data-pick-set]").forEach((btn) => {
+    btn.onclick = () => {
+      const sel = $("#viewSet");
+      if (!sel) return;
+      sel.value = btn.dataset.pickSet;
+      rememberSet(sel.value);
+      renderDecks();
+    };
+  });
 }
 
 function playableSets() {
@@ -1331,7 +2020,7 @@ function fillAddToSet(preferred) {
   const keep = pickerTarget?.deckId || preferred || sel.value;
   const lists = playableSets();
   sel.innerHTML = `<option value="__new__">New set…</option>`
-    + lists.map((d) => `<option value="${esc(d.id)}">${esc(d.name)} (${cardCount(d)})</option>`).join("");
+    + lists.map((d) => `<option value="${esc(d.id)}">${esc(deckOptionLabel(d))}</option>`).join("");
   if (keep && [...sel.options].some((o) => o.value === keep)) sel.value = keep;
   else if (lists[0]) sel.value = lists[0].id;
   else sel.value = "__new__";
@@ -1412,9 +2101,65 @@ function setsHoldingCard(card) {
   const seen = [];
   for (const d of state.decks || []) {
     const hits = (d.cards || []).filter((c) => cardKey(c) === key || (name && foldName(c.name) === name));
-    if (hits.length) seen.push({ id: d.id, name: d.name, copies: hits.length });
+    if (hits.length) seen.push({ id: d.id, name: d.name, copies: hits.length, count: d.count, rule: (d.rule_presets || []).join("/") });
   }
   return seen;
+}
+
+function liveNameTwins(name) {
+  return (state.decks || []).filter((d) => !d.archived && d.name === name);
+}
+
+function twinKindLabel(deck, twins) {
+  const seed = String(deck?.id || "").startsWith("seed-");
+  const seedTwins = twins.filter((d) => String(d.id || "").startsWith("seed-"));
+  const copyTwins = twins.filter((d) => !String(d.id || "").startsWith("seed-"));
+  if (seed && seedTwins.length === 1) return "starter";
+  if (!seed && copyTwins.length === 1) return "copy";
+  return "";
+}
+
+function setHoldLabel(row) {
+  const twins = liveNameTwins(row.name);
+  if (twins.length <= 1) return row.name;
+  const bits = [row.name];
+  const kind = twinKindLabel(row, twins);
+  if (kind) bits.push(kind);
+  if (row.count) bits.push(`${row.count} cards`);
+  if (row.rule) bits.push(row.rule);
+  if (!kind) {
+    const same = twins.filter((d) => d.count === row.count && (d.rule_presets || []).join("/") === (row.rule || ""));
+    if (same.length > 1 && row.id) {
+      const index = same.findIndex((d) => d.id === row.id) + 1;
+      if (index > 0) bits.push(`list ${index}`);
+    }
+  }
+  return bits.join(" · ");
+}
+
+function deckDefaultName(deck) {
+  const plays = deckStrategies(deck);
+  const picked = plays.find((s) => (s.id || s.name) === deck?.default_strategy_id)
+    || plays.find((s) => s.default)
+    || plays[0];
+  return picked?.name || "";
+}
+
+function deckOptionLabel(deck) {
+  if (!deck) return "";
+  const count = cardCount(deck);
+  const twins = liveNameTwins(deck.name);
+  const plan = deckDefaultName(deck);
+  const planBit = plan ? ` · ${plan}` : "";
+  const incomplete = count === ruleDeckSize() ? "" : " · incomplete";
+  if (twins.length <= 1) return `${deck.name}${planBit} (${count})${incomplete}`;
+  const kind = twinKindLabel(deck, twins);
+  if (kind) return `${deck.name} · ${kind}${planBit} (${count})${incomplete}`;
+  const rule = (deck.rule_presets || []).join("/");
+  const same = twins.filter((d) => (d.count || cardCount(d)) === count && (d.rule_presets || []).join("/") === rule);
+  const pool = same.length > 1 ? same : twins;
+  const index = pool.findIndex((d) => d.id === deck.id) + 1;
+  return index > 0 ? `${deck.name} · list ${index}${planBit} (${count})${incomplete}` : `${deck.name}${planBit} (${count})${incomplete}`;
 }
 
 function ownedCardEntries() {
@@ -1438,9 +2183,14 @@ function ownedCardEntries() {
 function renderCollection() {
   const host = $("#ownedGrid");
   if (!host) return;
-  const entries = ownedCardEntries();
-  if (!entries.length) {
+  const q = ownedCardQuery.trim().toLowerCase();
+  const entries = ownedCardEntries().filter((e) => !q || String(e.card?.name || "").toLowerCase().includes(q) || e.sets.some((s) => String(s.name || "").toLowerCase().includes(q)));
+  if (!ownedCardEntries().length) {
     host.innerHTML = `<div class="panel"><p class="tiny">No cards in your sets yet. Search or scan, tap a card, then Add to set.</p></div>`;
+    return;
+  }
+  if (!entries.length) {
+    host.innerHTML = `<div class="panel"><p class="tiny">No owned cards match that search.</p></div>`;
     return;
   }
   host.innerHTML = entries.map((e) => cardTile(e.card, {
@@ -1460,10 +2210,42 @@ function renderCollection() {
   });
 }
 
+function combosUsingCard(card) {
+  const folded = foldName(card?.name);
+  if (!folded) return [];
+  const hits = [];
+  const seen = new Set();
+  for (const deck of state.decks || []) {
+    for (const strategy of deckStrategies(deck)) {
+      for (const combo of strategy.combos || []) {
+        const named = [...(combo.cards || []), ...(combo.missing || [])];
+        if (!named.some((name) => foldName(name) === folded)) continue;
+        const key = `${deck.id}|${strategy.id || strategy.name}|${combo.id || combo.title}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        hits.push({
+          deckId: deck.id,
+          strategyId: strategy.id || strategy.name,
+          deck: setHoldLabel({
+            id: deck.id,
+            name: deck.name,
+            count: deck.count,
+            rule: (deck.rule_presets || []).join("/"),
+          }),
+          strategy: strategy.name,
+          combo: combo.title || combo.id || "Combo",
+        });
+      }
+    }
+  }
+  return hits;
+}
+
 function paintCardDetail(card) {
   const host = $("#cardDetailHost");
   if (!host || !card) return;
   const sets = setsHoldingCard(card);
+  const combos = combosUsingCard(card);
   const hp = card.hp ? `${card.hp} HP` : "";
   const types = Array.isArray(card.types) && card.types.length ? card.types.join(" · ") : typeOf(card);
   const dual = Array.isArray(card.types) && card.types.length >= 2 ? "双属性" : "";
@@ -1482,8 +2264,11 @@ function paintCardDetail(card) {
         ${card.text ? `<p class="tiny">${esc(card.text)}</p>` : ""}
         ${attacks}
         ${sets.length
-          ? `<p class="tiny">In these sets</p><ul class="set-list">${sets.map((s) => `<li>${esc(s.name)}${s.copies > 1 ? ` ×${s.copies}` : ""}</li>`).join("")}</ul>`
+          ? `<p class="tiny">In these sets</p><ul class="set-list">${sets.map((s) => `<li>${esc(setHoldLabel(s))}${s.copies > 1 ? ` ×${s.copies}` : ""}</li>`).join("")}</ul>`
           : `<p class="tiny">Not in a set yet.</p>`}
+        ${combos.length
+          ? `<p class="tiny">In these combos</p><ul class="set-list">${combos.map((row) => `<li><button type="button" class="combo-link" data-open-set="${esc(row.deckId)}" data-open-plan="${esc(row.strategyId || "")}">${esc(row.combo)} · ${esc(row.strategy)} · ${esc(row.deck)}</button></li>`).join("")}</ul>`
+          : ""}
         <button id="openAddToSet" type="button">Add to set</button>
       </div>
     </div>`;
@@ -1493,6 +2278,32 @@ function paintCardDetail(card) {
     paintCardPickerChrome();
     $("#addToSet")?.focus();
   });
+  host.querySelectorAll("[data-open-set]").forEach((btn) => {
+    btn.onclick = () => openSetPlan(btn.dataset.openSet, btn.dataset.openPlan);
+  });
+}
+
+function openSetPlan(deckId, strategyId) {
+  if (!deckId) return;
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  if (!deck) {
+    toast("That set is not available.", "bad");
+    return;
+  }
+  if (deck.archived) {
+    toast("Archived sets stay out of fights.", "bad");
+    return;
+  }
+  if (!ruleSets().some((row) => row.id === deckId)) {
+    toast("That set is not in the current rule.", "bad");
+    return;
+  }
+  closeCardSheet();
+  show("decks");
+  fillViewSet(deckId);
+  if (strategyId) setPlanPick[deckId] = strategyId;
+  renderDecks();
+  $("#setPlanPanel")?.scrollIntoView({ block: "start", behavior: REDUCE ? "auto" : "smooth" });
 }
 
 function isLocalDetailCard(card) {
@@ -1652,6 +2463,7 @@ async function addCardsToSet(cards, session = pickerTarget, opts = {}) {
   fillViewSet(saved.id);
   renderDecks();
   renderCollection();
+  fillFight();
   if (session?.kind === "detail") {
     session.pickingSet = false;
     paintCardDetail(named[0]);
@@ -1778,7 +2590,7 @@ function renderArchive() {
       .join(" · ");
     return `<div class="tiny">${esc(d.name)} · ${cardCount(d)} cards${names ? ` · ${esc(names)}` : ""}</div>`;
   }).join("");
-  box.innerHTML = `<div class="panel"><h3>Archived</h3><p class="tiny">30-card, 4-of-a-name sets. They stay out of fights.</p>${rows}</div>`;
+  box.innerHTML = `<details class="panel" id="archivePanel"><summary>Archived · ${archived.length}</summary><p class="tiny">Archived sets stay out of fights.</p>${rows}</details>`;
 }
 
 const FATE_ECOLOGIES = [
@@ -1812,9 +2624,9 @@ function dataTable(headers, rows) {
 }
 
 function fateDeckOptions(currentId) {
-  return (state.decks || [])
-    .filter((deck) => deck.id !== currentId && !deck.archived && deck.kind !== "spare")
-    .map((deck) => `<option value="${esc(deck.id)}">${esc(deck.name)}</option>`)
+  return decksMatchingRule(currentRule(), { includeSpare: false })
+    .filter((deck) => deck.id !== currentId)
+    .map((deck) => `<option value="${esc(deck.id)}">${esc(deckOptionLabel(deck))}</option>`)
     .join("");
 }
 
@@ -1826,8 +2638,8 @@ function fateWeightFields() {
 
 function fatePanelHtml(deck) {
   return `
-    <div class="panel" id="fatePanel" data-deck-id="${esc(deck.id)}">
-      <h3>Fate</h3>
+    <details class="panel" id="fatePanel" data-deck-id="${esc(deck.id)}">
+      <summary>Fate</summary>
       <p class="tiny">${esc(deck.name)}. Copy ceilings, links, quality, a fast swap estimate, a comparison, and one bounded search.</p>
       <h3 id="fateCeilings">Ceilings</h3>
       <div id="fateCeilingsBody"><p class="tiny">Loading ceilings…</p></div>
@@ -1865,7 +2677,7 @@ function fatePanelHtml(deck) {
         <button type="button" id="fateSearchRun" class="secondary">Search one swap</button>
       </div>
       <div id="fateSearchBody"></div>
-    </div>`;
+    </details>`;
 }
 
 function fillFateWeights(weights) {
@@ -2032,12 +2844,21 @@ async function acceptFateSuggestion(index) {
       }),
     });
     state.decks = await api("/api/decks");
-    fillAddToSet(saved.id);
-    fillViewSet(saved.id);
+    let copied = state.decks.find((d) => d.id === saved.id) || saved;
+    let carried = true;
+    try {
+      copied = (await carrySetPlan(deck, copied)) || copied;
+    } catch (err) {
+      carried = false;
+      toast(err.message, "bad");
+    }
+    fillAddToSet(copied.id);
+    fillViewSet(copied.id);
     fillFight();
     renderDecks();
     renderCollection();
-    toast(`Saved ${saved.name}`);
+    if (carried) toast(`Saved ${saved.name}`);
+    else toast(`Saved ${saved.name}, but the plan did not carry.`, "bad");
   } catch (err) {
     toast(err.message, "bad");
   }
@@ -2076,7 +2897,13 @@ function bindFate(deck) {
   $("#fateSaveWeights").onclick = () => rankFate(deck, true);
   $("#fateCompareRun").onclick = () => compareFate(deck);
   $("#fateSearchRun").onclick = () => searchFate(deck);
-  loadFateReadout(deck.id);
+  const panel = $("#fatePanel");
+  panel?.addEventListener("toggle", () => {
+    if (panel.open && panel.dataset.loaded !== deck.id) {
+      panel.dataset.loaded = deck.id;
+      loadFateReadout(deck.id);
+    }
+  });
 }
 
 async function rankFate(deck, save) {
@@ -2162,6 +2989,68 @@ async function searchFate(deck) {
   }
 }
 
+function setCardCategory(card) {
+  if (card?.category === "Energy") return "Energy";
+  if (card?.category === "Trainer") return "Trainer";
+  return "Pokémon";
+}
+
+function setCardsHtml(deck) {
+  const q = setCardQuery.trim().toLowerCase();
+  const comboNames = new Set();
+  if (q) {
+    for (const strategy of deckStrategies(deck)) {
+      for (const combo of strategy.combos || []) {
+        const blob = `${combo.title || ""} ${(combo.cards || []).join(" ")} ${(combo.missing || []).join(" ")}`.toLowerCase();
+        if (!blob.includes(q)) continue;
+        for (const name of combo.cards || []) comboNames.add(foldName(name));
+      }
+    }
+  }
+  const rows = sortedSetCards(deck.cards).filter(({ card }) => {
+    if (!q) return true;
+    if (String(card?.name || "").toLowerCase().includes(q)) return true;
+    return comboNames.has(foldName(card?.name));
+  });
+  const groups = ["Pokémon", "Trainer", "Energy"].map((title) => [title, rows.filter((row) => setCardCategory(row.card) === title)]);
+  const html = groups.filter(([, group]) => group.length).map(([title, group]) => `
+    <h3 class="set-group">${esc(title)} · ${group.length}</h3>
+    <div class="grid">${group.map(({ card, index }) => cardTile(card, { deckId: deck.id, index })).join("")}</div>
+  `).join("");
+  return html || `<p class="tiny">No cards match that search.</p>`;
+}
+
+function addMissingComboCard(deck, name) {
+  if (!deck || !name) return;
+  startAddCard(deck.id);
+  const input = $("#addName");
+  if (input) input.value = name;
+  runCardSearch(name);
+}
+
+function jumpToSetCard(deck, name) {
+  if (!deck || !name) return;
+  if (!comboCopyCount(deck, name)) {
+    addMissingComboCard(deck, name);
+    return;
+  }
+  setCardQuery = name;
+  const input = $("#setCardSearch");
+  if (input) input.value = name;
+  paintSetCards(deck);
+  const tile = [...document.querySelectorAll("#setCardGrid .card-tile")].find((el) => foldName(el.querySelector(".meta b")?.textContent) === foldName(name));
+  tile?.classList.add("card-jump");
+  (tile || $("#setCardGrid"))?.scrollIntoView({ behavior: REDUCE ? "auto" : "smooth", block: "center" });
+}
+
+function paintSetCards(deck) {
+  const box = $("#setCardGrid");
+  if (!box || !deck) return;
+  box.innerHTML = setCardsHtml(deck);
+  bindZoom(box);
+  bindReplace(box);
+}
+
 function renderDecks() {
   const d = selectedSet();
   const box = $("#deckList");
@@ -2172,34 +3061,59 @@ function renderDecks() {
   }
   const have = deckRulePresets(d);
   const ruleNames = have.map((k) => rulePresetLabel(k)).join(" · ");
-  const tiles = sortedSetCards(d.cards).map(({ card, index }) =>
-    cardTile(card, { deckId: d.id, index })
-  ).join("");
+  const planName = deckDefaultName(d);
+  const counts = { Pokémon: 0, Trainer: 0, Energy: 0 };
+  for (const card of d.cards || []) counts[setCardCategory(card)] += 1;
+  const mixLine = `Pokémon ${counts.Pokémon} · Trainer ${counts.Trainer} · Energy ${counts.Energy}`;
+  const role = String(d.id || "").startsWith("seed-") ? "starter" : (d.kind === "spare" ? "leftover pile" : "household");
+  const size = ruleDeckSize();
+  const shortNote = cardCount(d) === size ? "" : `<p class="tiny plan-missing">This list has ${cardCount(d)} / ${size} cards. Add cards before Fight.</p>`;
+  if (d.id !== lastSetCardsId) {
+    setCardQuery = "";
+    lastSetCardsId = d.id;
+  }
   box.innerHTML = `
     <div class="panel">
       <div class="list-item">
         <div>
           <b>${esc(d.name)}</b>
-          <div class="tiny">${cardCount(d)} cards · ${esc(ruleNames)} · ${d.kind === "spare" ? "leftover pile" : esc(d.id)}</div>
+          <div class="tiny">${esc(setSizeLabel(d))} · ${esc(mixLine)} · ${esc(ruleNames)} · ${esc(role)}${planName ? ` · Fight default ${esc(planName)}` : ""}</div>
+          ${shortNote}
           ${ruleToggleHtml(d)}
           <div class="type-mix" style="justify-content:flex-start;margin-top:6px">${mixHtml(d.cards)}</div>
+          <div class="row set-manage">
+            <div class="grow"><label for="setNameEdit">Set name</label><input id="setNameEdit" value="${esc(d.name)}" /></div>
+            <button type="button" id="renameSet" class="secondary">Rename</button>
+            <button type="button" id="copySet" class="secondary">Copy this set</button>
+          </div>
         </div>
         ${String(d.id || "").startsWith("seed-") ? "" : `<button class="danger" type="button" data-delete-set="${esc(d.id)}">Delete set</button>`}
       </div>
-      <div class="grid">
-        ${tiles}
-      </div>
+    </div>
+    ${setPlanHtml(d)}
+    <div class="panel">
+      <label for="setCardSearch">Find a card in this set</label>
+      <input id="setCardSearch" value="${esc(setCardQuery)}" placeholder="Clefairy, Nest Ball, Water Energy…" autocomplete="off" />
+      <div id="setCardGrid">${setCardsHtml(d)}</div>
     </div>
     ${fatePanelHtml(d)}`;
   bindZoom(box);
   bindReplace(box);
+  bindSetPlan(d);
   bindFate(d);
+  $("#setCardSearch")?.addEventListener("input", (ev) => {
+    setCardQuery = ev.target.value || "";
+    paintSetCards(d);
+  });
+  $("#renameSet")?.addEventListener("click", () => renameSelectedSet(d));
+  $("#copySet")?.addEventListener("click", () => copySelectedSet(d));
   box.querySelectorAll("[data-delete-set]").forEach((btn) => {
     btn.onclick = () => deleteSelectedSet(btn.dataset.deleteSet);
   });
   box.querySelectorAll("[data-rule-key]").forEach((input) => {
     input.onchange = () => toggleDeckRule(d.id, input.dataset.ruleKey, input.checked);
   });
+  paintSetRoster();
 }
 
 function ruleToggleHtml(d) {
@@ -2240,6 +3154,118 @@ async function toggleDeckRule(deckId, key, on) {
   } catch (err) {
     toast(err.message, "bad");
     renderDecks();
+  }
+}
+
+async function renameSelectedSet(deck) {
+  const name = ($("#setNameEdit")?.value || "").trim();
+  if (!deck || !name) {
+    toast("Give this set a name.", "bad");
+    return;
+  }
+  if (name === deck.name) return;
+  try {
+    const saved = await api(`/api/decks/${encodeURIComponent(deck.id)}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name, source: deck.source, rule_presets: deckRulePresets(deck) }),
+    });
+    const i = state.decks.findIndex((d) => d.id === deck.id);
+    if (i >= 0) state.decks[i] = saved;
+    else state.decks = await api("/api/decks");
+    fillAddToSet(saved.id);
+    fillViewSet(saved.id);
+    fillFight();
+    renderDecks();
+    renderCollection();
+    toast(`Renamed to ${saved.name}`);
+  } catch (err) {
+    toast(err.message, "bad");
+  }
+}
+
+async function carrySetPlan(source, copied) {
+  if (!source || !copied) return copied;
+  const plans = deckStrategies(source);
+  const clonedByKey = {};
+  for (const plan of plans) {
+    if (plan?.source !== "user" || !plan.spec || plan.deck_id !== source.id) continue;
+    const cloned = await api("/api/strategies", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
+    });
+    clonedByKey[plan.id] = cloned;
+  }
+  const plan = plans.find((s) => s.default) || selectedSetStrategy(source);
+  let strategyId = null;
+  if (plan?.source === "user") {
+    let cloned = clonedByKey[plan.id];
+    if (!cloned && plan.spec) {
+      cloned = await api("/api/strategies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
+      });
+      clonedByKey[plan.id] = cloned;
+    }
+    strategyId = cloned?.id || null;
+  } else if (plan && (plan.id || plan.name)) {
+    const plays = deckStrategies(copied);
+    const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
+    strategyId = match ? (match.id || match.name) : null;
+  }
+  if (strategyId) {
+    const pinned = await api(`/api/decks/${encodeURIComponent(copied.id)}/default-strategy`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ strategy_id: strategyId }),
+    });
+    const i = state.decks.findIndex((d) => d.id === copied.id);
+    if (i >= 0) state.decks[i] = pinned;
+    return pinned;
+  }
+  if (Object.keys(clonedByKey).length) {
+    const refreshed = await api(`/api/decks/${encodeURIComponent(copied.id)}`);
+    const i = state.decks.findIndex((d) => d.id === copied.id);
+    if (i >= 0) state.decks[i] = refreshed;
+    return refreshed;
+  }
+  return copied;
+}
+
+async function copySelectedSet(deck) {
+  if (!deck) return;
+  const cards = (deck.cards || []).map((card) => JSON.parse(JSON.stringify(card)));
+  try {
+    const saved = await api("/api/decks", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        name: `${deck.name} copy`,
+        cards,
+        source: deck.source,
+        rule_presets: deckRulePresets(deck),
+      }),
+    });
+    state.decks = await api("/api/decks");
+    let copied = state.decks.find((d) => d.id === saved.id) || saved;
+    let carried = true;
+    try {
+      copied = (await carrySetPlan(deck, copied)) || copied;
+    } catch (err) {
+      carried = false;
+      toast(err.message, "bad");
+    }
+    fillAddToSet(copied.id);
+    fillViewSet(copied.id);
+    fillFight();
+    renderDecks();
+    renderCollection();
+    if (carried) toast(`Copied to ${saved.name}`);
+    else toast(`Copied to ${saved.name}, but the plan did not carry.`, "bad");
+  } catch (err) {
+    toast(err.message, "bad");
   }
 }
 
@@ -2306,7 +3332,18 @@ $("#dualSort")?.addEventListener("change", () => runCardSearch($("#addName")?.va
 $("#addToSet")?.addEventListener("change", () => {
   syncNewSetWrap();
 });
-$("#viewSet")?.addEventListener("change", () => renderDecks());
+$("#viewSet")?.addEventListener("change", () => {
+  rememberSet($("#viewSet")?.value);
+  renderDecks();
+});
+$("#setRosterSearch")?.addEventListener("input", (ev) => {
+  setRosterQuery = ev.target.value || "";
+  paintSetRoster();
+});
+$("#ownedSearch")?.addEventListener("input", (ev) => {
+  ownedCardQuery = ev.target.value || "";
+  renderCollection();
+});
 $("#openAddCard")?.addEventListener("click", () => startAddCard($("#viewSet")?.value));
 $("#closeCardSheet")?.addEventListener("click", () => closeCardSheet());
 $("#cardSheet")?.addEventListener("click", (e) => {
@@ -2401,6 +3438,61 @@ function winnerOf(rec) {
   return "tie";
 }
 
+function specsClose(left, right) {
+  if (!left || !right || left.name !== right.name) return false;
+  const nums = ["prefer_damage", "prefer_status", "bench_fill", "evolve_asap", "attach_pokemon_as_energy", "item_spend", "self_preserve", "insurance_bench", "max_ace_copies"];
+  if (nums.some((key) => Number(left[key] ?? 0) !== Number(right[key] ?? 0))) return false;
+  const flags = ["hold_as_energy", "prefer_chip", "one_mew", "insurance_non_fuel"];
+  if (flags.some((key) => Boolean(left[key]) !== Boolean(right[key]))) return false;
+  if ((left.reflip_heads_at_most ?? null) !== (right.reflip_heads_at_most ?? null)) return false;
+  const lists = ["protect", "search_aces", "status_targets", "backups", "insurance", "closers"];
+  if (lists.some((key) => JSON.stringify(left[key] || []) !== JSON.stringify(right[key] || []))) return false;
+  return JSON.stringify(left.when || []) === JSON.stringify(right.when || []);
+}
+
+function matchDeckPlan(deck, recordedId, spec) {
+  const plays = deckStrategies(deck);
+  if (recordedId) {
+    const byId = plays.find((s) => s.id === recordedId);
+    if (byId) return byId;
+    if (String(recordedId).startsWith("user:")) return null;
+    if (!isLibraryPlanId(recordedId)) {
+      const byName = plays.find((s) => s.name === recordedId);
+      if (byName) return byName;
+    }
+  }
+  if (spec) {
+    const bySpec = plays.find((s) => specsClose(s.spec, spec));
+    if (bySpec) return bySpec;
+    const specName = spec.name;
+    return plays.find((s) => s.name === specName || s.id === specName)
+      || plays.find((s) => s.spec?.name === specName)
+      || null;
+  }
+  return null;
+}
+
+function recordPlan(rec, side) {
+  const deckId = rec.decks?.[side]?.id;
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  return matchDeckPlan(deck, rec.strategy_ids?.[side], rec.strategies?.[side]);
+}
+
+function resultPlanHtml(rec, side) {
+  const spec = rec.strategies?.[side] || {};
+  const plan = recordPlan(rec, side);
+  const combos = (plan?.combos || []).map((combo) => combo.title || combo.id).filter(Boolean);
+  const writeup = spec.description
+    ? `<details class="plan-writeup"><summary>How ${side.toUpperCase()} plays</summary><p class="tiny">${esc(spec.description)}</p></details>`
+    : "";
+  return `
+    <div class="result-plan">
+      <b>${side.toUpperCase()}: ${esc(rec.strategy_labels?.[side] || plan?.name || spec.name || side.toUpperCase())}</b>
+      ${combos.length ? `<p class="tiny">${esc(combos.join(" · "))}</p>` : ""}
+      ${writeup}
+    </div>`;
+}
+
 function resultPanel(rec, opts = {}) {
   const r = rec.results || {};
   const a = pct(r.win_rate_a);
@@ -2437,15 +3529,34 @@ function resultPanel(rec, opts = {}) {
       <div class="bar"><div class="a" style="width:${a}%"></div><div class="b" style="width:${b}%"></div><div class="t" style="width:${t}%"></div></div>
       ${first}
       <p><b>Method</b><br>${esc(rec.method?.how || "")}</p>
-      <p><b>Strategies</b><br>A: ${esc(rec.strategies?.a?.name)} — ${esc(rec.strategies?.a?.description)}<br>
-      B: ${esc(rec.strategies?.b?.name)} — ${esc(rec.strategies?.b?.description)}</p>
+      <p><b>Strategies</b></p>
+      ${resultPlanHtml(rec, "a")}
+      ${resultPlanHtml(rec, "b")}
       <p><b>What the AI learned</b></p>
       ${(learn.insights || []).map((i) => `<div class="insight">${esc(i)}</div>`).join("")}
       ${combo}
       ${odds}
       <p class="tiny">Lab id ${esc(rec.id)}</p>
+      ${opts.fightActions && rec.id ? `<div class="row result-actions">
+        <button type="button" class="secondary" data-open-lab="${esc(rec.id)}">Open in Lab</button>
+        <button type="button" class="ghost" data-rematch="${esc(rec.id)}">Fight again</button>
+      </div>` : ""}
       ${replay}
     </div>`;
+}
+
+function bindResultActions(root) {
+  if (!root) return;
+  root.querySelectorAll("[data-open-lab]").forEach((btn) => {
+    btn.onclick = async () => {
+      show("lab");
+      await renderLab();
+      openLabFight(btn.dataset.openLab);
+    };
+  });
+  root.querySelectorAll("[data-rematch]").forEach((btn) => {
+    btn.onclick = () => rematchFight(btn.dataset.rematch);
+  });
 }
 
 function beginStadiumRun(hint) {
@@ -2563,7 +3674,17 @@ function simPayload(games) {
   };
 }
 
+$("#fightSetSearch")?.addEventListener("input", (ev) => {
+  fightDeckQuery = ev.target.value || "";
+  fillFight();
+});
+
 $("#runSim").onclick = async () => {
+  const blocked = fightListsReady();
+  if (blocked) {
+    toast(blocked, "bad");
+    return;
+  }
   beginStadiumRun("Shuffling both sets…");
   $("#simOut").innerHTML = `<div class="panel">Running ${$("#games").value} games…</div>`;
   setBusy(true, `Running ${Number($("#games").value).toLocaleString()} Family Cup games…`, true);
@@ -2573,8 +3694,9 @@ $("#runSim").onclick = async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(simPayload(+$("#games").value)),
     });
-    $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "fightReplay") });
+    $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "fightReplay"), fightActions: true });
     bindReplay($("#simOut"), "fightReplay");
+    bindResultActions($("#simOut"));
     applyArenaResult(rec);
   } catch (err) {
     resetArenaResult();
@@ -2586,6 +3708,11 @@ $("#runSim").onclick = async () => {
 };
 
 $("#watchOne").onclick = async () => {
+  const blocked = fightListsReady();
+  if (blocked) {
+    toast(blocked, "bad");
+    return;
+  }
   beginStadiumRun("Playing one honest game…");
   $("#simOut").innerHTML = `<div class="panel">Playing one honest game…</div>`;
   setBusy(true, "Playing one Family Cup game on the stadium floor…", true);
@@ -2595,8 +3722,9 @@ $("#watchOne").onclick = async () => {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(simPayload(1)),
     });
-    $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "watchReplay") });
+    $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "watchReplay"), fightActions: true });
     bindReplay($("#simOut"), "watchReplay");
+    bindResultActions($("#simOut"));
     applyArenaResult(rec);
     playLog("watchReplay");
   } catch (err) {
@@ -2609,6 +3737,11 @@ $("#watchOne").onclick = async () => {
 };
 
 $("#runTrades").onclick = async () => {
+  const blocked = fightListsReady();
+  if (blocked) {
+    toast(blocked, "bad");
+    return;
+  }
   beginStadiumRun("Looking for win-win trades");
   $("#simOut").innerHTML = `<div class="panel">Searching win-win trades…</div>`;
   setBusy(true, "Trying 1-for-1 swaps that help both sets…", true);
@@ -2916,6 +4049,217 @@ function questionConclusion(exp) {
   return { text: "", from: "none" };
 }
 
+function formatWhen(iso) {
+  const when = new Date(iso);
+  if (Number.isNaN(when.getTime())) return iso || "";
+  return when.toLocaleString(undefined, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
+
+function fightDecksPlayable(deckAId, deckBId) {
+  const da = (state.decks || []).find((d) => d.id === deckAId);
+  const db = (state.decks || []).find((d) => d.id === deckBId);
+  if (!da || !db || da.archived || db.archived) return false;
+  const shared = deckRulePresets(da).filter((key) => deckRulePresets(db).includes(key));
+  if (!shared.length) return false;
+  const wantRule = shared.includes(currentRule()) ? currentRule() : shared[0];
+  const wantSize = wantRule === "s30" ? 30 : 60;
+  return cardCount(da) === wantSize && cardCount(db) === wantSize;
+}
+
+function fightInCurrentRule(item) {
+  const da = (state.decks || []).find((d) => d.id === item.deck_a_id);
+  const db = (state.decks || []).find((d) => d.id === item.deck_b_id);
+  if (!da || !db) return true;
+  const ids = new Set(decksMatchingRule(currentRule()).map((d) => d.id));
+  return ids.has(item.deck_a_id) && ids.has(item.deck_b_id);
+}
+
+function labWinBar(rate) {
+  const a = Math.max(0, Math.min(100, Math.round((Number(rate) || 0) * 100)));
+  return `<div class="bar lab-bar" aria-hidden="true"><div class="a" style="width:${a}%"></div><div class="b" style="width:${100 - a}%"></div></div>`;
+}
+
+function paintLabFilters() {
+  $$("#labKindSwitch [data-lab-kind-filter]").forEach((btn) => {
+    const on = btn.dataset.labKindFilter === labFilter.kind;
+    btn.classList.toggle("secondary", !on);
+    btn.setAttribute("aria-pressed", on ? "true" : "false");
+  });
+  const ruleBtn = $("#labThisRule");
+  if (ruleBtn) {
+    ruleBtn.classList.toggle("secondary", !labFilter.thisRule);
+    ruleBtn.setAttribute("aria-pressed", labFilter.thisRule ? "true" : "false");
+  }
+}
+
+function recalledLabFilter() {
+  const fallback = { kind: "all", q: "", thisRule: true };
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAB_FILTER_STORE) || "null");
+    if (!raw || typeof raw !== "object") return fallback;
+    const kind = raw.kind === "fight" || raw.kind === "question" ? raw.kind : "all";
+    return { kind, q: String(raw.q || ""), thisRule: raw.thisRule !== false };
+  } catch {
+    return fallback;
+  }
+}
+
+function rememberLabFilter() {
+  try {
+    localStorage.setItem(LAB_FILTER_STORE, JSON.stringify(labFilter));
+  } catch {
+    /* private mode */
+  }
+}
+
+function recalledGames() {
+  try {
+    const value = localStorage.getItem(GAMES_STORE);
+    if (value === "200" || value === "1000" || value === "10000") return value;
+  } catch {
+    /* private mode */
+  }
+  return "10000";
+}
+
+function rememberGames() {
+  const value = $("#games")?.value;
+  if (!value) return;
+  try {
+    localStorage.setItem(GAMES_STORE, value);
+  } catch {
+    /* private mode */
+  }
+}
+
+function recalledQuestion() {
+  try {
+    const value = localStorage.getItem(QUESTION_STORE);
+    if (value && value.trim()) return value;
+  } catch {
+    /* private mode */
+  }
+  return "What is the win rate?";
+}
+
+function rememberQuestion() {
+  const value = ($("#simQuestion")?.value || "").trim() || "What is the win rate?";
+  try {
+    localStorage.setItem(QUESTION_STORE, value);
+  } catch {
+    /* private mode */
+  }
+}
+
+function rememberedLab() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LAB_STORE) || "null");
+    if (raw && (raw.kind === "fight" || raw.kind === "question") && raw.id) return raw;
+  } catch {
+    /* private mode */
+  }
+  return null;
+}
+
+function rememberLab(kind, id) {
+  try {
+    if (!kind || !id) localStorage.removeItem(LAB_STORE);
+    else localStorage.setItem(LAB_STORE, JSON.stringify({ kind, id }));
+  } catch {
+    /* private mode */
+  }
+}
+
+function closeLabReport() {
+  rememberLab("", "");
+  const detail = $("#labDetail");
+  if (detail) detail.innerHTML = "";
+  paintLabList();
+}
+
+function fightLabTitle(row) {
+  if (row?.deck_a && row?.deck_b) {
+    const plans = row.strategy_a && row.strategy_b ? ` · ${row.strategy_a} vs ${row.strategy_b}` : "";
+    return `${row.deck_a} vs ${row.deck_b}${plans}`;
+  }
+  return row?.question || "Fight matchup";
+}
+
+function paintLabList() {
+  const q = labFilter.q.trim().toLowerCase();
+  const open = rememberedLab();
+  const items = labCache.filter((item) => {
+    if (open && open.kind === item.kind && open.id === item.id) return true;
+    if (labFilter.kind !== "all" && item.kind !== labFilter.kind) return false;
+    if (labFilter.thisRule && item.kind === "fight" && item.deck_a_id && item.deck_b_id && !fightInCurrentRule(item)) return false;
+    if (!q) return true;
+    return `${item.title || ""} ${item.question} ${item.meta} ${item.preview || ""}`.toLowerCase().includes(q);
+  });
+  const hiddenFights = labFilter.thisRule
+    ? labCache.filter((item) => item.kind === "fight" && item.deck_a_id && item.deck_b_id && !fightInCurrentRule(item)).length
+    : 0;
+  const visibleFights = items.filter((item) => item.kind === "fight").length;
+  const ruleNote = labFilter.thisRule && labFilter.kind !== "question" && !visibleFights && hiddenFights
+    ? `<div class="panel"><p class="tiny">No fights for this rule in the loaded reports. Turn off This rule to see other matchups.</p></div>`
+    : "";
+  const cards = items.map((item) => {
+    const da = (state.decks || []).find((d) => d.id === item.deck_a_id);
+    const db = (state.decks || []).find((d) => d.id === item.deck_b_id);
+    const archived = item.kind === "fight" && Boolean(da?.archived || db?.archived);
+    const selected = open && open.kind === item.kind && open.id === item.id;
+    return `
+    <div class="panel${selected ? " lab-open" : ""}">
+      <div class="list-item">
+        <div><b>${esc(item.title || item.question)}</b>
+        <div class="tiny">${esc(formatWhen(item.at))} · ${esc(item.meta)}${archived ? " · archived matchup" : ""}</div>
+        ${item.kind === "fight" ? labWinBar(item.win_rate_a) : ""}
+        ${item.preview ? `<div class="tiny">${esc(item.preview)}</div>` : ""}</div>
+        <div class="lab-row-actions">
+          <button class="secondary" data-lab-kind="${esc(item.kind)}" data-lab-id="${esc(item.id)}">Open report</button>
+          ${item.kind === "fight" && fightDecksPlayable(item.deck_a_id, item.deck_b_id) ? `<button class="ghost" type="button" data-rematch="${esc(item.id)}">Fight again</button>` : ""}
+        </div>
+      </div>
+    </div>`;
+  }).join("");
+  $("#labList").innerHTML = (ruleNote + cards) || `<div class="panel">${labCache.length ? "No reports match that filter." : "No questions yet. Ask Combo Cub, or Fight a matchup — it will land here."}</div>`;
+  $("#labSims").innerHTML = "";
+  $$("#labList [data-lab-id]").forEach((b) => {
+    b.onclick = () => {
+      if (b.dataset.labKind === "question") openLabExperiment(b.dataset.labId);
+      else openLabFight(b.dataset.labId);
+    };
+  });
+  $$("#labList [data-rematch]").forEach((b) => {
+    b.onclick = () => rematchFight(b.dataset.rematch);
+  });
+}
+
+function bindLabFilters() {
+  const box = $("#labKindSwitch");
+  if (!box || box.dataset.bound === "1") return;
+  box.dataset.bound = "1";
+  const search = $("#labSearch");
+  search?.addEventListener("input", () => {
+    labFilter.q = search.value || "";
+    rememberLabFilter();
+    paintLabList();
+  });
+  $$("#labKindSwitch [data-lab-kind-filter]").forEach((btn) => {
+    btn.onclick = () => {
+      labFilter.kind = btn.dataset.labKindFilter || "all";
+      rememberLabFilter();
+      paintLabFilters();
+      paintLabList();
+    };
+  });
+  $("#labThisRule")?.addEventListener("click", () => {
+    labFilter.thisRule = !labFilter.thisRule;
+    rememberLabFilter();
+    paintLabFilters();
+    paintLabList();
+  });
+}
+
 async function renderLab() {
   const experiments = await api("/api/lab/experiments").catch(() => []);
   const rows = await api("/api/simulations").catch(() => []);
@@ -2926,6 +4270,7 @@ async function renderLab() {
       kind: "question",
       id: exp.id,
       at: exp.updated_at || exp.created_at || "",
+      title: exp.question || "Untitled question",
       question: exp.question || "Untitled question",
       meta: `${n} ${n === 1 ? "run" : "runs"}`,
       preview: conc.text,
@@ -2935,36 +4280,147 @@ async function renderLab() {
     kind: "fight",
     id: r.id,
     at: r.created_at || "",
+    title: fightLabTitle(r),
     question: r.question || "Fight matchup",
-    meta: `${r.games} games · A win ${((r.win_rate_a || 0) * 100).toFixed(1)}%`,
+    meta: [
+      r.question || "",
+      `${r.games} games · A win ${((r.win_rate_a || 0) * 100).toFixed(1)}%`,
+    ].filter(Boolean).join(" · "),
     preview: insightPreview(r.learning),
+    deck_a_id: r.deck_a_id,
+    deck_b_id: r.deck_b_id,
+    strategy_a: r.strategy_a,
+    strategy_b: r.strategy_b,
+    win_rate_a: r.win_rate_a,
   }));
-  const items = [...questions, ...fights].sort((a, b) => String(b.at).localeCompare(String(a.at)));
-  const cards = items.map((item) => `
-    <div class="panel">
-      <div class="list-item">
-        <div><b>${esc(item.question)}</b>
-        <div class="tiny">${esc(item.at)} · ${esc(item.meta)}</div>
-        ${item.preview ? `<div class="tiny">${esc(item.preview)}</div>` : ""}</div>
-        <button class="secondary" data-lab-kind="${esc(item.kind)}" data-lab-id="${esc(item.id)}">Open report</button>
-      </div>
-    </div>`).join("");
-  $("#labList").innerHTML = cards || `<div class="panel">No questions yet. Ask Combo Cub, or Fight a matchup — it will land here.</div>`;
-  $("#labSims").innerHTML = "";
-  $$("#labList [data-lab-id]").forEach((b) => {
-    b.onclick = () => {
-      if (b.dataset.labKind === "question") openLabExperiment(b.dataset.labId);
-      else openLabFight(b.dataset.labId);
+  labCache = [...questions, ...fights].sort((a, b) => String(b.at).localeCompare(String(a.at)));
+  if ($("#labSearch") && $("#labSearch").value !== labFilter.q) $("#labSearch").value = labFilter.q;
+  bindLabFilters();
+  paintLabFilters();
+  paintLabList();
+  const recalled = rememberedLab();
+  if (recalled && labCache.some((item) => item.kind === recalled.kind && item.id === recalled.id)) {
+    if (recalled.kind === "question") await openLabExperiment(recalled.id);
+    else await openLabFight(recalled.id);
+  }
+}
+
+async function rematchFight(simId) {
+  try {
+    const rec = await api(`/api/simulations/${encodeURIComponent(simId)}`);
+    const deckA = rec.decks?.a?.id;
+    const deckB = rec.decks?.b?.id;
+    if (!deckA || !deckB) {
+      toast("That fight is missing a set.", "bad");
+      return;
+    }
+    const da = (state.decks || []).find((d) => d.id === deckA);
+    const db = (state.decks || []).find((d) => d.id === deckB);
+    if (!da || !db) {
+      toast("Those sets are no longer in this household.", "bad");
+      return;
+    }
+    if (da.archived || db.archived) {
+      toast("Those sets are archived and stay out of fights.", "bad");
+      return;
+    }
+    const shared = deckRulePresets(da).filter((key) => deckRulePresets(db).includes(key));
+    if (!shared.length) {
+      toast("Those sets do not share a current rule.", "bad");
+      return;
+    }
+    const wantRule = shared.includes(currentRule()) ? currentRule() : shared[0];
+    const wantSize = wantRule === "s30" ? 30 : 60;
+    if (cardCount(da) !== wantSize || cardCount(db) !== wantSize) {
+      toast(`Each list needs ${wantSize} cards for this rule.`, "bad");
+      return;
+    }
+    if (wantRule && wantRule !== currentRule()) await saveUserRule(wantRule);
+    show("fight");
+    clearFightSearch();
+    fillFight();
+    if ($("#deckA") && [...$("#deckA").options].some((o) => o.value === deckA)) $("#deckA").value = deckA;
+    if ($("#deckB") && [...$("#deckB").options].some((o) => o.value === deckB)) $("#deckB").value = deckB;
+    fillFight();
+    if ($("#deckA")?.value !== deckA || $("#deckB")?.value !== deckB) {
+      toast("Could not load that matchup into Fight.", "bad");
+      return;
+    }
+    const recordedPlanId = (side) => {
+      const raw = String(rec.strategy_ids?.[side] || "");
+      if (!raw || raw.startsWith("{") || raw.startsWith("[")) return "";
+      return raw;
     };
-  });
+    const resolveStrat = (side) => {
+      const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
+      const deck = (state.decks || []).find((d) => d.id === deckId);
+      const recordedId = recordedPlanId(side);
+      let play = recordedId
+        ? (deckStrategies(deck).find((s) => s.id === recordedId) || null)
+        : (deckStrategies(deck).find((s) => specsClose(s.spec, rec.strategies?.[side])) || null);
+      if (!play && recordedId && !recordedId.startsWith("user:") && !isLibraryPlanId(recordedId)) {
+        play = deckStrategies(deck).find((s) => s.name === recordedId) || null;
+      }
+      if (!recordedId && rec.strategies?.[side] && !play) {
+        return { error: "That custom plan is not on this set." };
+      }
+      if (!play && recordedId && recordedId.startsWith("user:")) {
+        play = savedStrategyView(
+          (state.strategies || []).find((row) => row.id === recordedId && row.source === "user"),
+          deck,
+        );
+      }
+      if (!play && recordedId && !recordedId.startsWith("user:")) {
+        play = libraryStrategyView(
+          (state.strategies || []).find((row) => row.source === "library" && (row.id === recordedId || row.name === recordedId)),
+          deck,
+        );
+      }
+      if (recordedId && !play) return { error: "That recorded plan is no longer on this set." };
+      return { play };
+    };
+    const resolvedA = resolveStrat("a");
+    const resolvedB = resolveStrat("b");
+    if (resolvedA.error || resolvedB.error) {
+      toast(resolvedA.error || resolvedB.error, "bad");
+      return;
+    }
+    const applyStrat = (side, play) => {
+      const sel = $(side === "a" ? "#stratA" : "#stratB");
+      if (play && sel) {
+        const value = play.id || play.name;
+        if (value && ![...sel.options].some((o) => o.value === value)) {
+          const opt = document.createElement("option");
+          opt.value = value;
+          opt.textContent = play.name || value;
+          sel.appendChild(opt);
+        }
+        if ([...sel.options].some((o) => o.value === value)) sel.value = value;
+      }
+    };
+    applyStrat("a", resolvedA.play);
+    applyStrat("b", resolvedB.play);
+    resetArenaResult();
+    rememberFight();
+    paintArena();
+    $("#main")?.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" });
+  } catch (err) {
+    toast(err.message, "bad");
+  }
 }
 
 async function openLabFight(simId) {
+  rememberLab("fight", simId);
+  paintLabList();
   try {
     const rec = await api(`/api/simulations/${simId}`);
-    $("#labDetail").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "labReplay") })
+    $("#labDetail").innerHTML = `<div class="row lab-detail-tools"><button type="button" class="ghost" id="closeLabReport">Close report</button></div>`
+      + resultPanel(rec, { replayHtml: replayHtml(rec, "labReplay") })
+      + (fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id) ? `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>` : "")
       + `<div class="panel"><b>Sample game</b><p class="tiny">${(rec.sample_games?.[0]?.log || []).map((l) => esc(l)).join("<br>")}</p></div>`;
     bindReplay($("#labDetail"), "labReplay");
+    $("#labRematch")?.addEventListener("click", () => rematchFight(simId));
+    $("#closeLabReport")?.addEventListener("click", () => closeLabReport());
     showLabDetail();
   } catch (err) {
     $("#labDetail").innerHTML = `<div class="panel">${esc(err.message)}</div>`;
@@ -2973,7 +4429,7 @@ async function openLabFight(simId) {
 }
 
 function showLabDetail() {
-  $("#labDetail")?.scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#labDetail")?.scrollIntoView({ behavior: REDUCE ? "auto" : "smooth", block: "start" });
 }
 
 function queryRateLine(queries) {
@@ -2988,10 +4444,28 @@ function stratLabel(spec) {
   return spec.name || "";
 }
 
-function attemptSetupHtml(input) {
+function deckDefaultPlanName(deckId) {
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  const plan = deckStrategies(deck).find((s) => s.default) || deckStrategies(deck)[0];
+  return plan?.name || "";
+}
+
+function attemptPlanName(input, attempt, side) {
+  const labeled = attempt?.strategy_labels?.[side];
+  if (labeled) return labeled;
+  const raw = input?.[`strategy_${side}`];
+  if (raw) {
+    const deck = (state.decks || []).find((d) => d.id === input?.[`deck_${side}_id`]);
+    const plan = matchDeckPlan(deck, typeof raw === "string" ? raw : null, typeof raw === "object" ? raw : null);
+    return plan?.name || stratLabel(raw);
+  }
+  return deckDefaultPlanName(input?.[`deck_${side}_id`]) || "deck default";
+}
+
+function attemptSetupHtml(input, attempt) {
   if (!input) return "";
-  const sa = stratLabel(input.strategy_a) || "deck default";
-  const sb = stratLabel(input.strategy_b) || "deck default";
+  const sa = attemptPlanName(input, attempt, "a");
+  const sb = attemptPlanName(input, attempt, "b");
   const bits = [`A ${esc(sa)} vs B ${esc(sb)}`];
   if (input.patch_a || input.patch_b) bits.push("deck patch");
   if (input.card_overlay || input.card_overlay_a || input.card_overlay_b) bits.push("card overlay");
@@ -3019,7 +4493,7 @@ function attemptReportHtml(attempt, seed, games, exp) {
     ${bar}
     ${insights ? `<p><b>What we learned</b></p>${insights}` : ""}
     ${queries}
-    ${attemptSetupHtml(attempt.input)}
+    ${attemptSetupHtml(attempt.input, attempt)}
     ${lockBtn}
   </div>`;
 }
@@ -3048,6 +4522,8 @@ function experimentReportHtml(exp) {
 }
 
 async function openLabExperiment(expId) {
+  rememberLab("question", expId);
+  paintLabList();
   let exp;
   try {
     exp = await api(`/api/lab/experiments/${expId}`);
@@ -3059,6 +4535,7 @@ async function openLabExperiment(expId) {
   const ranBefore = (exp.attempts || []).some((attempt) => attempt.win_rate_a != null);
   const runLabel = ranBefore ? "Run this again" : "Run this";
   $("#labDetail").innerHTML = `
+    <div class="row lab-detail-tools"><button type="button" class="ghost" id="closeLabReport">Close report</button></div>
     <div class="panel">
       <b>${esc(exp.question || "Untitled question")}</b>
       ${experimentReportHtml(exp)}
@@ -3066,6 +4543,7 @@ async function openLabExperiment(expId) {
         <button type="button" data-run-exp="${esc(exp.id)}">${runLabel}</button>
       </div>
     </div>`;
+  $("#closeLabReport")?.addEventListener("click", () => closeLabReport());
   showLabDetail();
   $("#labDetail [data-run-exp]")?.addEventListener("click", async (ev) => {
     const btn = ev.currentTarget;
@@ -3137,9 +4615,14 @@ $("#lightbox").addEventListener("click", (e) => {
 ["stratA", "stratB"].forEach((id) => {
   $(`#${id}`)?.addEventListener("change", () => {
     resetArenaResult();
+    rememberFight();
     paintArena();
   });
 });
+$("#swapFight")?.addEventListener("click", () => swapFightSides());
+$("#games")?.addEventListener("change", () => rememberGames());
+$("#simQuestion")?.addEventListener("change", () => rememberQuestion());
+$("#simQuestion")?.addEventListener("input", () => rememberQuestion());
 
 $("#userRule")?.addEventListener("change", () => {
   const preset = $("#userRule").value;

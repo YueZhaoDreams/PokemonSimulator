@@ -10,6 +10,7 @@ from app.db import (
     get_fate_weights,
     get_lab_experiment,
     get_rules,
+    get_user_strategy,
     list_decks,
     list_lab_experiments,
     list_simulations,
@@ -32,7 +33,7 @@ from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
 from app.engine.trades import suggest_trades
-from app.engine.deck_play import resolve_deck_strategy
+from app.engine.deck_play import attach_deck_play, recorded_deck_strategy_id, resolve_deck_strategy, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, resolve_strategy_spec, user_strategy_option_id
 from app.lab.report import payload_cells, payload_conclusion, payload_results
 from app.lab.runner import run_lab_experiment
@@ -328,13 +329,14 @@ TOOL_SCHEMAS = [
     },
     {
         "name": "save_strategy",
-        "description": "Save a StrategySpec overlay this trainer owns. Does not change STRATEGY_LIBRARY or git.",
+        "description": "Save a StrategySpec overlay. Pass deck_id to keep the plan on that set. Does not change STRATEGY_LIBRARY or git.",
         "parameters": {
             "type": "object",
             "properties": {
                 "name": {"type": "string"},
                 "spec": {"type": "object", "description": "StrategySpec overlay (weights, when-clauses)."},
                 "id": {"type": "string", "description": "Existing user strategy id to update."},
+                "deck_id": {"type": "string", "description": "Set that should own this plan."},
             },
             "required": ["spec"],
         },
@@ -734,12 +736,34 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
         spec = args.get("spec")
         if not isinstance(spec, dict):
             return {"error": "spec must be an object"}
+        deck_id = str(args["deck_id"]) if args.get("deck_id") else None
+        owner_id = user["id"]
+        deck = _usable_deck(deck_id) if deck_id else None
+        if deck_id and not deck:
+            return {"error": "deck not found"}
+        if deck:
+            owner_id = deck.get("owner_id") or user["id"]
+        existing = get_user_strategy(str(args.get("id") or "")) if args.get("id") else None
+        if args.get("id") and not existing:
+            return {"error": "strategy not found"}
+        if existing:
+            if user.get("role") != "admin" and existing.get("owner_id") != user["id"]:
+                return {"error": "strategy not found"}
+            if deck:
+                deck_owner = deck.get("owner_id") or user["id"]
+                if existing.get("owner_id") and deck_owner != existing.get("owner_id"):
+                    return {"error": "strategy not found"}
+                owner_id = deck_owner
+            else:
+                owner_id = existing.get("owner_id") or owner_id
+                deck_id = existing.get("deck_id")
         try:
             saved = save_user_strategy(
-                owner_id=user["id"],
+                owner_id=owner_id,
                 name=str(args.get("name") or ""),
                 spec=spec,
                 strategy_id=args.get("id"),
+                deck_id=deck_id,
             )
         except ValueError as exc:
             return {"error": str(exc)}
@@ -748,6 +772,7 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             "name": saved["name"],
             "spec": saved["spec"],
             "source": "user",
+            "deck_id": saved.get("deck_id"),
         }
     if name == "lock_lab_cell":
         user = _VIEWER.get()
@@ -956,11 +981,32 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
             return {"error": str(exc)}
         except ValueError as exc:
             return {"error": str(exc)}
+        attached_a = attach_deck_play(deck_a, _VIEWER.get()) or {}
+        attached_b = attach_deck_play(deck_b, _VIEWER.get()) or {}
+        record["strategy_ids"] = {
+            "a": recorded_deck_strategy_id(args.get("strategy_a"), deck_a, _VIEWER.get(), attached_a.get("default_strategy_id")),
+            "b": recorded_deck_strategy_id(args.get("strategy_b"), deck_b, _VIEWER.get(), attached_b.get("default_strategy_id")),
+        }
+        viewer = _VIEWER.get()
+        record["strategy_labels"] = {
+            "a": (
+                str((record.get("strategies") or {}).get("a", {}).get("name") or "")
+                if isinstance(args.get("strategy_a"), dict) and not record["strategy_ids"]["a"]
+                else strategy_label_for(deck_a, viewer, record["strategy_ids"]["a"], record.get("strategies", {}).get("a"))
+            ),
+            "b": (
+                str((record.get("strategies") or {}).get("b", {}).get("name") or "")
+                if isinstance(args.get("strategy_b"), dict) and not record["strategy_ids"]["b"]
+                else strategy_label_for(deck_b, viewer, record["strategy_ids"]["b"], record.get("strategies", {}).get("b"))
+            ),
+        }
         save_simulation(record)
         return {
             "simulation_id": record["id"],
             "method": record["method"],
             "strategies": record["strategies"],
+            "strategy_ids": record["strategy_ids"],
+            "strategy_labels": record["strategy_labels"],
             "results": record["results"],
             "learning": record["learning"],
         }
