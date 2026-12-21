@@ -1084,7 +1084,9 @@ function selectedDeckStrategy(side) {
   const plays = deckStrategies(deck);
   return plays.find((s) => (s.id || s.name) === stratId)
     || plays.find((s) => s.name === stratId)
-    || savedStrategyView((state.strategies || []).find((row) => row.id === stratId))
+    || (String(stratId || "").startsWith("user:")
+      ? savedStrategyView((state.strategies || []).find((row) => row.id === stratId && row.source === "user"))
+      : null)
     || plays[0]
     || null;
 }
@@ -1137,7 +1139,7 @@ function planHtml(strategy, deck, opts = {}) {
     : `<h3>Preferences</h3><div class="pref-list">${prefs || `<p class="tiny">No preference weights on this strategy.</p>`}</div>`;
   const source = strategy.source === "user" ? "saved" : "shipped";
   const edit = opts.edit && deck
-    ? `<button type="button" class="ghost" data-edit-plan="${esc(deck.id)}" data-edit-strat="${esc(strategy.id || strategy.name || "")}">Edit this plan</button>`
+    ? `<button type="button" class="ghost" data-edit-plan="${esc(strategy.deck_id || deck.id)}" data-edit-strat="${esc(strategy.id || strategy.name || "")}">Edit this plan</button>`
     : "";
   return `
     <div class="plan-head">
@@ -1569,8 +1571,8 @@ function fillFight() {
       const label = s.default ? `${base} · default` : base;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
-    if (keepStrat && ![...sel.options].some((o) => o.value === keepStrat)) {
-      const saved = (state.strategies || []).find((row) => row.id === keepStrat);
+    if (keepStrat && String(keepStrat).startsWith("user:") && ![...sel.options].some((o) => o.value === keepStrat)) {
+      const saved = (state.strategies || []).find((row) => row.id === keepStrat && row.source === "user");
       if (saved) {
         const opt = document.createElement("option");
         opt.value = saved.id;
@@ -4231,12 +4233,14 @@ async function rematchFight(simId) {
       const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
       const deck = (state.decks || []).find((d) => d.id === deckId);
       const recordedId = rec.strategy_ids?.[side];
-      let play = matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
+      let play = recordedId
+        ? (deckStrategies(deck).find((s) => s.id === recordedId || s.name === recordedId) || null)
+        : matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
       if (!play && recordedId && String(recordedId).startsWith("user:")) {
-        play = (state.strategies || []).find((row) => row.id === recordedId) || null;
+        play = (state.strategies || []).find((row) => row.id === recordedId && row.source === "user") || null;
       }
-      if (recordedId && String(recordedId).startsWith("user:") && !play) {
-        toast("That saved plan is no longer available.", "bad");
+      if (recordedId && !play) {
+        toast("That recorded plan is no longer on this set.", "bad");
         return false;
       }
       if (play && sel) {
