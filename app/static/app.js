@@ -2137,6 +2137,19 @@ function paintCardDetail(card) {
 
 function openSetPlan(deckId, strategyId) {
   if (!deckId) return;
+  const deck = (state.decks || []).find((d) => d.id === deckId);
+  if (!deck) {
+    toast("That set is not available.", "bad");
+    return;
+  }
+  if (deck.archived) {
+    toast("Archived sets stay out of fights.", "bad");
+    return;
+  }
+  if (!ruleSets().some((row) => row.id === deckId)) {
+    toast("That set is not in the current rule.", "bad");
+    return;
+  }
   closeCardSheet();
   show("decks");
   fillViewSet(deckId);
@@ -2684,9 +2697,11 @@ async function acceptFateSuggestion(index) {
     });
     state.decks = await api("/api/decks");
     let copied = state.decks.find((d) => d.id === saved.id) || saved;
+    let carried = true;
     try {
       copied = (await carrySetPlan(deck, copied)) || copied;
     } catch (err) {
+      carried = false;
       toast(err.message, "bad");
     }
     fillAddToSet(copied.id);
@@ -2694,7 +2709,8 @@ async function acceptFateSuggestion(index) {
     fillFight();
     renderDecks();
     renderCollection();
-    toast(`Saved ${saved.name}`);
+    if (carried) toast(`Saved ${saved.name}`);
+    else toast(`Saved ${saved.name}, but the plan did not carry.`, "bad");
   } catch (err) {
     toast(err.message, "bad");
   }
@@ -3037,7 +3053,17 @@ async function carrySetPlan(source, copied) {
   const plan = plans.find((s) => s.default) || selectedSetStrategy(source);
   let strategyId = null;
   if (plan?.source === "user") {
-    strategyId = (clonedByKey[plan.id] || clonedByKey[plan.name])?.id || plan.id;
+    let cloned = clonedByKey[plan.id] || clonedByKey[plan.name];
+    if (!cloned && plan.spec) {
+      cloned = await api("/api/strategies", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
+      });
+      clonedByKey[plan.id] = cloned;
+      clonedByKey[plan.name] = cloned;
+    }
+    strategyId = cloned?.id || null;
   } else if (plan && (plan.id || plan.name)) {
     const plays = deckStrategies(copied);
     const match = plays.find((s) => s.id === plan.id || s.name === plan.name || s.id === plan.name);
@@ -3078,9 +3104,11 @@ async function copySelectedSet(deck) {
     });
     state.decks = await api("/api/decks");
     let copied = state.decks.find((d) => d.id === saved.id) || saved;
+    let carried = true;
     try {
       copied = (await carrySetPlan(deck, copied)) || copied;
     } catch (err) {
+      carried = false;
       toast(err.message, "bad");
     }
     fillAddToSet(copied.id);
@@ -3088,7 +3116,8 @@ async function copySelectedSet(deck) {
     fillFight();
     renderDecks();
     renderCollection();
-    toast(`Copied to ${saved.name}`);
+    if (carried) toast(`Copied to ${saved.name}`);
+    else toast(`Copied to ${saved.name}, but the plan did not carry.`, "bad");
   } catch (err) {
     toast(err.message, "bad");
   }

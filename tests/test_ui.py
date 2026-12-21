@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-50"' in html
-    assert 'src="/static/app.js?v=pad-50"' in html
+    assert 'href="/static/styles.css?v=pad-51"' in html
+    assert 'src="/static/app.js?v=pad-51"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -348,6 +348,11 @@ def test_app_js_keeps_simulator_contracts():
     swap = js[js.index("function swapFightSides") : js.index("function recalledFight")]
     assert "rememberFight()" in swap
     assert "In these combos" in js
+    open_plan = js[js.index("function openSetPlan") : js.index("function isLocalDetailCard")]
+    assert "ruleSets()" in open_plan
+    assert "Archived sets stay out of fights." in open_plan
+    assert "That set is not in the current rule." in open_plan
+    assert "fillViewSet(deckId)" in open_plan
     assert "function setHoldLabel" in js
     assert "list ${index}" in js
     assert "function deckOptionLabel" in js
@@ -676,6 +681,11 @@ def test_fate_panel_sections_and_labels():
     assert "data/lab" not in accept
     assert "seed-" not in accept
     assert "async function carrySetPlan" in js
+    carry = js[js.index("async function carrySetPlan") : js.index("async function copySelectedSet")]
+    assert "cloned?.id || null" in carry
+    assert "|| plan.id" not in carry
+    assert "deck_id: copied.id" in carry
+    assert "but the plan did not carry." in js
     named = js[js.index("function cardNamed") : js.index("async function acceptFateSuggestion")]
     assert 'deck.kind === "spare"' in named
     assert "function fateStill" in js
