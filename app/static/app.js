@@ -3611,16 +3611,18 @@ function watchCardHtml(card, opts = {}) {
   const img = card.image
     ? `<img src="${esc(card.image)}" alt="${esc(card.name || "")}">`
     : `<span>${esc(card.name || "")}</span>`;
-  const hp = Number.isFinite(Number(card.hp))
-    ? `<div class="watch-hp"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div>
-       <div class="tiny">${esc(card.remaining)}/${esc(card.hp)}</div>`
+  const hpBar = Number.isFinite(Number(card.hp))
+    ? `<div class="watch-hp"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div>`
     : "";
   const energy = (card.energy || []).length
     ? `<div class="watch-energy">${(card.energy || []).map((name) => `<b>${esc(name.replace(/ Energy$/i, "").slice(0, 3))}</b>`).join("")}</div>`
     : "";
-  const status = (card.status || []).length ? `<div class="watch-status">${esc((card.status || []).join(" · "))}</div>` : "";
-  const tool = card.tool ? `<div class="tiny">${esc(card.tool)}</div>` : "";
-  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}">${img}<strong>${esc(card.name || "")}</strong>${hp}${energy}${tool}${status}</div>`;
+  const meta = [];
+  if (Number.isFinite(Number(card.hp))) meta.push(`${card.remaining}/${card.hp}`);
+  if (card.tool) meta.push(card.tool);
+  if ((card.status || []).length) meta.push((card.status || []).join(" · "));
+  const detail = meta.length ? `<div class="tiny watch-detail">${esc(meta.join(" · "))}</div>` : "";
+  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}"><div class="watch-art">${img}${hpBar}${energy}</div><strong>${esc(card.name || "")}</strong>${detail}</div>`;
 }
 
 function paintWatchSlot(slot, card, opts = {}) {

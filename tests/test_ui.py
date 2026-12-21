@@ -516,6 +516,8 @@ def test_app_js_keeps_simulator_contracts():
     assert "function paintWatchSlot" in js
     assert "function syncWatchSlots" in js
     assert "watchBenchCards" in js
+    assert "watch-art" in js
+    assert "watch-detail" in js
     assert "watchSessions" in js
     paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
     assert "outerHTML" not in paint
