@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-66"' in html
-    assert 'src="/static/app.js?v=pad-66"' in html
+    assert 'href="/static/styles.css?v=pad-68"' in html
+    assert 'src="/static/app.js?v=pad-68"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -510,8 +510,22 @@ def test_app_js_keeps_simulator_contracts():
     assert "data-watch-step" in js
     assert "watch-board" in js
     assert "data-watch-board" in js
-    assert "Lost ${esc(side?.lost_zone_count ?? 0)}" in js
+    assert "replay-stage" in js
+    assert "data-watch-pile" in js
+    assert "Lost Zone" in js
+    assert "function paintWatchSlot" in js
+    assert "function syncWatchSlots" in js
+    assert "watchBenchCards" in js
     assert "watchSessions" in js
+    paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
+    assert "outerHTML" not in paint
+    assert "scrollIntoView" not in paint
+    assert "paintWatchBoard" in paint
+    assert "scrollWatchLog" in paint
+    side = js[js.index("function paintWatchSide") : js.index("function paintWatchBoard")]
+    assert "innerHTML" not in side
+    assert "paintWatchPiles" in side
+    assert "syncWatchSlots" in side
     assert "log_index" in js
     assert 'id="watchBoard"' not in js
     assert 'String(text ?? "")' in js

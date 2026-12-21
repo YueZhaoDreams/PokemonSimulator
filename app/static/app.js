@@ -3587,8 +3587,27 @@ function applyArenaResult(rec) {
   }
 }
 
+function watchCardKey(card, opts = {}) {
+  if (!card) return `empty:${opts.empty || ""}:${opts.active ? 1 : 0}:${opts.faceDown ? 1 : 0}:${opts.count ?? ""}`;
+  return [
+    card.card_i ?? "",
+    card.name || "",
+    card.image || "",
+    card.hp ?? "",
+    card.remaining ?? "",
+    card.tool || "",
+    (card.energy || []).join(","),
+    (card.status || []).join(","),
+    opts.active ? 1 : 0,
+  ].join("|");
+}
+
 function watchCardHtml(card, opts = {}) {
-  if (!card) return `<div class="watch-slot empty">${opts.empty || "Empty"}</div>`;
+  const key = esc(watchCardKey(card, opts));
+  if (opts.faceDown) {
+    return `<div class="watch-slot watch-pile-back" data-watch-key="${key}" aria-label="${esc(opts.empty || "Pile")} ${esc(opts.count ?? "")}"><span>${esc(opts.count ?? "")}</span></div>`;
+  }
+  if (!card) return `<div class="watch-slot empty" data-watch-key="${key}">${esc(opts.empty || "Empty")}</div>`;
   const img = card.image
     ? `<img src="${esc(card.image)}" alt="${esc(card.name || "")}">`
     : `<span>${esc(card.name || "")}</span>`;
@@ -3601,36 +3620,168 @@ function watchCardHtml(card, opts = {}) {
     : "";
   const status = (card.status || []).length ? `<div class="watch-status">${esc((card.status || []).join(" · "))}</div>` : "";
   const tool = card.tool ? `<div class="tiny">${esc(card.tool)}</div>` : "";
-  return `<div class="watch-slot${opts.active ? " active" : ""}">${img}<strong>${esc(card.name || "")}</strong>${hp}${energy}${tool}${status}</div>`;
+  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}">${img}<strong>${esc(card.name || "")}</strong>${hp}${energy}${tool}${status}</div>`;
+}
+
+function paintWatchSlot(slot, card, opts = {}) {
+  if (!slot) return;
+  const key = watchCardKey(card, opts);
+  if (slot.dataset.watchKey === key) return;
+  const wrap = document.createElement("div");
+  wrap.innerHTML = watchCardHtml(card, opts);
+  const next = wrap.firstElementChild;
+  const prevImg = slot.querySelector("img");
+  const nextImg = next?.querySelector("img");
+  if (prevImg && nextImg && prevImg.getAttribute("src") === nextImg.getAttribute("src")) {
+    nextImg.replaceWith(prevImg);
+  }
+  slot.replaceWith(next);
+}
+
+function watchLostTop(side) {
+  const zone = side?.lost_zone || [];
+  return zone.length ? zone[zone.length - 1] : null;
+}
+
+function watchPileHtml(kind, label, count, top, faceDown) {
+  const body = faceDown
+    ? watchCardHtml(null, { faceDown: true, empty: label, count })
+    : watchCardHtml(top, { empty: label });
+  return `<div class="watch-pile" data-watch-pile="${esc(kind)}">
+    <div class="tiny">${esc(label)} · ${esc(count)}</div>
+    ${body}
+  </div>`;
+}
+
+function watchPilesHtml(side) {
+  return [
+    watchPileHtml("deck", "Deck", side?.deck_count ?? 0, null, true),
+    watchPileHtml("discard", "Discard", side?.discard_count ?? 0, side?.discard_top, false),
+    watchPileHtml("lost", "Lost Zone", side?.lost_zone_count ?? 0, watchLostTop(side), false),
+    watchPileHtml("prizes", "Prizes", side?.prizes_left ?? 0, null, true),
+  ].join("");
+}
+
+function watchBenchCards(side) {
+  const bench = [...(side?.bench || [])];
+  while (bench.length < 5) bench.push(null);
+  return bench;
 }
 
 function watchSideHtml(side, label) {
   const prizes = Array.from({ length: Math.max(0, Number(side?.prizes_left) || 0) }, () => "<i></i>").join("");
-  const bench = (side?.bench || []).map((mon) => watchCardHtml(mon)).join("") || `<div class="watch-slot empty">Bench</div>`;
-  const hand = (side?.hand || []).map((card) => watchCardHtml(card)).join("") || `<div class="tiny">No cards in hand</div>`;
-  return `<section class="watch-side" data-side="${esc(label.toLowerCase())}">
+  const bench = watchBenchCards(side).map((mon) => watchCardHtml(mon, { empty: "Bench" })).join("");
+  const handCards = side?.hand || [];
+  const hand = handCards.length
+    ? handCards.map((card) => watchCardHtml(card)).join("")
+    : watchCardHtml(null, { empty: "Hand" });
+  return `<section class="watch-side" data-side="${esc(label.toLowerCase())}" data-watch-side="${esc(label.toLowerCase())}">
     <header>
       <b>${esc(label)}</b>
-      <span class="tiny">Deck ${esc(side?.deck_count ?? 0)} · Discard ${esc(side?.discard_count ?? 0)} · Hand ${esc(side?.hand_count ?? 0)} · Lost ${esc(side?.lost_zone_count ?? 0)}</span>
-      <div class="prize-row" aria-label="Prizes left for ${esc(label)}">${prizes}</div>
+      <span class="tiny">Hand ${esc(side?.hand_count ?? 0)}</span>
+      <div class="prize-row" data-watch-prizes aria-label="Prizes left for ${esc(label)}">${prizes}</div>
     </header>
-    <div class="watch-active">${watchCardHtml(side?.active, { active: true, empty: "No Active" })}</div>
-    <div class="watch-bench">${bench}</div>
-    <div class="watch-hand">${hand}</div>
+    <div class="watch-piles" data-watch-piles>${watchPilesHtml(side)}</div>
+    <div class="watch-active" data-watch-active>${watchCardHtml(side?.active, { active: true, empty: "No Active" })}</div>
+    <div class="watch-bench" data-watch-bench>${bench}</div>
+    <div class="watch-hand" data-watch-hand>${hand}</div>
   </section>`;
+}
+
+function watchMetaText(frame) {
+  const turn = frame?.turn ? `Turn ${frame.turn}` : "Setup";
+  const who = frame?.current ? ` · ${String(frame.current).toUpperCase()} to play` : "";
+  const stadium = frame?.stadium ? ` · ${frame.stadium}` : "";
+  return turn + who + stadium;
 }
 
 function watchBoardHtml(frame, boxId) {
   if (!frame) return "";
-  const turn = frame.turn ? `Turn ${frame.turn}` : "Setup";
-  const who = frame.current ? ` · ${String(frame.current).toUpperCase()} to play` : "";
-  const stadium = frame.stadium ? ` · ${frame.stadium}` : "";
-  return `<div class="watch-board" data-watch-board="${esc(boxId || "")}">
-    <div class="watch-meta tiny">${esc(turn + who + stadium)}</div>
+  return `<div class="watch-board" data-watch-board="${esc(boxId || "")}" aria-live="off">
+    <div class="watch-meta tiny" data-watch-meta>${esc(watchMetaText(frame))}</div>
+    <div class="watch-caption" data-watch-caption="${esc(boxId || "")}" title="${esc(frame.log || "Setup complete")}">${esc(frame.log || "Setup complete")}</div>
     ${watchSideHtml(frame.b, "B")}
-    <div class="watch-caption" data-watch-caption="${esc(boxId || "")}">${esc(frame.log || "Setup complete")}</div>
+    <div class="watch-stadium tiny" data-watch-stadium>${esc(frame.stadium || "No Stadium")}</div>
     ${watchSideHtml(frame.a, "A")}
   </div>`;
+}
+
+function syncWatchSlots(container, cards, opts = {}) {
+  if (!container) return;
+  const wanted = cards.length ? cards : [null];
+  while (container.children.length < wanted.length) {
+    const holder = document.createElement("div");
+    holder.innerHTML = watchCardHtml(null, { empty: opts.empty || "Empty", active: !!opts.active });
+    container.appendChild(holder.firstElementChild);
+  }
+  while (container.children.length > wanted.length) container.lastElementChild.remove();
+  wanted.forEach((card, index) => {
+    paintWatchSlot(container.children[index], card, {
+      empty: opts.empty || "Empty",
+      active: !!opts.active,
+    });
+  });
+}
+
+function paintWatchPiles(container, side) {
+  if (!container) return;
+  const piles = [
+    ["deck", "Deck", side?.deck_count ?? 0, null, true],
+    ["discard", "Discard", side?.discard_count ?? 0, side?.discard_top, false],
+    ["lost", "Lost Zone", side?.lost_zone_count ?? 0, watchLostTop(side), false],
+    ["prizes", "Prizes", side?.prizes_left ?? 0, null, true],
+  ];
+  piles.forEach(([kind, label, count, top, faceDown]) => {
+    const pile = container.querySelector(`[data-watch-pile="${kind}"]`);
+    if (!pile) return;
+    const caption = pile.querySelector(".tiny");
+    if (caption) caption.textContent = `${label} · ${count}`;
+    paintWatchSlot(pile.querySelector(".watch-slot"), faceDown ? null : top, {
+      faceDown,
+      empty: label,
+      count,
+    });
+  });
+}
+
+function paintWatchSide(section, side) {
+  if (!section) return;
+  const prizeRow = section.querySelector("[data-watch-prizes]");
+  const prizeCount = Math.max(0, Number(side?.prizes_left) || 0);
+  if (prizeRow && prizeRow.childElementCount !== prizeCount) {
+    prizeRow.replaceChildren(...Array.from({ length: prizeCount }, () => document.createElement("i")));
+  }
+  paintWatchPiles(section.querySelector("[data-watch-piles]"), side);
+  syncWatchSlots(section.querySelector("[data-watch-active]"), [side?.active || null], { active: true, empty: "No Active" });
+  syncWatchSlots(section.querySelector("[data-watch-bench]"), watchBenchCards(side), { empty: "Bench" });
+  syncWatchSlots(section.querySelector("[data-watch-hand]"), side?.hand || [], { empty: "Hand" });
+  const handCount = section.querySelector("header .tiny");
+  if (handCount) handCount.textContent = `Hand ${side?.hand_count ?? 0}`;
+}
+
+function paintWatchBoard(board, frame, boxId) {
+  if (!board || !frame) return;
+  const meta = board.querySelector("[data-watch-meta]");
+  if (meta) meta.textContent = watchMetaText(frame);
+  paintWatchSide(board.querySelector('[data-watch-side="b"]'), frame.b);
+  const stadium = board.querySelector("[data-watch-stadium]");
+  if (stadium) stadium.textContent = frame.stadium || "No Stadium";
+  const caption = board.querySelector("[data-watch-caption]");
+  if (caption) {
+    const text = frame.log || "Setup complete";
+    caption.textContent = text;
+    caption.title = text;
+  }
+  paintWatchSide(board.querySelector('[data-watch-side="a"]'), frame.a);
+  board.dataset.watchBoard = boxId || "";
+}
+
+function scrollWatchLog(box, line) {
+  if (!box || !line) return;
+  const boxRect = box.getBoundingClientRect();
+  const lineRect = line.getBoundingClientRect();
+  if (lineRect.top < boxRect.top) box.scrollTop -= boxRect.top - lineRect.top;
+  else if (lineRect.bottom > boxRect.bottom) box.scrollTop += lineRect.bottom - boxRect.bottom;
 }
 
 function replayHtml(rec, boxId) {
@@ -3649,12 +3800,15 @@ function replayHtml(rec, boxId) {
       <button class="ghost" type="button" data-watch-back="${boxId}">Back</button>
       <button class="ghost" type="button" data-watch-restart="${boxId}">Restart</button>`
     : `<button class="secondary" type="button" data-replay="${boxId}">Play log</button>`;
+  const logHtml = `<div class="replay" id="${boxId}" aria-live="off">${log.map((line, i) =>
+      `<div class="log-line ${classifyLog(line)}${i === startLog ? " current" : ""}">${esc(line)}</div>`
+    ).join("")}</div>`;
+  const stage = frames.length
+    ? `<div class="replay-stage">${board}${logHtml}</div>`
+    : logHtml;
   return `<div class="replay-wrap" data-watch-box="${boxId}">
     <div class="tiny">Sample game · ${esc(sample.turns)} turns · winner ${esc(sample.winner)} · ${esc(sample.reason || "")}</div>
-    ${board}
-    <div class="replay" id="${boxId}">${log.map((line, i) =>
-      `<div class="log-line ${classifyLog(line)}${i === startLog ? " current" : ""}">${esc(line)}</div>`
-    ).join("")}</div>
+    ${stage}
     <div class="replay-controls">${controls}</div>
   </div>`;
 }
@@ -3674,7 +3828,7 @@ function paintWatchFrame(boxId, index) {
   const frame = session.frames[session.index];
   const wrap = document.querySelector(`[data-watch-box="${boxId}"]`);
   const board = wrap?.querySelector("[data-watch-board]");
-  if (board) board.outerHTML = watchBoardHtml(frame, boxId);
+  if (board) paintWatchBoard(board, frame, boxId);
   const box = document.getElementById(boxId);
   const lines = [...(box?.querySelectorAll(".log-line") || [])];
   const logIndex = Number.isInteger(frame?.log_index) ? frame.log_index : -1;
@@ -3682,7 +3836,7 @@ function paintWatchFrame(boxId, index) {
   const kind = classifyLog(frame?.log);
   if (kind === "ko") ping("ko");
   else if (kind === "attack") ping("click");
-  if (logIndex >= 0) lines[logIndex]?.scrollIntoView({ block: "nearest" });
+  if (logIndex >= 0) scrollWatchLog(box, lines[logIndex]);
 }
 function playLog(boxId) {
   const box = document.getElementById(boxId);
