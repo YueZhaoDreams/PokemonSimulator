@@ -1065,15 +1065,46 @@ function applyFightPlan(deckId, strategyId) {
   paintArena();
 }
 
-function savedStrategyView(row) {
+function savedStrategyView(row, deck) {
   if (!row) return null;
   const spec = row.spec && typeof row.spec === "object" ? row.spec : {};
+  const prefKeys = [
+    ["prefer_damage", "Damage"],
+    ["prefer_status", "Status"],
+    ["bench_fill", "Bench"],
+    ["evolve_asap", "Evolve"],
+    ["attach_pokemon_as_energy", "Pokémon as Energy"],
+    ["item_spend", "Items"],
+    ["self_preserve", "Preserve"],
+  ];
+  const preferences = Array.isArray(row.preferences) && row.preferences.length
+    ? row.preferences
+    : prefKeys.flatMap(([id, label]) => {
+      const value = Number(spec[id]);
+      return Number.isFinite(value) ? [{ id, label, value }] : [];
+    });
+  const names = new Set((deck?.cards || []).map((card) => card?.name).filter(Boolean));
+  const comboFrom = (id, title, cards, preference) => {
+    const wanted = (cards || []).filter(Boolean);
+    if (!wanted.length) return null;
+    const present = wanted.filter((name) => names.has(name));
+    const missing = wanted.filter((name) => !names.has(name));
+    if (!present.length && !missing.length) return null;
+    return { id, title, cards: present, missing, preference };
+  };
+  const combos = Array.isArray(row.combos) && row.combos.length
+    ? row.combos
+    : [
+      comboFrom("cmb_saved_keep", "Keep", spec.protect, "Saved keep list for this overlay."),
+      comboFrom("cmb_saved_search", "Search", spec.search_aces, "Saved search preference."),
+      comboFrom("cmb_saved_closers", "Closers", spec.closers, "Saved closers."),
+    ].filter(Boolean);
   return {
     ...row,
     spec,
     description: row.description || spec.description || "",
-    preferences: Array.isArray(row.preferences) ? row.preferences : [],
-    combos: Array.isArray(row.combos) ? row.combos : [],
+    preferences,
+    combos,
   };
 }
 
@@ -1085,7 +1116,7 @@ function selectedDeckStrategy(side) {
   return plays.find((s) => (s.id || s.name) === stratId)
     || plays.find((s) => s.name === stratId)
     || (String(stratId || "").startsWith("user:")
-      ? savedStrategyView((state.strategies || []).find((row) => row.id === stratId && row.source === "user"))
+      ? savedStrategyView((state.strategies || []).find((row) => row.id === stratId && row.source === "user"), deck)
       : null)
     || plays[0]
     || null;
@@ -4228,21 +4259,35 @@ async function rematchFight(simId) {
       toast("Could not load that matchup into Fight.", "bad");
       return;
     }
-    const pickStrat = (side) => {
-      const sel = $(side === "a" ? "#stratA" : "#stratB");
+    const recordedPlanId = (side) => {
+      const raw = String(rec.strategy_ids?.[side] || "");
+      if (!raw || raw.startsWith("{") || raw.startsWith("[")) return "";
+      return raw;
+    };
+    const resolveStrat = (side) => {
       const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
       const deck = (state.decks || []).find((d) => d.id === deckId);
-      const recordedId = rec.strategy_ids?.[side];
+      const recordedId = recordedPlanId(side);
       let play = recordedId
         ? (deckStrategies(deck).find((s) => s.id === recordedId || s.name === recordedId) || null)
         : matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
-      if (!play && recordedId && String(recordedId).startsWith("user:")) {
-        play = (state.strategies || []).find((row) => row.id === recordedId && row.source === "user") || null;
+      if (!play && recordedId && recordedId.startsWith("user:")) {
+        play = savedStrategyView(
+          (state.strategies || []).find((row) => row.id === recordedId && row.source === "user"),
+          deck,
+        );
       }
-      if (recordedId && !play) {
-        toast("That recorded plan is no longer on this set.", "bad");
-        return false;
-      }
+      if (recordedId && !play) return { error: "That recorded plan is no longer on this set." };
+      return { play };
+    };
+    const resolvedA = resolveStrat("a");
+    const resolvedB = resolveStrat("b");
+    if (resolvedA.error || resolvedB.error) {
+      toast(resolvedA.error || resolvedB.error, "bad");
+      return;
+    }
+    const applyStrat = (side, play) => {
+      const sel = $(side === "a" ? "#stratA" : "#stratB");
       if (play && sel) {
         const value = play.id || play.name;
         if (value && ![...sel.options].some((o) => o.value === value)) {
@@ -4253,9 +4298,9 @@ async function rematchFight(simId) {
         }
         if ([...sel.options].some((o) => o.value === value)) sel.value = value;
       }
-      return true;
     };
-    if (!pickStrat("a") || !pickStrat("b")) return;
+    applyStrat("a", resolvedA.play);
+    applyStrat("b", resolvedB.play);
     resetArenaResult();
     rememberFight();
     paintArena();

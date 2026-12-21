@@ -605,6 +605,15 @@ def attach_deck_play(deck: dict | None, viewer: dict | None = None) -> dict | No
     return out
 
 
+def recorded_strategy_id(value: object, fallback: object = "") -> str:
+    if isinstance(value, dict):
+        raw = value.get("id") or ""
+        return str(raw).strip()
+    if value in (None, ""):
+        return str(fallback or "").strip()
+    return str(value).strip()
+
+
 def strategy_label_for(deck: dict | None, viewer: dict | None, strategy_id: object, spec: dict | None = None) -> str:
     attached = attach_deck_play(deck, viewer) or {}
     wanted = str(strategy_id or attached.get("default_strategy_id") or "").strip()

@@ -15,6 +15,7 @@ from app.db import (
     save_lab_experiment,
     save_user_strategy,
 )
+from app.engine.deck_play import preferences_from_spec
 from app.engine.strategies import StrategySpec, list_strategies
 from app.lab.patches import apply_deck_patch
 from app.lab.report import cells_from_attempts
@@ -55,6 +56,7 @@ def listed_strategies_for(viewer: dict | None) -> list[dict[str, Any]]:
                 "source": "user",
                 "spec": spec,
                 "deck_id": row.get("deck_id"),
+                "preferences": preferences_from_spec(spec),
             }
         )
     return out

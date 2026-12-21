@@ -1022,6 +1022,7 @@ def save_user_strategy(
             "SELECT id, owner_id, deck_id FROM user_strategies WHERE id=?",
             (strategy_id,),
         ).fetchone()
+        old_deck_id = existing["deck_id"] if existing else None
         if existing:
             if existing["owner_id"] != owner_id:
                 raise ValueError("strategy not found")
@@ -1030,6 +1031,12 @@ def save_user_strategy(
                 "UPDATE user_strategies SET name=?, spec_json=?, deck_id=?, updated_at=? WHERE id=?",
                 (title, spec_json, bound, now, strategy_id),
             )
+            if old_deck_id and bound != old_deck_id:
+                option_id = f"user:{strategy_id}"
+                conn.execute(
+                    "UPDATE decks SET default_strategy_id=NULL WHERE id=? AND default_strategy_id IN (?, ?)",
+                    (old_deck_id, strategy_id, option_id),
+                )
         else:
             conn.execute(
                 """

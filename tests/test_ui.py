@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-55"' in html
-    assert 'src="/static/app.js?v=pad-55"' in html
+    assert 'href="/static/styles.css?v=pad-56"' in html
+    assert 'src="/static/app.js?v=pad-56"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -366,6 +366,12 @@ def test_app_js_keeps_simulator_contracts():
     rematch = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
     assert "That recorded plan is no longer on this set." in rematch
     assert "state.strategies" in rematch
+    assert "resolveStrat(\"a\")" in rematch
+    assert "resolveStrat(\"b\")" in rematch
+    assert rematch.index("resolveStrat(\"a\")") < rematch.index("applyStrat(\"a\"")
+    saved_view = js[js.index("function savedStrategyView") : js.index("function selectedDeckStrategy")]
+    assert "preferences" in saved_view
+    assert "cmb_saved_keep" in saved_view
     selected = js[js.index("function selectedDeckStrategy") : js.index("function deckCardByName")]
     assert "savedStrategyView" in selected
     assert 'startsWith("user:")' in selected

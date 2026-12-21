@@ -85,7 +85,7 @@ from app.engine.fate.search import resolve_pool, search as search_fate
 from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
-from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategies_for_deck, strategy_label_for
+from app.engine.deck_play import attach_deck_play, recorded_strategy_id, resolve_deck_strategy, strategies_for_deck, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, user_strategy_option_id
 from app.engine.trades import suggest_trades
 from app.lab.report import payload_cells, payload_conclusion, payload_results
@@ -793,12 +793,20 @@ def api_simulate(payload: dict, user: dict = Depends(require_user)) -> dict:
     attached_a = attach_deck_play(deck_a, user) or {}
     attached_b = attach_deck_play(deck_b, user) or {}
     record["strategy_ids"] = {
-        "a": str(payload.get("strategy_a") or attached_a.get("default_strategy_id") or ""),
-        "b": str(payload.get("strategy_b") or attached_b.get("default_strategy_id") or ""),
+        "a": recorded_strategy_id(payload.get("strategy_a"), attached_a.get("default_strategy_id")),
+        "b": recorded_strategy_id(payload.get("strategy_b"), attached_b.get("default_strategy_id")),
     }
     record["strategy_labels"] = {
-        "a": strategy_label_for(deck_a, user, record["strategy_ids"]["a"], record.get("strategies", {}).get("a")),
-        "b": strategy_label_for(deck_b, user, record["strategy_ids"]["b"], record.get("strategies", {}).get("b")),
+        "a": (
+            str((record.get("strategies") or {}).get("a", {}).get("name") or "")
+            if isinstance(payload.get("strategy_a"), dict) and not record["strategy_ids"]["a"]
+            else strategy_label_for(deck_a, user, record["strategy_ids"]["a"], record.get("strategies", {}).get("a"))
+        ),
+        "b": (
+            str((record.get("strategies") or {}).get("b", {}).get("name") or "")
+            if isinstance(payload.get("strategy_b"), dict) and not record["strategy_ids"]["b"]
+            else strategy_label_for(deck_b, user, record["strategy_ids"]["b"], record.get("strategies", {}).get("b"))
+        ),
     }
     save_simulation(record)
     return record

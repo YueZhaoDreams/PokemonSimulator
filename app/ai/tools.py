@@ -33,7 +33,7 @@ from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
 from app.engine.trades import suggest_trades
-from app.engine.deck_play import attach_deck_play, resolve_deck_strategy, strategy_label_for
+from app.engine.deck_play import attach_deck_play, recorded_strategy_id, resolve_deck_strategy, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, resolve_strategy_spec, user_strategy_option_id
 from app.lab.report import payload_cells, payload_conclusion, payload_results
 from app.lab.runner import run_lab_experiment
@@ -984,13 +984,21 @@ def run_tool(name: str, args: dict[str, Any]) -> Any:
         attached_a = attach_deck_play(deck_a, _VIEWER.get()) or {}
         attached_b = attach_deck_play(deck_b, _VIEWER.get()) or {}
         record["strategy_ids"] = {
-            "a": str(args.get("strategy_a") or attached_a.get("default_strategy_id") or ""),
-            "b": str(args.get("strategy_b") or attached_b.get("default_strategy_id") or ""),
+            "a": recorded_strategy_id(args.get("strategy_a"), attached_a.get("default_strategy_id")),
+            "b": recorded_strategy_id(args.get("strategy_b"), attached_b.get("default_strategy_id")),
         }
         viewer = _VIEWER.get()
         record["strategy_labels"] = {
-            "a": strategy_label_for(deck_a, viewer, record["strategy_ids"]["a"], record.get("strategies", {}).get("a")),
-            "b": strategy_label_for(deck_b, viewer, record["strategy_ids"]["b"], record.get("strategies", {}).get("b")),
+            "a": (
+                str((record.get("strategies") or {}).get("a", {}).get("name") or "")
+                if isinstance(args.get("strategy_a"), dict) and not record["strategy_ids"]["a"]
+                else strategy_label_for(deck_a, viewer, record["strategy_ids"]["a"], record.get("strategies", {}).get("a"))
+            ),
+            "b": (
+                str((record.get("strategies") or {}).get("b", {}).get("name") or "")
+                if isinstance(args.get("strategy_b"), dict) and not record["strategy_ids"]["b"]
+                else strategy_label_for(deck_b, viewer, record["strategy_ids"]["b"], record.get("strategies", {}).get("b"))
+            ),
         }
         save_simulation(record)
         return {

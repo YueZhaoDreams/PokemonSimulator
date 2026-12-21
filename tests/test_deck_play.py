@@ -219,6 +219,20 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         assert crossed.status_code == 200, crossed.text
         assert crossed.json()["strategy_labels"]["a"] == "Set B only"
         client.delete(f"/api/strategies/{other_plan.json()['id']}")
+        custom = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_a": {"name": "thrifty", "prefer_damage": 0.41},
+            },
+        )
+        assert custom.status_code == 200, custom.text
+        assert custom.json()["strategy_ids"]["a"] == ""
+        assert "{" not in str(custom.json()["strategy_ids"]["a"])
+        assert custom.json()["strategy_labels"]["a"] == "thrifty"
         unbound_keep = client.post(
             "/api/strategies",
             json={"name": "legacy overlay", "spec": {"name": "thrifty", "prefer_damage": 0.41}},
@@ -481,3 +495,36 @@ def test_admin_saved_plan_stays_on_the_set_owner(tmp_path, monkeypatch):
         client.post("/api/auth/login", json={"email": "kid-plan@example.com", "password": "play"})
         cleared = client.get(f"/api/decks/{deck['id']}").json()
         assert all(row["id"] != saved.json()["id"] for row in cleared["strategies"])
+
+
+def test_rebinding_a_saved_plan_clears_the_old_set_default(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-rebind@example.com", "password": "play"})
+        deck_a = client.post("/api/decks", json={"name": "Rebind A", "cards": [{"name": "Cubone"}]}).json()
+        deck_b = client.post("/api/decks", json={"name": "Rebind B", "cards": [{"name": "Cubone"}]}).json()
+        saved = client.post(
+            "/api/strategies",
+            json={"name": "A default", "deck_id": deck_a["id"], "spec": {"name": "balanced", "prefer_damage": 0.31}},
+        )
+        assert saved.status_code == 200, saved.text
+        pinned = client.post(
+            f"/api/decks/{deck_a['id']}/default-strategy",
+            json={"strategy_id": saved.json()["id"]},
+        )
+        assert pinned.status_code == 200, pinned.text
+        moved = client.post(
+            "/api/strategies",
+            json={
+                "id": saved.json()["id"],
+                "name": "A default",
+                "deck_id": deck_b["id"],
+                "spec": {"name": "balanced", "prefer_damage": 0.31},
+            },
+        )
+        assert moved.status_code == 200, moved.text
+        assert moved.json()["deck_id"] == deck_b["id"]
+        old = client.get(f"/api/decks/{deck_a['id']}").json()
+        assert old["default_strategy_id"] != saved.json()["id"]
+        assert all(row["id"] != saved.json()["id"] for row in old["strategies"])
+        new = client.get(f"/api/decks/{deck_b['id']}").json()
+        assert any(row["id"] == saved.json()["id"] for row in new["strategies"])
