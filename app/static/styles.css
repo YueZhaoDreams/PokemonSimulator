@@ -922,23 +922,24 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(240px, 320px);
   gap: 12px;
-  align-items: stretch;
+  align-items: start;
   margin-top: 10px;
-  height: min(78vh, 860px);
   overflow-anchor: none;
 }
 .replay-stage .watch-board {
   margin-top: 0;
   min-height: 0;
-  height: 100%;
-  overflow: auto;
+  height: auto;
+  overflow: visible;
   overflow-anchor: none;
 }
 .replay-stage .replay {
   margin-top: 0;
   max-height: none;
   min-height: 0;
-  height: 100%;
+  height: min(78vh, 860px);
+  position: sticky;
+  top: 8px;
   overflow: auto;
   overflow-anchor: none;
 }
@@ -963,8 +964,9 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .watch-side header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 28px; }
 .watch-side[data-side="b"] header b { color: var(--red); }
 .watch-side[data-side="a"] header b { color: #7eb6ff; }
-.watch-piles { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 164px; min-height: 164px; overflow-x: auto; }
+.watch-piles { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 196px; min-height: 196px; overflow-x: auto; }
 .watch-pile { display: grid; gap: 4px; justify-items: center; width: 78px; flex: 0 1 78px; min-width: 62px; }
+.watch-pile .tiny { min-height: 2.4em; line-height: 1.2; text-align: center; }
 .watch-pile .watch-slot { width: 100%; }
 .watch-pile-back {
   place-items: center; color: var(--yellow); font-weight: 800;
@@ -975,11 +977,11 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .watch-active { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 188px; min-height: 188px; }
 .watch-bench, .watch-hand {
   display: flex; flex-wrap: nowrap; gap: 8px; justify-content: flex-start;
-  overflow-x: auto; height: 148px; min-height: 148px;
+  overflow-x: auto; height: 164px; min-height: 164px;
 }
 .watch-hand { height: 104px; min-height: 104px; }
 .watch-slot {
-  width: 78px; height: 140px; min-height: 140px; max-height: 140px; padding: 4px;
+  width: 78px; height: 156px; min-height: 156px; max-height: 156px; padding: 4px;
   border-radius: 10px; background: #0b0f16; border: 1px solid #334155;
   display: grid; gap: 2px; justify-items: center; align-content: start; text-align: center;
   overflow: hidden;
@@ -990,7 +992,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .watch-slot.active img { height: 112px; }
 .watch-slot strong { width: 100%; font-size: 11px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
 .watch-slot.empty { place-items: center; align-content: center; color: #8aa0bf; }
-.watch-detail { width: 100%; max-height: 1.2em; overflow: hidden; line-height: 1.2; white-space: nowrap; text-overflow: ellipsis; }
+.watch-detail { width: 100%; max-height: 2.4em; overflow: hidden; line-height: 1.2; }
 .watch-hp { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 6px; border-radius: 99px; background: #2a3548; overflow: hidden; }
 .watch-hp i { display: block; height: 100%; background: #3dd68c; }
 .watch-energy { position: absolute; left: 2px; right: 2px; bottom: 11px; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
@@ -1006,7 +1008,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 }
 .watch-hand .watch-slot { width: 58px; height: 96px; min-height: 96px; max-height: 96px; }
 .watch-hand .watch-slot img { height: 58px; }
-.watch-piles .watch-slot { height: 140px; min-height: 140px; max-height: 140px; }
+.watch-piles .watch-slot { height: 156px; min-height: 156px; max-height: 156px; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom));
@@ -1060,9 +1062,8 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
   }
 }
 @media (max-width: 720px) {
-  .replay-stage { grid-template-columns: 1fr; height: auto; }
-  .replay-stage .watch-board { height: min(70vh, 720px); }
-  .replay-stage .replay { min-height: 180px; height: 220px; max-height: 220px; }
+  .replay-stage { grid-template-columns: 1fr; }
+  .replay-stage .replay { position: static; min-height: 180px; height: 220px; max-height: 220px; }
 }
 @media (max-width: 640px) {
   #view-fight .row { flex-direction: column; }
