@@ -217,6 +217,7 @@ class Game:
         self._roast_mill_this_turn: dict[str, int] = {}
         self._doll_hold_mark: tuple[int, str] | None = None
         self._promote_paint_from: int | None = None
+        self._snipe_watch_from: int | None = None
 
     def _log(self, message: str) -> None:
         if self.trace_on:
@@ -334,6 +335,18 @@ class Game:
             if not isinstance(side, dict):
                 continue
             side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") not in gone]
+
+    def _drop_ko_from_frames(self, start: int, end: int, who: str, card_i: int) -> None:
+        if not self.trace_on or start >= end:
+            return
+        for frame in self.frames[start:end]:
+            side = frame.get(who)
+            if not isinstance(side, dict):
+                continue
+            active = side.get("active")
+            if isinstance(active, dict) and active.get("card_i") == card_i:
+                side["active"] = None
+            side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") != card_i]
 
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
@@ -8019,7 +8032,6 @@ class Game:
         if dmg > 0 and any(e.get("kind") == "require_equal_hands" for e in atk.effects):
             self._bump("adjusted_horn")
         self._log(f"{attacker.name} used {atk.name} for {dmg} on {defender.name}")
-        attack_frame = len(self.frames) - 1
         if any(e.get("kind") == "hand_count_times" for e in atk.effects):
             self._bump("hand_fling")
         if (
@@ -8223,7 +8235,6 @@ class Game:
                     self._switch_with_benched(me)
                 elif effect.get("kind") == "return_self_to_hand":
                     self._return_active_to_hand(me)
-                    self._refresh_frame(attack_frame)
                 elif effect.get("kind") == "may_discard_stadium":
                     if self.stadium_name:
                         self._bump("discard_stadium")
@@ -8242,7 +8253,6 @@ class Game:
                     if len(me.in_play()) >= 2:
                         self._shuffle_mon_into_deck(me, me.active)
                         self._bump("aqua_return")
-                        self._refresh_frame(attack_frame)
                 elif effect.get("kind") == "recycle_energy_from_discard":
                     self._recycle_energy_from_discard(me, int(effect.get("count") or 2))
                 elif effect.get("kind") == "evolve_from_deck":
@@ -8267,7 +8277,6 @@ class Game:
                     self._recycle_items_from_discard(me, int(effect.get("count") or 0))
             finally:
                 self._refresh_last_frame()
-        self._refresh_frame(attack_frame)
 
     def _topdeck_lost_zone(self, owner: Player, actor: Player) -> None:
         """Sleepy Lost: the top card of that deck goes to the Lost Zone."""
@@ -9821,19 +9830,22 @@ class Game:
         chosen_list = [i for i in (chosen or []) if i in attachable]
         attached = 0
         chosen_set = set(chosen_list)
+        swallowed: list[int] = []
         for card_i in attachable:
             if card_i in chosen_set:
                 me.active.energy.append(card_i)
                 attached += 1
+                swallowed.append(card_i)
                 card = me.card(card_i)
                 if card.is_pokemon:
                     self._bump("pokemon_as_energy")
                 self._bump("swallow_energy")
-                self._log(f"{me.name} swallows {card.name} onto {me.card(me.active.card_i).name}")
             else:
                 rest.append(card_i)
         me.deck.extend(rest)
         self.rng.shuffle(me.deck)
+        for card_i in swallowed:
+            self._log(f"{me.name} swallows {me.card(card_i).name} onto {me.card(me.active.card_i).name}")
         self._bump(f"decision:{LOOK_THEN_ATTACH}")
         self._log(f"{me.name} {LOOK_THEN_ATTACH} attached {attached} of {len(attachable)} (looked at {taken})")
         if attached:
@@ -10411,6 +10423,8 @@ class Game:
                     self._bump(f"snipe_ko_bench_{who}")
                 where = "Active" if target is foe.active else "Bench"
                 self._log(f"Snipe Knocks Out {where} {foe.card(target.card_i).name} for {dmg}")
+                if self.trace_on and self.frames:
+                    self._snipe_watch_from = len(self.frames) - 1
                 return
         attacker = me.card(me.active.card_i) if me.active else None
         active_hp = self._max_hp(foe, foe.active) - foe.active.damage
@@ -10959,8 +10973,12 @@ class Game:
         if not knocked:
             return False
         frame_start = len(self.frames)
+        watch_from = frame_start
+        if self._snipe_watch_from is not None:
+            watch_from = min(watch_from, self._snipe_watch_from)
+            self._snipe_watch_from = None
         if self.trace_on:
-            self._promote_paint_from = frame_start
+            self._promote_paint_from = watch_from
         won = False
         slayer_who = "a" if slayer.name == "A" else "b"
         for where, mon in knocked:
@@ -10977,10 +10995,11 @@ class Game:
             n = max(0, n - cut)
             if stadium_cut:
                 self._bump("market_prize_cut", stadium_cut)
+            self._discard_mon(victim_owner, mon)
+            self._drop_ko_from_frames(watch_from, frame_start, victim_who, mon.card_i)
             if mill_n:
                 self._mill_opponent(victim_owner, slayer, mill_n)
                 self._bump("shovel_mill")
-            self._discard_mon(victim_owner, mon)
             self._take_prizes(slayer, n)
             self._bump(f"ko:{name}")
             if n == 0:
@@ -10997,7 +11016,7 @@ class Game:
                 won = True
         discard_start = len(self.frames)
         discarded = self._enforce_tera_bench(victim_owner)
-        self._drop_bench_from_frames(frame_start, discard_start, victim_who, discarded)
+        self._drop_bench_from_frames(watch_from, discard_start, victim_who, discarded)
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             victim_owner.active = None
         if won:
@@ -13571,16 +13590,18 @@ class Game:
             name = me.card(card_i).name.lower()
             return prefer.index(name) if name in prefer else 40
 
+        pick = None
         if cands:
             pick = min(cands, key=rank)
             me.hand.append(pick)
             seen = [i for i in seen if i != pick]
             self._bump("look_top_take")
-            self._log(f"{me.name} looks and takes {me.card(pick).name}")
         else:
             self._bump("look_top_miss")
         me.deck.extend(seen)
         self.rng.shuffle(me.deck)
+        if pick is not None:
+            self._log(f"{me.name} looks and takes {me.card(pick).name}")
 
     def _coin_gust(self, me: Player, foe: Player) -> None:
         if self.rng.random() < 0.5:

@@ -183,10 +183,14 @@ def test_mew_ex_copies_the_extreme_knock_out_and_elekid_stays_benched():
     atk = game._choose_attack(me, foe, game.strats["a"])
     assert atk.name == "Crackling Shot"
     me.prizes = [me.deck.pop() for _ in range(6)]
+    game.trace_on = True
+    game.frames.clear()
     game._attack(me, foe, "a")
     assert game._check_ko(foe, me, "b") is False
     assert me.prizes_taken == 2
     assert [_name(foe, m) for m in foe.in_play()] == ["Mime Jr.", "Igglybuff"]
+    snipe = next(frame for frame in game.frames if "Snipe Knocks Out" in frame["log"])
+    assert all(mon["name"] != "Mew ex" for mon in snipe["b"]["bench"])
 
 
 def test_a_one_prize_bench_knock_out_does_not_use_crackling_shot():

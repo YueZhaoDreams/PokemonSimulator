@@ -446,7 +446,9 @@ def test_watch_tuck_tail_attack_frame_drops_the_returned_tera():
     for frame in discard_frames:
         assert any(card["name"] == "Meowth ex" for card in frame["a"]["hand"]), frame["log"]
     attack = next(frame for frame in game.frames if "used Tuck Tail" in frame["log"])
-    assert attack["a"]["active"]["name"] == "Igglybuff"
-    assert all(mon["name"] != "Meowth ex" for mon in attack["a"]["bench"])
-    assert any(card["name"] == "Meowth ex" for card in attack["a"]["hand"])
-    assert len(attack["a"]["bench"]) == 4
+    last = game.frames[-1]
+    assert attack["a"]["active"]["name"] == "Meowth ex"
+    assert last["a"]["active"]["name"] == "Igglybuff"
+    assert all(mon["name"] != "Meowth ex" for mon in last["a"]["bench"])
+    assert any(card["name"] == "Meowth ex" for card in last["a"]["hand"])
+    assert len(last["a"]["bench"]) == 4

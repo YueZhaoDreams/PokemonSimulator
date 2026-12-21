@@ -1,6 +1,6 @@
 from random import Random
 
-from app.engine.effects import can_pay_energy
+from app.engine.effects import can_pay_energy, parse_trainer_effects
 from app.engine.game import ST_PARALYZED, ST_POISONED, Game, Pokemon, play_game
 from app.engine.models import default_family_rules
 from app.engine.montecarlo import run_simulation
@@ -183,3 +183,77 @@ def test_watch_keeps_each_knockout_on_its_own_board():
     assert first_ko["b"]["prizes_taken"] + 1 == second_ko["b"]["prizes_taken"]
     assert first_ko["a"]["active"]["name"] == "Dondozo"
     assert second_ko["a"]["active"]["name"] == "Dondozo"
+
+
+def _look_game() -> Game:
+    a = build_fallback_deck(
+        ["Pikachu"] * 8 + ["Hop"] * 2 + ["Pokégear 3.0", "Energy Loto"] + ["Lightning Energy"] * 18
+    )
+    b = build_fallback_deck(["Cubone"] * 20 + ["Shauna"] * 4 + ["Grass Energy"] * 6)
+    return Game(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        Random(1),
+        trace=True,
+    )
+
+
+def _clear_player(player) -> None:
+    for zone in (player.hand, player.discard, player.prizes):
+        player.deck.extend(zone)
+        zone.clear()
+    for mon in player.in_play():
+        player.deck.append(mon.card_i)
+        player.deck.extend(mon.energy)
+        if mon.tool is not None:
+            player.deck.append(mon.tool)
+    player.active = None
+    player.bench = []
+    player.deck = list(dict.fromkeys(player.deck))
+
+
+def test_watch_pokegear_take_frame_returns_the_rest_to_the_deck():
+    game = _look_game()
+    me = game.players["a"]
+    _clear_player(me)
+    hop = next(i for i, card in enumerate(me.cards) if card.name == "Hop")
+    energies = [i for i, card in enumerate(me.cards) if card.name == "Lightning Energy"][:6]
+    looked = [hop, *energies]
+    me.deck = [i for i in range(len(me.cards)) if i not in looked] + looked
+    me.hand = []
+    look = next(
+        int(effect["look"])
+        for effect in parse_trainer_effects(fallback_named("Pokégear 3.0").text)
+        if effect.get("kind") == "look_top_take"
+    )
+    game.frames.clear()
+    game._look_top_reveal(me, "a", look, "supporter")
+    take = next(frame for frame in game.frames if "looks and takes Hop" in frame["log"])
+    assert take["a"]["deck_count"] == len(me.deck)
+    assert any(card["name"] == "Hop" for card in take["a"]["hand"])
+    assert take["a"]["deck_count"] == len(me.cards) - 1
+
+
+def test_watch_energy_loto_take_frame_returns_the_rest_to_the_deck():
+    game = _look_game()
+    me = game.players["a"]
+    _clear_player(me)
+    hop = next(i for i, card in enumerate(me.cards) if card.name == "Hop")
+    energies = [i for i, card in enumerate(me.cards) if card.name == "Lightning Energy"][:6]
+    looked = [hop, *energies]
+    me.deck = [i for i in range(len(me.cards)) if i not in looked] + looked
+    me.hand = []
+    look = next(
+        int(effect["look"])
+        for effect in parse_trainer_effects(fallback_named("Energy Loto").text)
+        if effect.get("kind") == "look_top_take"
+    )
+    game.frames.clear()
+    game._look_top_reveal(me, "a", look, "energy")
+    take = next(frame for frame in game.frames if "looks and takes Lightning Energy" in frame["log"])
+    assert take["a"]["deck_count"] == len(me.deck)
+    assert any(card["name"] == "Lightning Energy" for card in take["a"]["hand"])
+    assert take["a"]["deck_count"] == len(me.cards) - 1

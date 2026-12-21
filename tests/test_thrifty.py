@@ -137,9 +137,14 @@ def test_thrifty_swallow_uses_printed_look_five():
     me.bench = []
     me.deck = [psychic, seel, bronzor, oddish, gloom]
     game.trace_on = True
+    game.frames.clear()
     game._swallow_energy(me, look)
     assert any("looked at 5" in line for line in game.trace)
     assert game.events.get("decision:look_then_attach.how_many") == 1
+    swallow_frames = [frame for frame in game.frames if "swallows" in (frame.get("log") or "")]
+    assert swallow_frames
+    for frame in swallow_frames:
+        assert frame["a"]["deck_count"] == len(me.deck)
 
 
 def test_strategy_from_dict_ignores_legacy_swallow_look():
