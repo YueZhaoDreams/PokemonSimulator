@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-51"' in html
-    assert 'src="/static/app.js?v=pad-51"' in html
+    assert 'href="/static/styles.css?v=pad-52"' in html
+    assert 'src="/static/app.js?v=pad-52"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -363,12 +363,20 @@ def test_app_js_keeps_simulator_contracts():
     assert "Delete this plan" in js
     assert "Fight again" in js
     assert "function rematchFight" in js
+    rematch = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
+    assert "That saved plan is no longer on this set." in rematch
     assert "function matchDeckPlan" in js
     assert "rec.strategy_labels?.[side] || plan?.name || spec.name" in js
     assert "item.deck_a_id && item.deck_b_id" in js
     assert "item.kind === \"fight\" && item.deck_a_id && item.deck_b_id" in js
     assert "fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id)" in js
     assert "fightDecksPlayable(item.deck_a_id, item.deck_b_id)" in js
+    playable = js[js.index("function fightDecksPlayable") : js.index("function fightInCurrentRule")]
+    assert "cardCount(da) === wantSize" in playable
+    assert "cardCount(db) === wantSize" in playable
+    lab_list = js[js.index("function paintLabList") : js.index("function bindLabFilters")]
+    assert "Boolean(da?.archived || db?.archived)" in lab_list
+    assert "archived matchup" in lab_list
     assert "plan.deck_id !== source.id" in js
     assert "strategy_ids" in js
     assert "function applyFightPlan" in js
@@ -684,6 +692,7 @@ def test_fate_panel_sections_and_labels():
     carry = js[js.index("async function carrySetPlan") : js.index("async function copySelectedSet")]
     assert "cloned?.id || null" in carry
     assert "|| plan.id" not in carry
+    assert "clonedByKey[plan.name]" not in carry
     assert "deck_id: copied.id" in carry
     assert "but the plan did not carry." in js
     named = js[js.index("function cardNamed") : js.index("async function acceptFateSuggestion")]

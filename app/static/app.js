@@ -3048,12 +3048,11 @@ async function carrySetPlan(source, copied) {
       body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
     });
     clonedByKey[plan.id] = cloned;
-    clonedByKey[plan.name] = cloned;
   }
   const plan = plans.find((s) => s.default) || selectedSetStrategy(source);
   let strategyId = null;
   if (plan?.source === "user") {
-    let cloned = clonedByKey[plan.id] || clonedByKey[plan.name];
+    let cloned = clonedByKey[plan.id];
     if (!cloned && plan.spec) {
       cloned = await api("/api/strategies", {
         method: "POST",
@@ -3061,7 +3060,6 @@ async function carrySetPlan(source, copied) {
         body: JSON.stringify({ name: plan.name, spec: plan.spec, deck_id: copied.id }),
       });
       clonedByKey[plan.id] = cloned;
-      clonedByKey[plan.name] = cloned;
     }
     strategyId = cloned?.id || null;
   } else if (plan && (plan.id || plan.name)) {
@@ -3909,7 +3907,11 @@ function fightDecksPlayable(deckAId, deckBId) {
   const da = (state.decks || []).find((d) => d.id === deckAId);
   const db = (state.decks || []).find((d) => d.id === deckBId);
   if (!da || !db || da.archived || db.archived) return false;
-  return deckRulePresets(da).some((key) => deckRulePresets(db).includes(key));
+  const shared = deckRulePresets(da).filter((key) => deckRulePresets(db).includes(key));
+  if (!shared.length) return false;
+  const wantRule = shared.includes(currentRule()) ? currentRule() : shared[0];
+  const wantSize = wantRule === "s30" ? 30 : 60;
+  return cardCount(da) === wantSize && cardCount(db) === wantSize;
 }
 
 function fightInCurrentRule(item) {
@@ -4049,10 +4051,9 @@ function paintLabList() {
     ? `<div class="panel"><p class="tiny">No fights for this rule in the loaded reports. Turn off This rule to see other matchups.</p></div>`
     : "";
   const cards = items.map((item) => {
-    const archived = item.kind === "fight" && item.deck_a_id && item.deck_b_id
-      && (state.decks || []).some((d) => d.id === item.deck_a_id)
-      && (state.decks || []).some((d) => d.id === item.deck_b_id)
-      && !fightDecksPlayable(item.deck_a_id, item.deck_b_id);
+    const da = (state.decks || []).find((d) => d.id === item.deck_a_id);
+    const db = (state.decks || []).find((d) => d.id === item.deck_b_id);
+    const archived = item.kind === "fight" && Boolean(da?.archived || db?.archived);
     const selected = open && open.kind === item.kind && open.id === item.id;
     return `
     <div class="panel${selected ? " lab-open" : ""}">
@@ -4197,13 +4198,18 @@ async function rematchFight(simId) {
       const sel = $(side === "a" ? "#stratA" : "#stratB");
       const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
       const deck = (state.decks || []).find((d) => d.id === deckId);
-      const play = matchDeckPlan(deck, rec.strategy_ids?.[side], rec.strategies?.[side]);
+      const recordedId = rec.strategy_ids?.[side];
+      const play = matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
+      if (recordedId && String(recordedId).startsWith("user:") && !play) {
+        toast("That saved plan is no longer on this set.", "bad");
+        return false;
+      }
       if (play && sel && [...sel.options].some((o) => o.value === (play.id || play.name))) {
         sel.value = play.id || play.name;
       }
+      return true;
     };
-    pickStrat("a");
-    pickStrat("b");
+    if (!pickStrat("a") || !pickStrat("b")) return;
     resetArenaResult();
     rememberFight();
     paintArena();

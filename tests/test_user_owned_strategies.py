@@ -224,6 +224,45 @@ def test_admin_chat_save_strategy_stays_on_the_set_owner(tmp_path, monkeypatch):
         assert any(item["id"] == saved["id"] for item in stayed["strategies"])
 
 
+def test_chat_lists_every_saved_plan_including_set_owner_rows(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-many-plans@example.com", "password": "play"})
+        deck = client.post("/api/decks", json={"name": "Many plans", "cards": [{"name": "Cubone"}]}).json()
+        ids = []
+        for index in range(51):
+            saved = client.post(
+                "/api/strategies",
+                json={
+                    "name": f"plan {index}",
+                    "deck_id": deck["id"],
+                    "spec": {"name": "balanced", "prefer_damage": 0.11 + (index * 0.001)},
+                },
+            )
+            assert saved.status_code == 200, saved.text
+            ids.append(saved.json()["id"])
+        listed = client.get("/api/strategies").json()
+        listed_ids = {row.get("id") for row in listed}
+        assert ids[0] in listed_ids
+        assert ids[-1] in listed_ids
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            tool_ids = {row.get("id") for row in run_tool("list_strategies", {})}
+            assert ids[0] in tool_ids
+        finally:
+            reset_viewer(token)
+        client.post("/api/auth/logout")
+        login = client.post("/api/auth/login", json={"email": ADMIN_EMAIL, "password": ADMIN_PASSWORD})
+        assert login.status_code == 200
+        admin_listed = {row.get("id") for row in client.get("/api/strategies").json()}
+        assert ids[0] in admin_listed
+        token = use_viewer(client.get("/api/auth/me").json())
+        try:
+            admin_tool = {row.get("id") for row in run_tool("list_strategies", {})}
+            assert ids[0] in admin_tool
+        finally:
+            reset_viewer(token)
+
+
 def test_fight_dropdown_includes_saved_strategy_id():
     text = (ROOT / "app" / "static" / "app.js").read_text()
     assert 's.id || s.name' in text

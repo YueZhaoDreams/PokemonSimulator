@@ -950,13 +950,27 @@ def get_user_strategy(strategy_id: str) -> dict | None:
     return _user_strategy_from_row(row) if row else None
 
 
-def list_user_strategies(owner_id: str, limit: int = 50) -> list[dict]:
+def list_user_strategies(owner_id: str, limit: int | None = None) -> list[dict]:
     if not owner_id:
         return []
     with connect() as conn:
+        if limit is None:
+            rows = conn.execute(
+                "SELECT * FROM user_strategies WHERE owner_id=? ORDER BY updated_at DESC",
+                (owner_id,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM user_strategies WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?",
+                (owner_id, limit),
+            ).fetchall()
+    return [_user_strategy_from_row(row) for row in rows]
+
+
+def list_all_user_strategies() -> list[dict]:
+    with connect() as conn:
         rows = conn.execute(
-            "SELECT * FROM user_strategies WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?",
-            (owner_id, limit),
+            "SELECT * FROM user_strategies ORDER BY updated_at DESC"
         ).fetchall()
     return [_user_strategy_from_row(row) for row in rows]
 

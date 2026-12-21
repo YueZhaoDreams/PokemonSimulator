@@ -9,6 +9,7 @@ from typing import Any
 from app.db import (
     get_deck,
     get_user_strategy,
+    list_all_user_strategies,
     list_user_strategies,
     save_deck,
     save_lab_experiment,
@@ -43,7 +44,8 @@ def listed_strategies_for(viewer: dict | None) -> list[dict[str, Any]]:
     owner_id = (viewer or {}).get("id")
     if not owner_id:
         return out
-    for row in list_user_strategies(owner_id):
+    rows = list_all_user_strategies() if (viewer or {}).get("role") == "admin" else list_user_strategies(owner_id)
+    for row in rows:
         spec = row["spec"] if isinstance(row.get("spec"), dict) else {}
         out.append(
             {
