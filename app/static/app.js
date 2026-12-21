@@ -270,7 +270,7 @@ function md(text) {
 }
 
 function esc(text) {
-  return String(text || "")
+  return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/"/g, "&quot;");
@@ -3619,15 +3619,15 @@ function watchSideHtml(side, label) {
   </section>`;
 }
 
-function watchBoardHtml(frame) {
+function watchBoardHtml(frame, boxId) {
   if (!frame) return "";
   const turn = frame.turn ? `Turn ${frame.turn}` : "Setup";
   const who = frame.current ? ` · ${String(frame.current).toUpperCase()} to play` : "";
   const stadium = frame.stadium ? ` · ${frame.stadium}` : "";
-  return `<div class="watch-board" id="watchBoard">
+  return `<div class="watch-board" data-watch-board="${esc(boxId || "")}">
     <div class="watch-meta tiny">${esc(turn + who + stadium)}</div>
     ${watchSideHtml(frame.b, "B")}
-    <div class="watch-caption" id="watchCaption">${esc(frame.log || "Setup complete")}</div>
+    <div class="watch-caption" data-watch-caption="${esc(boxId || "")}">${esc(frame.log || "Setup complete")}</div>
     ${watchSideHtml(frame.a, "A")}
   </div>`;
 }
@@ -3637,7 +3637,7 @@ function replayHtml(rec, boxId) {
   const log = sample.log || [];
   const frames = sample.frames || [];
   if (!log.length && !frames.length) return "";
-  const board = frames.length ? watchBoardHtml(frames[0]) : "";
+  const board = frames.length ? watchBoardHtml(frames[0], boxId) : "";
   const controls = frames.length
     ? `<button type="button" data-watch-play="${boxId}">Play</button>
       <button class="secondary" type="button" data-watch-pause="${boxId}">Pause</button>
@@ -3657,28 +3657,28 @@ function replayHtml(rec, boxId) {
 
 let replayTimer = 0;
 let replayGen = 0;
-let watchFrames = [];
-let watchIndex = 0;
-let watchBoxId = "";
+const watchSessions = new Map();
 function stopReplay() {
   replayGen += 1;
   if (replayTimer) clearTimeout(replayTimer);
   replayTimer = 0;
 }
-function paintWatchFrame(index) {
-  if (!watchFrames.length) return;
-  watchIndex = Math.max(0, Math.min(watchFrames.length - 1, index));
-  const frame = watchFrames[watchIndex];
-  const board = document.getElementById("watchBoard");
-  if (board) board.outerHTML = watchBoardHtml(frame);
-  const box = document.getElementById(watchBoxId);
+function paintWatchFrame(boxId, index) {
+  const session = watchSessions.get(boxId);
+  if (!session?.frames.length) return;
+  session.index = Math.max(0, Math.min(session.frames.length - 1, index));
+  const frame = session.frames[session.index];
+  const wrap = document.querySelector(`[data-watch-box="${boxId}"]`);
+  const board = wrap?.querySelector("[data-watch-board]");
+  if (board) board.outerHTML = watchBoardHtml(frame, boxId);
+  const box = document.getElementById(boxId);
   const lines = [...(box?.querySelectorAll(".log-line") || [])];
-  const logIndex = Math.max(0, watchIndex - 1);
+  const logIndex = Number.isInteger(frame?.log_index) ? frame.log_index : -1;
   lines.forEach((el, idx) => el.classList.toggle("current", idx === logIndex));
   const kind = classifyLog(frame?.log);
   if (kind === "ko") ping("ko");
   else if (kind === "attack") ping("click");
-  lines[logIndex]?.scrollIntoView({ block: "nearest" });
+  if (logIndex >= 0) lines[logIndex]?.scrollIntoView({ block: "nearest" });
 }
 function playLog(boxId) {
   const box = document.getElementById(boxId);
@@ -3700,20 +3700,20 @@ function playLog(boxId) {
   step();
 }
 function playWatch(boxId) {
-  if (!watchFrames.length) {
+  const session = watchSessions.get(boxId);
+  if (!session?.frames.length) {
     playLog(boxId);
     return;
   }
-  watchBoxId = boxId;
   const gen = ++replayGen;
   if (replayTimer) clearTimeout(replayTimer);
   const step = () => {
     if (gen !== replayGen) return;
-    paintWatchFrame(watchIndex);
-    if (watchIndex < watchFrames.length - 1) {
+    paintWatchFrame(boxId, session.index);
+    if (session.index < session.frames.length - 1) {
       replayTimer = setTimeout(() => {
         if (gen !== replayGen) return;
-        watchIndex += 1;
+        session.index += 1;
         step();
       }, REDUCE ? 80 : 700);
     }
@@ -3722,23 +3722,23 @@ function playWatch(boxId) {
 }
 function bindReplay(root, boxId, rec) {
   const frames = rec?.sample_games?.[0]?.frames || [];
-  watchFrames = frames;
-  watchIndex = 0;
-  watchBoxId = boxId;
+  watchSessions.set(boxId, { frames, index: 0 });
   root?.querySelector("[data-replay]")?.addEventListener("click", () => playLog(boxId));
   root?.querySelector("[data-watch-play]")?.addEventListener("click", () => playWatch(boxId));
   root?.querySelector("[data-watch-pause]")?.addEventListener("click", () => stopReplay());
   root?.querySelector("[data-watch-step]")?.addEventListener("click", () => {
     stopReplay();
-    paintWatchFrame(watchIndex + 1);
+    const session = watchSessions.get(boxId);
+    paintWatchFrame(boxId, (session?.index || 0) + 1);
   });
   root?.querySelector("[data-watch-back]")?.addEventListener("click", () => {
     stopReplay();
-    paintWatchFrame(watchIndex - 1);
+    const session = watchSessions.get(boxId);
+    paintWatchFrame(boxId, (session?.index || 0) - 1);
   });
   root?.querySelector("[data-watch-restart]")?.addEventListener("click", () => {
     stopReplay();
-    paintWatchFrame(0);
+    paintWatchFrame(boxId, 0);
   });
 }
 

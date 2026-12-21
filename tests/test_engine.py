@@ -39,6 +39,12 @@ def test_one_game_completes():
     assert result.frames[0]["a"]["active"]["name"]
     assert "deck_count" in result.frames[0]["a"]
     assert result.frames[-1]["log"]
+    setup = next(frame for frame in result.frames if frame["log"] == "Setup complete")
+    assert setup["log_index"] == -1
+    for frame in result.frames:
+        idx = frame["log_index"]
+        if idx >= 0:
+            assert result.trace[idx] == frame["log"]
 
 
 def test_paralysis_blocks_attack_flag():
@@ -83,3 +89,36 @@ def test_watch_one_game_keeps_board_frames():
     assert sample["frames"][0]["b"]["prizes_left"] >= 0
     assert sample["log"]
     assert len(sample["frames"]) >= len(sample["log"])
+    setup = next(frame for frame in sample["frames"] if frame["log"] == "Setup complete")
+    assert setup["log_index"] == -1
+
+
+def test_watch_frames_keep_status_and_promotion_on_the_action_board():
+    a = build_fallback_deck(["Dondozo"] + ["Sobble"] * 10 + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Litten"] * 9)
+    b = build_fallback_deck(["Pikachu"] + ["Electrike"] * 10 + ["Shauna"] * 4 + ["Lightning Energy"] * 4 + ["Cubone"] * 9)
+    saw_status = False
+    saw_ko = False
+    for seed in range(1, 36):
+        result = play_game(
+            a,
+            b,
+            default_family_rules(),
+            StrategySpec.from_dict("balanced"),
+            StrategySpec.from_dict("control"),
+            Random(seed),
+            trace=True,
+        )
+        for i, frame in enumerate(result.frames):
+            log = frame.get("log") or ""
+            if "used Thunder Shock" in log:
+                defender = frame["a"]["active"] or {}
+                if "Paralyzed" in (defender.get("status") or []):
+                    saw_status = True
+            if "was Knocked Out" in log and i < len(result.frames) - 1:
+                saw_ko = True
+                assert frame["a"]["active"], log
+                assert frame["b"]["active"], log
+        if saw_status and saw_ko:
+            break
+    assert saw_status
+    assert saw_ko

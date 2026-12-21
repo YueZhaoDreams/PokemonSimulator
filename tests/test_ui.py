@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-61"' in html
-    assert 'src="/static/app.js?v=pad-61"' in html
+    assert 'href="/static/styles.css?v=pad-62"' in html
+    assert 'src="/static/app.js?v=pad-62"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -509,6 +509,11 @@ def test_app_js_keeps_simulator_contracts():
     assert "data-watch-pause" in js
     assert "data-watch-step" in js
     assert "watch-board" in js
+    assert "data-watch-board" in js
+    assert "watchSessions" in js
+    assert "log_index" in js
+    assert 'id="watchBoard"' not in js
+    assert 'String(text ?? "")' in js
     assert "in opening ${hand}" in js
     assert "Looking for win-win trades" in js
     assert "function beginStadiumRun" in js
