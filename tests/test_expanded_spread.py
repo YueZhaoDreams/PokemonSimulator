@@ -452,6 +452,25 @@ def test_sky_field_replaces_battle_cage_and_uses_the_printed_limit():
     assert len(owner.bench) == sky["leave_limit"]
     assert len(lost.players["b"].bench) == sky["leave_limit"]
 
+    wind = _game(
+        ["Mew ex"] + ["Igglybuff"] * 8,
+        ["Pidgeot ex", "Sky Field"] + ["Igglybuff"] * 8 + ["Lightning Energy"] * 2,
+        strat_b="balanced",
+    )
+    wind.trace_on = True
+    wind.frames.clear()
+    foe = wind.players["a"]
+    me = wind.players["b"]
+    _seat(foe, _idxs(foe, "Mew ex")[0], _idxs(foe, "Igglybuff")[:7])
+    _seat(me, _idxs(me, "Pidgeot ex")[0], _idxs(me, "Igglybuff")[:7])
+    _attach(me, me.active, "Lightning Energy", 2)
+    wind._set_stadium(fallback_named("Sky Field"), owner=me)
+    wind._attack(me, foe, "b")
+    stadium_frame = next(frame for frame in wind.frames if "discards Stadium Sky Field" in frame["log"])
+    assert stadium_frame["stadium"] is None
+    assert len(stadium_frame["a"]["bench"]) == sky["leave_limit"]
+    assert len(stadium_frame["b"]["bench"]) == sky["leave_limit"]
+
     widened_game = _game(["Igglybuff"] * 8, ["Igglybuff"] * 8)
     widened_early = Card(
         catalog_id="sky-lost",

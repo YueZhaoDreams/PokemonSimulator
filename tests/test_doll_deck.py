@@ -568,6 +568,13 @@ def test_vessel_of_life_attaches_shedinja_as_a_tool():
     assert nincada in me.discard and energy in me.discard
     assert board.game.events["vessel"] == 1
     assert all(mon.card_i != shed for mon in me.in_play())
+    vessel = next(
+        frame
+        for frame in board.game.frames
+        if "attaches Shedinja to Sableye as a Pokémon Tool" in frame["log"]
+    )
+    assert vessel["a"]["active"]["name"] == "Sableye"
+    assert vessel["a"]["active"]["tool"] == "Shedinja"
 
 
 def test_level_ball_takes_shedinja_once_nincada_is_out():

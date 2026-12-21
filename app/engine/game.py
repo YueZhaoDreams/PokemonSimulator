@@ -8177,8 +8177,17 @@ class Game:
                 elif effect.get("kind") == "may_discard_stadium":
                     if self.stadium_name:
                         self._bump("discard_stadium")
+                        stadium_frame = len(self.frames)
                         self._log(f"{attacker.name} discards Stadium {self.stadium_name}")
                         self._clear_stadium()
+                        if self.trace_on and stadium_frame < len(self.frames):
+                            frame = self.frames[stadium_frame]
+                            frame.update(
+                                self._frame_snapshot(
+                                    str(frame.get("log") or ""),
+                                    int(frame.get("log_index", -1)),
+                                )
+                            )
                 elif effect.get("kind") == "shuffle_self_into_deck":
                     if len(me.in_play()) >= 2:
                         self._shuffle_mon_into_deck(me, me.active)
@@ -8836,6 +8845,7 @@ class Game:
             self._bump("proxy_discard")
             self._log(f"{me.name} discards {card.name}")
         self._fill_active(me)
+        self._refresh_last_frame()
         return True
 
     def _bench_proxy_idx(self, me: Player) -> int | None:
@@ -16206,6 +16216,7 @@ class Game:
                     me.active = me.bench.pop(idx)
                 else:
                     self._promote_if_empty(me)
+            self._refresh_last_frame()
 
     def _vessel_host(self, me: Player, who: str, shed: Pokemon) -> Pokemon | None:
         if self.strats[who].name == "doll":
