@@ -1,7 +1,7 @@
 from random import Random
 
 from app.engine.effects import can_pay_energy
-from app.engine.game import ST_PARALYZED, play_game
+from app.engine.game import ST_PARALYZED, ST_POISONED, Game, play_game
 from app.engine.models import default_family_rules
 from app.engine.montecarlo import run_simulation
 from app.engine.strategies import StrategySpec
@@ -122,3 +122,26 @@ def test_watch_frames_keep_status_and_promotion_on_the_action_board():
             break
     assert saw_status
     assert saw_ko
+
+
+def test_watch_records_checkup_when_poison_changes_the_board():
+    a = build_fallback_deck(["Dondozo", "Sobble", "Marill", "Pikachu"] + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Litten"] * 16)
+    b = build_fallback_deck(["Pikachu", "Electrike", "Wailmer"] + ["Shauna"] * 4 + ["Grass Energy"] * 4 + ["Cubone"] * 17)
+    game = Game(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        Random(1),
+        trace=True,
+    )
+    me = game.players["a"]
+    assert me.active
+    me.active.status |= ST_POISONED
+    before = me.active.damage
+    game._between_turns(me)
+    assert me.active.damage == before + 10
+    checkup = next(frame for frame in game.frames if frame["log"] == "Pokémon Checkup")
+    assert checkup["log_index"] == -1
+    assert checkup["a"]["active"]["remaining"] == game._max_hp(me, me.active) - me.active.damage

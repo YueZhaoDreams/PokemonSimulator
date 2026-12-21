@@ -1398,6 +1398,9 @@ class Game:
 
     def _between_turns(self, me: Player) -> None:
         # Attack damage from the previous turn has already been checked for a KO.
+        before = None
+        if self.trace_on:
+            before = (self._side_view(self.players["a"]), self._side_view(self.players["b"]))
         self._attack_damaged_ids.clear()
         self._freezing_shroud()
         if me.active:
@@ -1416,6 +1419,8 @@ class Game:
         for player in (me, other):
             if player.active:
                 self._wake_asleep(player.active)
+        if self.trace_on and before != (self._side_view(self.players["a"]), self._side_view(self.players["b"])):
+            self._record_frame("Pokémon Checkup", log_index=-1)
 
     def _play_basics(self, me: Player) -> None:
         if self._kecleon_doll_hold_plays(me):
@@ -19449,6 +19454,7 @@ class Game:
             target.energy.append(fuel)
         self._lost_zone_pokemon(me, mon)
         self._bump("dance_of_the_ancients")
+        self._log(f"{me.card(mon.card_i).name} Dance of the Ancients")
         return True
 
     def _discard_dragon_attacks(self, me: Player):

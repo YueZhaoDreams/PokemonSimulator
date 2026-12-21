@@ -166,6 +166,7 @@ async function submitAuth(register) {
 }
 
 function show(view) {
+  stopReplay();
   closeSettings();
   if (view === "chat") {
     closeCardSheet();
@@ -3708,6 +3709,7 @@ function playWatch(boxId) {
     playLog(boxId);
     return;
   }
+  if (session.index >= session.frames.length - 1) session.index = 0;
   const gen = ++replayGen;
   if (replayTimer) clearTimeout(replayTimer);
   const step = () => {

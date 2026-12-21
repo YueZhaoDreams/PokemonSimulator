@@ -565,7 +565,11 @@ def test_dance_of_the_ancients_and_retreat_abilities():
     _seat(me, zera, [koko_i, pika, volt])
     fuels = _take(me, "Lightning Energy", 2)
     me.discard.extend(fuels)
+    game.trace_on = True
+    game.frames.clear()
     assert game._dance_of_the_ancients(me, me.bench[0], dance) is True
+    dance_frame = next(frame for frame in game.frames if "Dance of the Ancients" in frame["log"])
+    assert all(mon["name"] != "Tapu Koko ◇" for mon in dance_frame["b"]["bench"])
     assert koko_i in me.lost_zone
     assert all(len(mon.energy) == 1 for mon in me.bench)
     assert game._retreat_cost(me, me.bench[0]) == 0

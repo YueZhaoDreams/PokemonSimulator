@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-63"' in html
-    assert 'src="/static/app.js?v=pad-63"' in html
+    assert 'href="/static/styles.css?v=pad-64"' in html
+    assert 'src="/static/app.js?v=pad-64"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -579,6 +579,9 @@ def test_app_js_keeps_simulator_contracts():
     assert "agent-open" in show_fn
     assert "stopVoiceSession" in show_fn
     assert "closeSettings" in show_fn
+    assert "stopReplay()" in show_fn
+    play_fn = js[js.index("function playWatch") : js.index("function bindReplay")]
+    assert "session.frames.length - 1) session.index = 0" in play_fn
     assert "function openAgent" in js
     assert 'agentShrink")?.focus()' in js
     assert "function shrinkAgent" in js
