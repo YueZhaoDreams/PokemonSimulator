@@ -409,6 +409,8 @@ def test_watch_tera_knockout_frame_shows_the_area_zero_bench():
     ko = next(frame for frame in game.frames if "Terapagos ex was Knocked Out" in frame["log"])
     assert len(ko["a"]["bench"]) == 5
     assert all(mon["name"] == "Igglybuff" for mon in ko["a"]["bench"])
+    assert ko["a"]["discard_count"] == 3
+    assert ko["a"]["discard_top"]["name"] == "Igglybuff"
 
 
 def test_watch_acerola_picks_up_the_active_before_the_log():

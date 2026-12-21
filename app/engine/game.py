@@ -330,11 +330,25 @@ class Game:
         if not self.trace_on or not card_ids:
             return
         gone = set(card_ids)
+        player = self.players[who]
         for frame in self.frames[start:end]:
             side = frame.get(who)
             if not isinstance(side, dict):
                 continue
-            side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") not in gone]
+            kept = []
+            moved = 0
+            top_i = None
+            for mon in side.get("bench") or []:
+                if mon and mon.get("card_i") in gone:
+                    moved += 1 + len(mon.get("energy") or []) + (1 if mon.get("tool") else 0) + len(mon.get("underneath") or [])
+                    top_i = mon.get("card_i")
+                    continue
+                kept.append(mon)
+            side["bench"] = kept
+            if moved:
+                side["discard_count"] = int(side.get("discard_count") or 0) + moved
+                if top_i is not None:
+                    side["discard_top"] = self._card_view(player, top_i)
 
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
