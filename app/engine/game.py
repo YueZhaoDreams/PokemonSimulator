@@ -293,9 +293,15 @@ class Game:
     def _refresh_last_frame(self) -> None:
         if not self.trace_on or not self.frames or not getattr(self, "players", None):
             return
-        last = self.frames[-1]
-        snap = self._frame_snapshot(str(last.get("log") or ""), int(last.get("log_index", -1)))
-        last.update(snap)
+        self._refresh_frame(len(self.frames) - 1)
+
+    def _refresh_frame(self, index: int) -> None:
+        if not self.trace_on or not getattr(self, "players", None):
+            return
+        if index < 0 or index >= len(self.frames):
+            return
+        frame = self.frames[index]
+        frame.update(self._frame_snapshot(str(frame.get("log") or ""), int(frame.get("log_index", -1))))
 
     def _paint_promoted_active(self, player: Player) -> None:
         start = self._promote_paint_from
@@ -318,6 +324,16 @@ class Game:
                     continue
                 kept.append(mon)
             side["bench"] = kept
+
+    def _drop_bench_from_frames(self, start: int, end: int, who: str, card_ids: list[int]) -> None:
+        if not self.trace_on or not card_ids:
+            return
+        gone = set(card_ids)
+        for frame in self.frames[start:end]:
+            side = frame.get(who)
+            if not isinstance(side, dict):
+                continue
+            side["bench"] = [mon for mon in (side.get("bench") or []) if not mon or mon.get("card_i") not in gone]
 
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
@@ -3071,6 +3087,9 @@ class Game:
     def _set_stadium(self, card: Card, owner: Player | None = None) -> None:
         old = list(self.stadium_effects or [])
         old_owner = self.stadium_owner
+        self.stadium_name = None
+        self.stadium_effects = []
+        self.stadium_owner = None
         self._leave_raising_stadium(old, old_owner)
         self.stadium_name = card.name
         self.stadium_effects = parse_ability_effects(card.text)
@@ -3257,14 +3276,16 @@ class Game:
             self._discard_bench_down_to(first, limit)
             self._discard_bench_down_to(second, limit)
 
-    def _enforce_tera_bench(self, player: Player) -> None:
+    def _enforce_tera_bench(self, player: Player) -> list[int]:
         """Losing the last Tera Pokémon drops that player to the printed bench size."""
+        discarded: list[int] = []
         for eff in self.stadium_effects:
             if eff.get("kind") != "stadium_bench_limit" or not eff.get("require_tera"):
                 continue
             if eff.get("lose_tera_limit") is None or self._player_has_tera(player):
                 continue
-            self._discard_bench_down_to(player, int(eff["lose_tera_limit"]))
+            discarded.extend(self._discard_bench_down_to(player, int(eff["lose_tera_limit"])))
+        return discarded
 
     def _asleep_face_prevents(self, owner: Player, mon: Pokemon) -> bool:
         """Sweet Sleeping Face: attack damage is prevented only while Asleep."""
@@ -3295,9 +3316,10 @@ class Game:
     def _stadium_item_safe(self) -> bool:
         return any(eff.get("kind") == "stadium_item_safe" for eff in (self.stadium_effects or []))
 
-    def _discard_bench_down_to(self, player: Player, limit: int) -> None:
+    def _discard_bench_down_to(self, player: Player, limit: int) -> list[int]:
         who = "a" if player.name == "A" else "b"
         spare_non_babies = self.strats[who].name in {"mew_baby", "baby"}
+        discarded: list[int] = []
         while len(player.bench) > limit:
             if spare_non_babies:
                 # Bouncy Circle wants the 30 HP bodies. Drop the Tera anchor, then other non-30s.
@@ -3319,8 +3341,10 @@ class Game:
             player.discard.extend(self._pokemon_stack(mon))
             player.discard.extend(self._detach_cards(mon))
             mon.underneath.clear()
+            discarded.append(mon.card_i)
             self._bump("collapsed_discard")
             self._log(f"{player.name} discards benched {player.card(mon.card_i).name}")
+        return discarded
 
     def _is_pokemon_v(self, card: Card) -> bool:
         name = (card.name or "").lower().rstrip()
@@ -7995,6 +8019,7 @@ class Game:
         if dmg > 0 and any(e.get("kind") == "require_equal_hands" for e in atk.effects):
             self._bump("adjusted_horn")
         self._log(f"{attacker.name} used {atk.name} for {dmg} on {defender.name}")
+        attack_frame = len(self.frames) - 1
         if any(e.get("kind") == "hand_count_times" for e in atk.effects):
             self._bump("hand_fling")
         if (
@@ -8198,6 +8223,7 @@ class Game:
                     self._switch_with_benched(me)
                 elif effect.get("kind") == "return_self_to_hand":
                     self._return_active_to_hand(me)
+                    self._refresh_frame(attack_frame)
                 elif effect.get("kind") == "may_discard_stadium":
                     if self.stadium_name:
                         self._bump("discard_stadium")
@@ -8216,6 +8242,7 @@ class Game:
                     if len(me.in_play()) >= 2:
                         self._shuffle_mon_into_deck(me, me.active)
                         self._bump("aqua_return")
+                        self._refresh_frame(attack_frame)
                 elif effect.get("kind") == "recycle_energy_from_discard":
                     self._recycle_energy_from_discard(me, int(effect.get("count") or 2))
                 elif effect.get("kind") == "evolve_from_deck":
@@ -10965,7 +10992,9 @@ class Game:
                 victim_owner.ko_since_opp_turn = True
             if slayer.prizes_taken >= self.rules.prize_count or not slayer.prizes:
                 won = True
-        self._enforce_tera_bench(victim_owner)
+        discard_start = len(self.frames)
+        discarded = self._enforce_tera_bench(victim_owner)
+        self._drop_bench_from_frames(frame_start, discard_start, victim_who, discarded)
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             victim_owner.active = None
         if won:
@@ -11245,7 +11274,13 @@ class Game:
             for card_i in self._detach_cards(mon):
                 self._put_discarded(player, card_i)
             self._bump("rescue_scarf")
+            mon.underneath.clear()
+            if player.active is mon:
+                player.active = None
+            elif mon in player.bench:
+                player.bench.remove(mon)
             self._log(f"{player.card(top).name} returns to {player.name}'s hand")
+            return
         elif any(eff.get("kind") == "ko_to_lost_zone" for eff in (self.stadium_effects or [])):
             player.lost_zone.extend(stack)
             player.discard.extend(self._detach_cards(mon))
@@ -13842,15 +13877,15 @@ class Game:
         if mon.tool is not None:
             me.hand.append(mon.tool)
         self._bump("acerola")
-        self._log(f"{me.name} Acerola picks up {me.card(mon.card_i).name}")
         mon.energy = []
         mon.tool = None
         mon.damage = 0
-        if mon is me.active:
+        was_active = mon is me.active
+        self._unseat_mon(me, mon)
+        if was_active and me.bench:
             me.active = me.bench.pop(0)
-        elif mon in me.bench:
-            me.bench.remove(mon)
-        self._enforce_tera_bench(me)
+            self._paint_promoted_active(me)
+        self._log(f"{me.name} Acerola picks up {me.card(mon.card_i).name}")
 
     def _prankish_pick(self, foe: Player) -> int | None:
         if not foe.active or not foe.active.energy:

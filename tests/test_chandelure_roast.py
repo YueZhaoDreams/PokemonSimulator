@@ -370,6 +370,8 @@ def test_rescue_scarf_returns_celebi_and_a_bare_prism_is_lost():
     scarf = _pull(me, "Rescue Scarf")
     fire = _pull(me, "Fire Energy")
     me.active = Pokemon(card_i=celebi, energy=[fire], tool=scarf, played_turn=0)
+    game.trace_on = True
+    game.frames.clear()
     game._add_attack_damage(me, me.active, 200)
     game._check_ko(me, foe, "a")
     assert celebi in me.hand
@@ -379,6 +381,9 @@ def test_rescue_scarf_returns_celebi_and_a_bare_prism_is_lost():
     assert fire in me.discard
     assert game.events.get("rescue_scarf", 0) == 1
     assert game.events.get("prism_lost_zone", 0) == 0
+    scarf_frame = next(frame for frame in game.frames if "Celebi ◇ returns to A" in frame["log"])
+    assert scarf_frame["a"]["active"] is None or scarf_frame["a"]["active"]["name"] != "Celebi ◇"
+    assert any(card["name"] == "Celebi ◇" for card in scarf_frame["a"]["hand"])
 
     game = _game()
     me = game.players["a"]

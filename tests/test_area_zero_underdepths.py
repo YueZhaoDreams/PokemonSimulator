@@ -391,3 +391,57 @@ def test_watch_area_zero_bounce_keeps_an_active_after_the_tera_leaves():
     bounce = next(frame for frame in game.frames if "Penny returns Terapagos ex" in frame["log"])
     assert bounce["a"]["active"]["name"] == "Igglybuff"
     assert len(owner.bench) == 4
+
+
+def test_watch_tera_knockout_frame_shows_the_area_zero_bench():
+    game = _game(["Mew ex", "Terapagos ex"] + ["Igglybuff"] * 8, ["Igglybuff"] * 2)
+    owner = game.players["a"]
+    game._set_stadium(fallback_named("Area Zero Underdepths"), owner=owner)
+    iggly = _idxs(owner, "Igglybuff")
+    tera = _idxs(owner, "Terapagos ex")[0]
+    mew = _idxs(owner, "Mew ex")[0]
+    _seat(owner, mew, [tera] + iggly[:7])
+    game.frames.clear()
+    anchor = next(mon for mon in owner.bench if owner.card(mon.card_i).name == "Terapagos ex")
+    anchor.damage = 230
+    assert game._check_ko(owner, game.players["b"], "a") is False
+    ko = next(frame for frame in game.frames if "Terapagos ex was Knocked Out" in frame["log"])
+    assert len(ko["a"]["bench"]) == 5
+    assert all(mon["name"] == "Igglybuff" for mon in ko["a"]["bench"])
+
+
+def test_watch_acerola_picks_up_the_active_before_the_log():
+    game = _game(["Mew ex", "Acerola"] + ["Igglybuff"] * 3, ["Igglybuff"])
+    me = game.players["a"]
+    _seat(me, _idxs(me, "Mew ex")[0], _idxs(me, "Igglybuff")[:2])
+    me.active.damage = 20
+    game.frames.clear()
+    game._acerola(me, "a")
+    frame = next(frame for frame in game.frames if "Acerola picks up Mew ex" in frame["log"])
+    assert frame["a"]["active"]["name"] == "Igglybuff"
+    assert all(mon["name"] != "Mew ex" for mon in frame["a"]["bench"])
+    assert any(card["name"] == "Mew ex" for card in frame["a"]["hand"])
+
+
+def test_watch_tuck_tail_attack_frame_drops_the_returned_tera():
+    game = _game(
+        ["Meowth ex", "Terapagos ex"] + ["Igglybuff"] * 8 + ["Lightning Energy"] * 3,
+        ["Igglybuff"],
+    )
+    me = game.players["a"]
+    foe = game.players["b"]
+    _seat(foe, _idxs(foe, "Igglybuff")[0], [])
+    meowth = _idxs(me, "Meowth ex")[0]
+    tera = fallback_named("Terapagos ex")
+    me.cards[meowth].abilities = list(tera.abilities)
+    _seat(me, meowth, _idxs(me, "Igglybuff")[:8])
+    me.active.energy = _idxs(me, "Lightning Energy")[:3]
+    game._set_stadium(fallback_named("Area Zero Underdepths"), owner=me)
+    game.turn = 2
+    game.frames.clear()
+    game._attack(me, foe, "a")
+    attack = next(frame for frame in game.frames if "used Tuck Tail" in frame["log"])
+    assert attack["a"]["active"]["name"] == "Igglybuff"
+    assert all(mon["name"] != "Meowth ex" for mon in attack["a"]["bench"])
+    assert any(card["name"] == "Meowth ex" for card in attack["a"]["hand"])
+    assert len(attack["a"]["bench"]) == 4

@@ -436,6 +436,19 @@ def test_sky_field_replaces_battle_cage_and_uses_the_printed_limit():
     assert len(game.players["a"].bench) == sky["leave_limit"]
     assert len(game.players["b"].bench) == sky["leave_limit"]
 
+    replaced = _game(["Sky Field"] + ["Igglybuff"] * 8, ["Battle Cage"] + ["Igglybuff"] * 8)
+    replaced.trace_on = True
+    replaced._set_stadium(fallback_named("Sky Field"), owner=replaced.players["a"])
+    for who in ("a", "b"):
+        player = replaced.players[who]
+        ids = _idxs(player, "Igglybuff")
+        _seat(player, ids[0], ids[1:7])
+    replaced.frames.clear()
+    replaced._play_stadium(replaced.players["b"], replaced.players["a"], fallback_named("Battle Cage"))
+    leave_frames = [frame for frame in replaced.frames if "discards benched" in (frame.get("log") or "")]
+    assert leave_frames
+    assert all(frame["stadium"] != "Sky Field" for frame in leave_frames)
+
     lost = _game(["Sky Field"] + ["Igglybuff"] * 8, ["Igglybuff"] * 8)
     owner = lost.players["a"]
     lost._set_stadium(card, owner=owner)
