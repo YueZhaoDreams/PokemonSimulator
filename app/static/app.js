@@ -1065,12 +1065,28 @@ function applyFightPlan(deckId, strategyId) {
   paintArena();
 }
 
+function savedStrategyView(row) {
+  if (!row) return null;
+  const spec = row.spec && typeof row.spec === "object" ? row.spec : {};
+  return {
+    ...row,
+    spec,
+    description: row.description || spec.description || "",
+    preferences: Array.isArray(row.preferences) ? row.preferences : [],
+    combos: Array.isArray(row.combos) ? row.combos : [],
+  };
+}
+
 function selectedDeckStrategy(side) {
   const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
   const stratId = $(side === "a" ? "#stratA" : "#stratB")?.value;
   const deck = (state.decks || []).find((d) => d.id === deckId);
   const plays = deckStrategies(deck);
-  return plays.find((s) => (s.id || s.name) === stratId) || plays.find((s) => s.name === stratId) || plays[0] || null;
+  return plays.find((s) => (s.id || s.name) === stratId)
+    || plays.find((s) => s.name === stratId)
+    || savedStrategyView((state.strategies || []).find((row) => row.id === stratId))
+    || plays[0]
+    || null;
 }
 
 function deckCardByName(deck, name) {
@@ -1165,7 +1181,8 @@ function bindPlanCards(root) {
 }
 
 function fightStratChipsHtml(side, deck, current) {
-  const plays = deckStrategies(deck);
+  const plays = deckStrategies(deck).slice();
+  if (current && !plays.some((s) => (s.id || s.name) === (current.id || current.name))) plays.push(current);
   if (plays.length < 2) return "";
   return `<div class="plan-switch">${plays.map((s) => {
     const value = s.id || s.name;
@@ -1552,6 +1569,15 @@ function fillFight() {
       const label = s.default ? `${base} · default` : base;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
+    if (keepStrat && ![...sel.options].some((o) => o.value === keepStrat)) {
+      const saved = (state.strategies || []).find((row) => row.id === keepStrat);
+      if (saved) {
+        const opt = document.createElement("option");
+        opt.value = saved.id;
+        opt.textContent = `${saved.name} (saved)`;
+        sel.appendChild(opt);
+      }
+    }
     pick(sel, keepStrat, deck?.default_strategy_id || plays[0]?.id || plays[0]?.name || null);
   };
   fillSide("a", lastFightDeck.a && lastFightDeck.a === $("#deckA")?.value ? keep.sa : null);
