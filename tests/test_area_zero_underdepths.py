@@ -388,6 +388,7 @@ def test_watch_area_zero_bounce_keeps_an_active_after_the_tera_leaves():
     for frame in discard_frames:
         assert frame["a"]["active"], frame["log"]
         assert frame["a"]["active"]["name"] == "Igglybuff"
+        assert any(card["name"] == "Terapagos ex" for card in frame["a"]["hand"])
     bounce = next(frame for frame in game.frames if "Penny returns Terapagos ex" in frame["log"])
     assert bounce["a"]["active"]["name"] == "Igglybuff"
     assert len(owner.bench) == 4
@@ -440,6 +441,10 @@ def test_watch_tuck_tail_attack_frame_drops_the_returned_tera():
     game.turn = 2
     game.frames.clear()
     game._attack(me, foe, "a")
+    discard_frames = [frame for frame in game.frames if "discards benched" in (frame.get("log") or "")]
+    assert discard_frames
+    for frame in discard_frames:
+        assert any(card["name"] == "Meowth ex" for card in frame["a"]["hand"]), frame["log"]
     attack = next(frame for frame in game.frames if "used Tuck Tail" in frame["log"])
     assert attack["a"]["active"]["name"] == "Igglybuff"
     assert all(mon["name"] != "Meowth ex" for mon in attack["a"]["bench"])

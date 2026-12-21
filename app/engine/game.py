@@ -3436,12 +3436,12 @@ class Game:
         stack = self._pokemon_stack(mon)
         attached = self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(player, mon)
         player.hand.extend(stack)
         if attachments == "discard":
             player.discard.extend(attached)
         else:
             player.hand.extend(attached)
+        self._unseat_mon(player, mon)
         self._promote_after_bounce(player)
         side = player.name.lower()
         self._bump("return_pokemon_to_hand")
@@ -5933,8 +5933,8 @@ class Game:
     def _shuffle_mon_into_deck(self, me: Player, mon: Pokemon) -> None:
         pile = self._pokemon_stack(mon) + self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(me, mon)
         me.deck.extend(pile)
+        self._unseat_mon(me, mon)
         self.rng.shuffle(me.deck)
         self._promote_if_empty(me)
 
@@ -5965,8 +5965,8 @@ class Game:
             return False
         pile = self._pokemon_stack(mon) + self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(me, mon)
         me.hand.extend(pile)
+        self._unseat_mon(me, mon)
         self._promote_if_empty(me)
         self._bump(event)
         if event != "return_self_to_hand":
@@ -8887,16 +8887,18 @@ class Game:
         elif not eff.get("may_discard"):
             return False
         attached = self._detach_cards(mon)
-        self._unseat_mon(me, mon)
         if eff.get("tuck_bottom"):
             me.discard.extend(attached)
             me.deck.insert(0, mon.card_i)
             self._bump("proxy_tuck")
-            self._log(f"{me.name} puts {card.name} on the bottom of the deck")
         else:
             me.discard.append(mon.card_i)
             me.discard.extend(attached)
             self._bump("proxy_discard")
+        self._unseat_mon(me, mon)
+        if eff.get("tuck_bottom"):
+            self._log(f"{me.name} puts {card.name} on the bottom of the deck")
+        else:
             self._log(f"{me.name} discards {card.name}")
         self._fill_active(me)
         self._refresh_last_frame()
@@ -16270,8 +16272,8 @@ class Game:
             me.discard.extend(attached)
             me.discard.extend(underneath)
             was_active = me.active is mon
-            self._unseat_mon(me, mon)
             host.tool = mon.card_i
+            self._unseat_mon(me, mon)
             self._bump("vessel")
             self._log(f"{me.name} attaches {card.name} to {me.card(host.card_i).name} as a Pokémon Tool")
             if was_active and me.active is None and me.bench:
