@@ -8267,6 +8267,7 @@ class Game:
                     self._recycle_items_from_discard(me, int(effect.get("count") or 0))
             finally:
                 self._refresh_last_frame()
+        self._refresh_frame(attack_frame)
 
     def _topdeck_lost_zone(self, owner: Player, actor: Player) -> None:
         """Sleepy Lost: the top card of that deck goes to the Lost Zone."""
