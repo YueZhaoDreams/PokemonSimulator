@@ -10411,9 +10411,13 @@ class Game:
                     self._bump("bench_damage", dmg)
                     self._bump(f"snipe_ko_bench_{who}")
                 where = "Active" if target is foe.active else "Bench"
-                self._log(f"Snipe Knocks Out {where} {foe.card(target.card_i).name} for {dmg}")
-                if self.trace_on and self.frames:
-                    self._snipe_watch_from = len(self.frames) - 1
+                knocked_out = self._max_hp(foe, target) <= target.damage
+                if knocked_out:
+                    self._log(f"Snipe Knocks Out {where} {foe.card(target.card_i).name} for {dmg}")
+                    if self.trace_on and self.frames:
+                        self._snipe_watch_from = len(self.frames) - 1
+                else:
+                    self._log(f"Snipe hits {where} {foe.card(target.card_i).name} for {dmg}")
                 return
         attacker = me.card(me.active.card_i) if me.active else None
         active_hp = self._max_hp(foe, foe.active) - foe.active.damage
