@@ -3622,7 +3622,7 @@ function watchCardHtml(card, opts = {}) {
   if (card.tool) meta.push(card.tool);
   if ((card.status || []).length) meta.push((card.status || []).join(" · "));
   const detail = meta.length ? `<div class="tiny watch-detail">${meta.map((line) => `<div title="${esc(line)}">${esc(line)}</div>`).join("")}</div>` : "";
-  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}"><div class="watch-art">${img}${hpBar}${energy}</div><strong>${esc(card.name || "")}</strong>${detail}</div>`;
+  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}"><div class="watch-art">${img}${hpBar}${energy}</div><strong title="${esc(card.name || "")}">${esc(card.name || "")}</strong>${detail}</div>`;
 }
 
 function paintWatchSlot(slot, card, opts = {}) {

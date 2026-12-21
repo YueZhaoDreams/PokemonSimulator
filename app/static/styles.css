@@ -964,7 +964,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .watch-side header { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: space-between; min-height: 28px; }
 .watch-side[data-side="b"] header b { color: var(--red); }
 .watch-side[data-side="a"] header b { color: #7eb6ff; }
-.watch-piles { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 220px; min-height: 220px; overflow-x: auto; padding-bottom: 12px; }
+.watch-piles { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 288px; min-height: 288px; overflow-x: auto; padding-bottom: 12px; }
 .watch-pile { display: grid; gap: 4px; justify-items: center; width: 78px; flex: 0 1 78px; min-width: 62px; }
 .watch-pile .tiny { min-height: 2.4em; line-height: 1.2; text-align: center; }
 .watch-pile .watch-slot { width: 100%; }
@@ -974,27 +974,27 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   border-color: #c9a227;
 }
 .watch-stadium { text-align: center; height: 1.4em; min-height: 1.4em; color: #c9d7ee; overflow: hidden; }
-.watch-active { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 220px; min-height: 220px; }
+.watch-active { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: center; height: 264px; min-height: 264px; }
 .watch-bench, .watch-hand {
   display: flex; flex-wrap: nowrap; gap: 8px; justify-content: flex-start;
-  overflow-x: auto; height: 196px; min-height: 196px; padding-bottom: 12px;
+  overflow-x: auto; height: 256px; min-height: 256px; padding-bottom: 12px;
 }
-.watch-hand { height: 116px; min-height: 116px; }
+.watch-hand { height: 140px; min-height: 140px; }
 .watch-slot {
-  width: 78px; height: 176px; min-height: 176px; max-height: 176px; padding: 4px;
+  width: 78px; height: 240px; min-height: 240px; max-height: 240px; padding: 4px;
   flex: 0 0 auto;
   border-radius: 10px; background: #0b0f16; border: 1px solid #334155;
   display: grid; gap: 2px; justify-items: center; align-content: start; text-align: center;
   overflow: hidden;
 }
-.watch-slot.active { width: 118px; height: 208px; min-height: 208px; max-height: 208px; border-color: var(--yellow); box-shadow: 0 0 16px rgba(255, 203, 5, 0.25); }
+.watch-slot.active { width: 118px; height: 252px; min-height: 252px; max-height: 252px; border-color: var(--yellow); box-shadow: 0 0 16px rgba(255, 203, 5, 0.25); }
 .watch-art { position: relative; width: 100%; }
 .watch-slot img { width: 100%; height: 78px; object-fit: cover; border-radius: 6px; display: block; }
 .watch-slot.active img { height: 112px; }
-.watch-slot strong { width: 100%; font-size: 11px; line-height: 1.2; max-height: 2.4em; overflow: hidden; }
+.watch-slot strong { width: 100%; font-size: 11px; line-height: 1.2; max-height: 3.6em; overflow: hidden; overflow-wrap: anywhere; }
 .watch-slot.empty { place-items: center; align-content: center; color: #8aa0bf; }
-.watch-detail { width: 100%; max-height: 3.6em; overflow: hidden; line-height: 1.2; }
-.watch-detail div { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.watch-detail { width: 100%; max-height: 9em; overflow: hidden; line-height: 1.2; }
+.watch-detail div { overflow-wrap: anywhere; white-space: normal; }
 .watch-hp { position: absolute; left: 3px; right: 3px; bottom: 3px; height: 6px; border-radius: 99px; background: #2a3548; overflow: hidden; }
 .watch-hp i { display: block; height: 100%; background: #3dd68c; }
 .watch-energy { position: absolute; left: 2px; right: 2px; bottom: 11px; display: flex; flex-wrap: wrap; gap: 2px; justify-content: center; }
@@ -1008,9 +1008,10 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   height: 2.8em; min-height: 2.8em; display: grid; place-items: center;
   overflow: hidden;
 }
-.watch-hand .watch-slot { width: 58px; height: 96px; min-height: 96px; max-height: 96px; }
+.watch-hand .watch-slot { width: 58px; height: 124px; min-height: 124px; max-height: 124px; }
 .watch-hand .watch-slot img { height: 58px; }
-.watch-piles .watch-slot { height: 176px; min-height: 176px; max-height: 176px; }
+.watch-hand .watch-slot strong { max-height: 4.8em; }
+.watch-piles .watch-slot { height: 240px; min-height: 240px; max-height: 240px; }
 
 .toast {
   position: fixed; left: 50%; bottom: calc(24px + var(--safe-bottom));
