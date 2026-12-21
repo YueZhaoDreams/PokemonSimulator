@@ -143,6 +143,42 @@ def test_penny_telepathic_then_second_party_replays_at_full_hp():
     assert not any(m.card_i == fairies[0] and m.damage for m in me.in_play())
 
 
+def test_watch_penny_replay_keeps_the_previous_board():
+    game = Game(
+        build_fallback_deck(_script_names()),
+        build_fallback_deck(["Dreepy", "Drakloak", "Dragapult ex", "Fire Energy", "Fire Energy"] * 12),
+        standard_60_rules(),
+        StrategySpec.from_dict("party"),
+        StrategySpec.from_dict("phantom"),
+        Random(1),
+        trace=True,
+    )
+    game.turn = 3
+    me = game.players["a"]
+    tele = next(i for i, c in enumerate(me.cards) if c.name == "Telepathic Psychic Energy")
+    penny = next(i for i, c in enumerate(me.cards) if c.name == "Penny")
+    fairies = [i for i, c in enumerate(me.cards) if c.name == "Clefairy"]
+    energies = [i for i, c in enumerate(me.cards) if c.name == "Psychic Energy"]
+    me.active = Pokemon(card_i=fairies[0], played_turn=0, damage=40)
+    me.bench = []
+    me.hand = [tele, penny]
+    me.deck = fairies[1:3] + energies[:6]
+    me.energy_attached = False
+    me.supporter_used = False
+    game._maybe_attach_telepathic_before_party(me, "a")
+    game._moon_watching_party(me, me.active)
+    game._party_bounce_combo(me, game.players["b"], "a")
+    play_at = next(i for i, frame in enumerate(game.frames) if frame["log"] == "A plays Penny")
+    play = game.frames[play_at]
+    bench = next(frame for frame in game.frames[play_at:] if frame["log"] == "A benches Clefairy")
+    assert all(mon["card_i"] != fairies[0] for mon in play["a"]["bench"])
+    assert any(card["name"] == "Clefairy" for card in play["a"]["hand"])
+    assert any(mon["card_i"] == fairies[0] for mon in bench["a"]["bench"])
+    assert [card["name"] for card in bench["a"]["hand"]].count("Clefairy") < [
+        card["name"] for card in play["a"]["hand"]
+    ].count("Clefairy")
+
+
 def test_double_prankish_with_briney_keeps_energy_and_full_hp():
     game = _game()
     game.turn = 4
@@ -1023,3 +1059,40 @@ def test_retreat_brings_mega_active_then_seeker_fills_shooting_moons():
     game._attack(me, foe, "a")
     assert foe.card(foe.active.card_i).name == "Dragapult ex"
     assert foe.active.damage == 280
+
+
+def test_watch_seeker_replay_keeps_the_previous_board():
+    game = Game(
+        build_fallback_deck(_script_names()),
+        build_fallback_deck(["Dreepy", "Drakloak", "Dragapult ex", "Fire Energy", "Fire Energy"] * 12),
+        standard_60_rules(),
+        StrategySpec.from_dict("party"),
+        StrategySpec.from_dict("phantom"),
+        Random(1),
+        trace=True,
+    )
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    mega = next(i for i, c in enumerate(me.cards) if c.name == "Mega Clefable ex")
+    fairies = [i for i, c in enumerate(me.cards) if c.name == "Clefairy"]
+    energies = [i for i, c in enumerate(me.cards) if c.name == "Psychic Energy"]
+    seeker = next(i for i, c in enumerate(me.cards) if c.name == "Seeker")
+    me.active = Pokemon(card_i=fairies[0], played_turn=0, energy=energies[:2])
+    me.bench = [
+        Pokemon(card_i=mega, played_turn=0, energy=energies[2:4]),
+        Pokemon(card_i=fairies[1], played_turn=0, energy=energies[4:8]),
+    ]
+    me.hand = [seeker]
+    me.supporter_used = False
+    me.retreated = False
+    foe.active = Pokemon(card_i=next(i for i, c in enumerate(foe.cards) if c.name == "Dragapult ex"), played_turn=0)
+    foe.bench = [Pokemon(card_i=next(i for i, c in enumerate(foe.cards) if c.name == "Dreepy"), played_turn=0)]
+    game._retreat_party(me, foe, "a")
+    game._play_attack_seeker_lines(me, foe, "a")
+    play_at = next(i for i, frame in enumerate(game.frames) if frame["log"] == "A plays Seeker")
+    play = game.frames[play_at]
+    bench = next(frame for frame in game.frames[play_at:] if frame["log"] == "A benches Clefairy")
+    assert all(mon["card_i"] != fairies[1] for mon in play["a"]["bench"])
+    assert any(card["name"] == "Clefairy" for card in play["a"]["hand"])
+    assert any(mon["card_i"] == fairies[1] for mon in bench["a"]["bench"])

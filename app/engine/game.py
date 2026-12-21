@@ -3709,8 +3709,10 @@ class Game:
             mon = Pokemon(card_i=card_i, played_turn=self.turn)
             if me.active is None:
                 me.active = mon
+                self._log(f"{me.name} promotes {me.card(card_i).name}")
             else:
                 me.bench.append(mon)
+                self._log(f"{me.name} benches {me.card(card_i).name}")
                 self._on_benched(me, mon, from_hand=True)
             self._bump(f"saw_play:{me.card(card_i).name}")
 
