@@ -147,6 +147,31 @@ def test_watch_records_checkup_when_poison_changes_the_board():
     assert checkup["a"]["active"]["remaining"] == game._max_hp(me, me.active) - me.active.damage
 
 
+def test_watch_records_end_of_turn_when_paralysis_wears_off():
+    a = build_fallback_deck(["Dondozo", "Sobble", "Marill", "Pikachu"] + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Litten"] * 16)
+    b = build_fallback_deck(["Pikachu", "Electrike", "Wailmer"] + ["Shauna"] * 4 + ["Grass Energy"] * 4 + ["Cubone"] * 17)
+    game = Game(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        Random(1),
+        trace=True,
+    )
+    me = game.players["a"]
+    assert me.active
+    me.active.status |= ST_PARALYZED
+    game.frames.clear()
+    before = game._board_sides()
+    me.active.status &= ~ST_PARALYZED
+    game._expire_turn_markers("a")
+    game._record_if_board_changed("End of turn", before)
+    end = next(frame for frame in game.frames if frame["log"] == "End of turn")
+    assert end["log_index"] == -1
+    assert "Paralyzed" not in end["a"]["active"]["status"]
+
+
 def test_watch_keeps_each_knockout_on_its_own_board():
     a = build_fallback_deck(["Dondozo", "Sobble", "Marill"] + ["Psychic Energy"] * 8 + ["Hop"] * 4)
     b = build_fallback_deck(["Pikachu", "Electrike"] + ["Lightning Energy"] * 8 + ["Shauna"] * 4)

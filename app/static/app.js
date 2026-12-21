@@ -3611,7 +3611,7 @@ function watchSideHtml(side, label) {
   return `<section class="watch-side" data-side="${esc(label.toLowerCase())}">
     <header>
       <b>${esc(label)}</b>
-      <span class="tiny">Deck ${esc(side?.deck_count ?? 0)} · Discard ${esc(side?.discard_count ?? 0)} · Hand ${esc(side?.hand_count ?? 0)}</span>
+      <span class="tiny">Deck ${esc(side?.deck_count ?? 0)} · Discard ${esc(side?.discard_count ?? 0)} · Hand ${esc(side?.hand_count ?? 0)} · Lost ${esc(side?.lost_zone_count ?? 0)}</span>
       <div class="prize-row" aria-label="Prizes left for ${esc(label)}">${prizes}</div>
     </header>
     <div class="watch-active">${watchCardHtml(side?.active, { active: true, empty: "No Active" })}</div>

@@ -662,11 +662,17 @@ def test_ignition_energy_pays_three_colorless_on_an_evolution_and_then_leaves():
     assert can_pay_energy(
         board.game._energy_pool(me, me.active), board.game._attack_cost(me, me.active, undersea)
     )
+    board.game.frames.clear()
+    before = board.game._board_sides()
     board.game._expire_turn_markers("a")
     assert me.active.energy == []
     assert [me.card(i).name for i in me.discard] == ["Ignition Energy"]
     assert board.game.events.get("discard_attached_end_of_turn") == 1
     assert foe.active is not None
+    board.game._record_if_board_changed("End of turn", before)
+    end = next(frame for frame in board.game.frames if frame["log"] == "End of turn")
+    assert end["a"]["active"]["energy"] == []
+    assert end["a"]["discard_top"]["name"] == "Ignition Energy"
 
 
 def test_wall_energy_stacks_on_the_bench_line():

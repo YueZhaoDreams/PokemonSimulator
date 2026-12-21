@@ -141,6 +141,8 @@ def test_sleepy_lost_sends_the_opponents_top_card_and_sleeps():
     assert "Asleep" in attack["a"]["active"]["status"]
     assert attack["b"]["deck_count"] == 2
     assert lost["b"]["deck_count"] == 1
+    assert lost["b"]["lost_zone_count"] == 1
+    assert lost["b"]["lost_zone"][0]["name"] == "Nest Ball"
 
 
 def test_watch_playground_attack_frame_shows_the_benched_basics_and_sleep():

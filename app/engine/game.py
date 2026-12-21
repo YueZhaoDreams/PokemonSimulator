@@ -276,9 +276,20 @@ class Game:
             "deck_count": len(player.deck),
             "discard_count": len(player.discard),
             "discard_top": discard_top,
+            "lost_zone": [self._card_view(player, i) for i in player.lost_zone],
+            "lost_zone_count": len(player.lost_zone),
             "prizes_left": len(player.prizes),
             "prizes_taken": player.prizes_taken,
         }
+
+    def _board_sides(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        return self._side_view(self.players["a"]), self._side_view(self.players["b"])
+
+    def _record_if_board_changed(self, message: str, before: tuple[dict[str, Any], dict[str, Any]] | None) -> None:
+        if not self.trace_on or before is None:
+            return
+        if before != self._board_sides():
+            self._record_frame(message, log_index=-1)
 
     def _frame_snapshot(self, message: str, log_index: int) -> dict[str, Any]:
         return {
@@ -1288,8 +1299,10 @@ class Game:
         # Ignition leaves at the end of the turn it was attached. A KO can
         # return before that cleanup, so drop any copy still attached.
         other = "b" if who == "a" else "a"
+        before_cleanup = self._board_sides() if self.trace_on else None
         self._discard_attached_end_of_turn(who)
         self._discard_attached_end_of_turn(other)
+        self._record_if_board_changed("End of turn", before_cleanup)
         self._between_turns(me)
         if self._check_ko(me, foe, who):
             return True
@@ -1386,9 +1399,12 @@ class Game:
             if self._seeker_then_attack(me, foe, who, can_attack):
                 # A KO returns before the usual end-of-turn cleanup. The balloon
                 # still leaves at the end of the opponent's turn.
+                before_cleanup = self._board_sides() if self.trace_on else None
                 self._discard_opponent_turn_tools(who)
+                self._record_if_board_changed("End of turn", before_cleanup)
                 return True
 
+        before_cleanup = self._board_sides() if self.trace_on else None
         if me.active:
             me.active.status &= ~ST_PARALYZED
         self._expire_disabled_attacks(me)
@@ -1396,6 +1412,7 @@ class Game:
         self._expire_turn_markers(who)
         me.item_lock = False
         me.ko_since_opp_turn = False
+        self._record_if_board_changed("End of turn", before_cleanup)
         return False
 
     def _expire_turn_markers(self, who: str) -> None:
