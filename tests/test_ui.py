@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-70"' in html
-    assert 'src="/static/app.js?v=pad-70"' in html
+    assert 'href="/static/styles.css?v=pad-71"' in html
+    assert 'src="/static/app.js?v=pad-71"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -526,6 +526,9 @@ def test_app_js_keeps_simulator_contracts():
     assert ".watch-bench, .watch-hand" in css
     assert "white-space: nowrap" not in css[css.index(".watch-detail") : css.index(".watch-hp")]
     assert "overflow-wrap: anywhere" in css
+    assert "max-height: 7.2em" in css
+    caption = css[css.index(".watch-caption") : css.index(".watch-hand .watch-slot")]
+    assert "5.2em" in caption
     assert "watchSessions" in js
     paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
     assert "outerHTML" not in paint
