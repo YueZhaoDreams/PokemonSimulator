@@ -83,7 +83,15 @@ def resolve_strategy_spec(value: object, viewer: dict | None = None) -> Strategy
         if not _can_use_strategy(viewer, row):
             raise ValueError("strategy not found")
         return StrategySpec.from_dict(row["spec"])
-    return StrategySpec.from_dict(raw)
+    key = raw.lower().replace(" ", "").replace("_", "-")
+    if key in {"gplus", "g-plus"}:
+        key = "g"
+    from app.engine.strategies import STRATEGY_LIBRARY
+
+    found = STRATEGY_LIBRARY.get(key) or STRATEGY_LIBRARY.get(key.replace("-", "_"))
+    if found is not None:
+        return found
+    raise ValueError("strategy not found")
 
 
 def _cell_for_lock(experiment: dict, cell_id: str) -> dict:

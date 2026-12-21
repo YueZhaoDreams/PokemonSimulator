@@ -582,6 +582,19 @@ def resolve_deck_strategy(value: object, deck: dict | None, viewer: dict | None 
         attached = attach_deck_play(deck, viewer) if deck else None
         chosen = (attached or {}).get("default_strategy_id") or default_strategy_id_for(deck)
         return resolve_strategy_spec(chosen, viewer)
+    if isinstance(value, str) and not str(value).startswith("user:"):
+        attached = attach_deck_play(deck, viewer) if deck else None
+        match = next(
+            (
+                row
+                for row in (attached or {}).get("strategies") or []
+                if row.get("id") == value or row.get("name") == value
+            ),
+            None,
+        )
+        if match:
+            chosen = match.get("id") if match.get("source") == "user" else (match.get("name") or match.get("id"))
+            return resolve_strategy_spec(chosen, viewer)
     return resolve_strategy_spec(value, viewer)
 
 

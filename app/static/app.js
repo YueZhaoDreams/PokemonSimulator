@@ -4270,7 +4270,10 @@ async function rematchFight(simId) {
       const recordedId = recordedPlanId(side);
       let play = recordedId
         ? (deckStrategies(deck).find((s) => s.id === recordedId || s.name === recordedId) || null)
-        : matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
+        : (deckStrategies(deck).find((s) => specsClose(s.spec, rec.strategies?.[side])) || null);
+      if (!recordedId && rec.strategies?.[side] && !play) {
+        return { error: "That custom plan is not on this set." };
+      }
       if (!play && recordedId && recordedId.startsWith("user:")) {
         play = savedStrategyView(
           (state.strategies || []).find((row) => row.id === recordedId && row.source === "user"),

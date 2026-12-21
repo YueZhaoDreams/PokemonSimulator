@@ -1031,11 +1031,11 @@ def save_user_strategy(
                 "UPDATE user_strategies SET name=?, spec_json=?, deck_id=?, updated_at=? WHERE id=?",
                 (title, spec_json, bound, now, strategy_id),
             )
-            if old_deck_id and bound != old_deck_id:
+            if bound and bound != old_deck_id:
                 option_id = f"user:{strategy_id}"
                 conn.execute(
-                    "UPDATE decks SET default_strategy_id=NULL WHERE id=? AND default_strategy_id IN (?, ?)",
-                    (old_deck_id, strategy_id, option_id),
+                    "UPDATE decks SET default_strategy_id=NULL WHERE default_strategy_id IN (?, ?) AND id!=?",
+                    (strategy_id, option_id, bound),
                 )
         else:
             conn.execute(

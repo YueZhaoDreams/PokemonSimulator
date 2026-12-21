@@ -233,6 +233,40 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         assert custom.json()["strategy_ids"]["a"] == ""
         assert "{" not in str(custom.json()["strategy_ids"]["a"])
         assert custom.json()["strategy_labels"]["a"] == "thrifty"
+        named = client.post(
+            "/api/strategies",
+            json={
+                "name": "Set A named overlay",
+                "deck_id": "seed-a",
+                "spec": {"name": "thrifty", "prefer_damage": 0.41},
+            },
+        )
+        assert named.status_code == 200, named.text
+        by_name = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_a": "Set A named overlay",
+            },
+        )
+        assert by_name.status_code == 200, by_name.text
+        assert by_name.json()["strategies"]["a"]["prefer_damage"] == 0.41
+        assert by_name.json()["strategy_labels"]["a"] == "Set A named overlay"
+        unknown = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_a": "not-a-real-plan",
+            },
+        )
+        assert unknown.status_code == 400
+        client.delete(f"/api/strategies/{named.json()['id']}")
         unbound_keep = client.post(
             "/api/strategies",
             json={"name": "legacy overlay", "spec": {"name": "thrifty", "prefer_damage": 0.41}},
@@ -528,3 +562,25 @@ def test_rebinding_a_saved_plan_clears_the_old_set_default(tmp_path, monkeypatch
         assert all(row["id"] != saved.json()["id"] for row in old["strategies"])
         new = client.get(f"/api/decks/{deck_b['id']}").json()
         assert any(row["id"] == saved.json()["id"] for row in new["strategies"])
+        overlay = client.post(
+            "/api/strategies",
+            json={"name": "shared default", "spec": {"name": "balanced", "prefer_damage": 0.29}},
+        )
+        assert overlay.status_code == 200, overlay.text
+        pinned_overlay = client.post(
+            f"/api/decks/{deck_a['id']}/default-strategy",
+            json={"strategy_id": overlay.json()["id"]},
+        )
+        assert pinned_overlay.status_code == 200, pinned_overlay.text
+        bound_overlay = client.post(
+            "/api/strategies",
+            json={
+                "id": overlay.json()["id"],
+                "name": "shared default",
+                "deck_id": deck_b["id"],
+                "spec": {"name": "balanced", "prefer_damage": 0.29},
+            },
+        )
+        assert bound_overlay.status_code == 200, bound_overlay.text
+        cleared_overlay = client.get(f"/api/decks/{deck_a['id']}").json()
+        assert cleared_overlay["default_strategy_id"] != overlay.json()["id"]
