@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-60"' in html
-    assert 'src="/static/app.js?v=pad-60"' in html
+    assert 'href="/static/styles.css?v=pad-66"' in html
+    assert 'src="/static/app.js?v=pad-66"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -503,7 +503,27 @@ def test_app_js_keeps_simulator_contracts():
     assert "rule_preset" in js
     assert "ex = 2 prizes · Mega ex = 3" in js
     assert "max ${rules.max_copies_except_basic_energy} of a name" in js
-    assert 'bindReplay($("#simOut"), "watchReplay")' in js
+    assert 'bindReplay($("#simOut"), "watchReplay", rec)' in js
+    assert "function watchBoardHtml" in js
+    assert "function playWatch" in js
+    assert "data-watch-pause" in js
+    assert "data-watch-step" in js
+    assert "watch-board" in js
+    assert "data-watch-board" in js
+    assert "Lost ${esc(side?.lost_zone_count ?? 0)}" in js
+    assert "watchSessions" in js
+    assert "log_index" in js
+    assert 'id="watchBoard"' not in js
+    assert 'String(text ?? "")' in js
+    assert "i === startLog" in js
+    close_lab = js[js.index("function closeLabReport") : js.index("function fightLabTitle")]
+    assert "stopReplay()" in close_lab
+    open_lab = js[js.index("async function openLabFight") : js.index("function showLabDetail")]
+    assert "stopReplay()" in open_lab
+    open_exp = js[js.index("async function openLabExperiment") : js.index("let lightboxOpener")]
+    assert "stopReplay()" in open_exp
+    bind = js[js.index("function bindReplay") : js.index("function burstConfetti")]
+    assert "stopReplay()" in bind
     assert "in opening ${hand}" in js
     assert "Looking for win-win trades" in js
     assert "function beginStadiumRun" in js
@@ -562,6 +582,9 @@ def test_app_js_keeps_simulator_contracts():
     assert "agent-open" in show_fn
     assert "stopVoiceSession" in show_fn
     assert "closeSettings" in show_fn
+    assert "stopReplay()" in show_fn
+    play_fn = js[js.index("function playWatch") : js.index("function bindReplay")]
+    assert "session.frames.length - 1) session.index = 0" in play_fn
     assert "function openAgent" in js
     assert 'agentShrink")?.focus()' in js
     assert "function shrinkAgent" in js

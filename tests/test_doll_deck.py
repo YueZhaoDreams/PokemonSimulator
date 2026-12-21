@@ -516,6 +516,25 @@ def test_shovel_ignores_damage_from_your_own_attack():
     assert len(foe.deck) == 4
     assert len(me.deck) == 4
 
+    watched = _Board()
+    victim = watched.seat(
+        "a",
+        active=("Cleffa", []),
+        bench=["Lillie's Poké Doll"],
+        deck=["Darkness Energy"] * 4,
+    )
+    slayer = watched.seat("b", active=("Sableye", []), deck=["Darkness Energy"] * 4)
+    victim.bench[0].tool = watched.take("a", "Cursed Shovel")
+    watched.game._add_attack_damage(victim, victim.bench[0], 30)
+    watched.game.frames.clear()
+    watched.game._check_ko(victim, slayer, "a")
+    mill_frames = [frame for frame in watched.game.frames if "mills" in (frame.get("log") or "")]
+    assert mill_frames
+    for frame in mill_frames:
+        assert all(mon["name"] != "Lillie's Poké Doll" for mon in frame["a"]["bench"])
+        assert frame["a"]["discard_count"] >= 1
+        assert frame["a"]["discard_top"]["name"] in {"Lillie's Poké Doll", "Cursed Shovel"}
+
 
 def test_haunt_places_the_printed_counters():
     parsed = parse_effects(_HAUNT)
@@ -568,6 +587,13 @@ def test_vessel_of_life_attaches_shedinja_as_a_tool():
     assert nincada in me.discard and energy in me.discard
     assert board.game.events["vessel"] == 1
     assert all(mon.card_i != shed for mon in me.in_play())
+    vessel = next(
+        frame
+        for frame in board.game.frames
+        if "attaches Shedinja to Sableye as a Pokémon Tool" in frame["log"]
+    )
+    assert vessel["a"]["active"]["name"] == "Sableye"
+    assert vessel["a"]["active"]["tool"] == "Shedinja"
 
 
 def test_level_ball_takes_shedinja_once_nincada_is_out():

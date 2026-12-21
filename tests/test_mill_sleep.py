@@ -136,6 +136,27 @@ def test_sleepy_lost_sends_the_opponents_top_card_and_sleeps():
     assert me.lost_zone == []
     assert me.active.status & ST_ASLEEP
     assert board.game.events.get("sleepy_lost") == 1
+    attack = next(frame for frame in board.game.frames if "used Sleepy Lost" in frame["log"])
+    lost = next(frame for frame in board.game.frames if "puts Nest Ball in the Lost Zone" in frame["log"])
+    assert "Asleep" in attack["a"]["active"]["status"]
+    assert attack["b"]["deck_count"] == 2
+    assert lost["b"]["deck_count"] == 1
+    assert lost["b"]["lost_zone_count"] == 1
+    assert lost["b"]["lost_zone"][0]["name"] == "Nest Ball"
+
+
+def test_watch_playground_attack_frame_shows_the_benched_basics_and_sleep():
+    board = _Board()
+    me = board.seat("a", active=("Pichu", []), deck=("Wiglett", "Wugtrio"))
+    foe = board.seat("b", active=("Wiglett", []), deck=("Wugtrio",))
+    board.game.frames.clear()
+    board.game._attack(me, foe, "a")
+    attack = next(frame for frame in board.game.frames if "used Playground" in frame["log"])
+    bench = next(frame for frame in board.game.frames if "Playground benches Wiglett" in frame["log"])
+    assert "Asleep" in attack["a"]["active"]["status"]
+    assert attack["a"]["bench"] == []
+    assert any(mon["name"] == "Wiglett" for mon in bench["a"]["bench"])
+    assert bench["a"]["deck_count"] == len(me.deck)
 
 
 def test_energy_antics_moves_off_the_active_then_sleeps():

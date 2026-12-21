@@ -654,6 +654,92 @@ def test_celebration_big_jump_when_hand_fling_not_ready():
     assert any(is_enriching_energy(me.card(i)) for i in me.hand) or game._enriching_on_bounce_host(me)
 
 
+def test_watch_big_jump_keeps_the_previous_board():
+    game = Game(
+        build_g30_deck(),
+        build_fallback_deck(list(SET_C60_NAMES)),
+        standard_60_rules(),
+        StrategySpec.from_dict("celebration"),
+        StrategySpec.from_dict("party"),
+        Random(1),
+        trace=True,
+    )
+    me = game.players["a"]
+    foe = game.players["b"]
+    used: set[int] = set()
+    ambipom = _take(me, "Ambipom", used)
+    poryz = _take(me, "Porygon-Z", used)
+    buneary = _take(me, "Buneary", used)
+    lopunny = _take(me, "Lopunny", used)
+    enrich = _take(me, "Enriching Energy", used)
+    draw = _take(me, "Draw Energy", used)
+    bts = _take(me, "Broken Time-Space", used)
+    mewtwo = next(i for i, c in enumerate(foe.cards) if c.name == "Mewtwo ex")
+    rest = [i for i in range(len(me.cards)) if i not in used]
+    me.active = Pokemon(card_i=poryz, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=ambipom, played_turn=0),
+        Pokemon(card_i=lopunny, played_turn=0, underneath=[buneary], energy=[enrich]),
+    ]
+    me.hand = [draw]
+    me.deck = rest
+    me.discard = []
+    foe.active = Pokemon(card_i=mewtwo, played_turn=0)
+    game.turn = 2
+    game._set_stadium(me.card(bts))
+    game._log("A benches Lopunny")
+    game._celebration_engine(me, "a")
+    jump_at = next(i for i, frame in enumerate(game.frames) if frame["log"] == "Lopunny Big Jump")
+    jump = game.frames[jump_at]
+    before = game.frames[jump_at - 1]
+    assert "Lopunny" in [card["name"] for card in jump["a"]["hand"]]
+    assert "Lopunny" not in [card["name"] for card in before["a"]["hand"]]
+    replay = next(frame for frame in game.frames[jump_at:] if frame["log"] == "A benches Buneary")
+    assert any(mon["name"] == "Buneary" for mon in replay["a"]["bench"])
+    assert all(mon["name"] != "Buneary" for mon in jump["a"]["bench"])
+
+
+def test_watch_leave_it_to_the_wind_keeps_the_previous_board():
+    names = ["Jumpluff", "Hoppip", "Porygon-Z", "Enriching Energy", "Broken Time-Space"] + ["Psychic Energy"] * 55
+    game = Game(
+        build_fallback_deck(names),
+        build_fallback_deck(list(SET_C60_NAMES)),
+        standard_60_rules(),
+        StrategySpec.from_dict("celebration"),
+        StrategySpec.from_dict("party"),
+        Random(1),
+        trace=True,
+    )
+    me = game.players["a"]
+    foe = game.players["b"]
+    used: set[int] = set()
+    poryz = _take(me, "Porygon-Z", used)
+    hoppip = _take(me, "Hoppip", used)
+    jumpluff = _take(me, "Jumpluff", used)
+    enrich = _take(me, "Enriching Energy", used)
+    bts = _take(me, "Broken Time-Space", used)
+    mewtwo = next(i for i, c in enumerate(foe.cards) if c.name == "Mewtwo ex")
+    rest = [i for i in range(len(me.cards)) if i not in used]
+    me.active = Pokemon(card_i=poryz, played_turn=0)
+    me.bench = [Pokemon(card_i=jumpluff, played_turn=0, underneath=[hoppip], energy=[enrich])]
+    me.hand = []
+    me.deck = rest
+    me.discard = []
+    foe.active = Pokemon(card_i=mewtwo, played_turn=0)
+    game.turn = 2
+    game._set_stadium(me.card(bts))
+    game._log("A benches Jumpluff")
+    game._celebration_engine(me, "a")
+    wind_at = next(i for i, frame in enumerate(game.frames) if frame["log"] == "Jumpluff Leave It to the Wind")
+    wind = game.frames[wind_at]
+    before = game.frames[wind_at - 1]
+    assert "Jumpluff" in [card["name"] for card in wind["a"]["hand"]]
+    assert "Jumpluff" not in [card["name"] for card in before["a"]["hand"]]
+    replay = next(frame for frame in game.frames[wind_at:] if frame["log"] == "A benches Hoppip")
+    assert any(mon["name"] == "Hoppip" for mon in replay["a"]["bench"])
+    assert all(mon["name"] != "Hoppip" for mon in wind["a"]["bench"])
+
+
 def test_draw_energy_parses_draw_a_card():
     effects = parse_energy_effects(DRAW_ENERGY_TEXT)
     draw = next(e for e in effects if e["kind"] == "draw_on_attach_from_hand")

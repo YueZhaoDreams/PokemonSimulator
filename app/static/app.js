@@ -166,6 +166,7 @@ async function submitAuth(register) {
 }
 
 function show(view) {
+  stopReplay();
   closeSettings();
   if (view === "chat") {
     closeCardSheet();
@@ -270,7 +271,7 @@ function md(text) {
 }
 
 function esc(text) {
-  return String(text || "")
+  return String(text ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/"/g, "&quot;");
@@ -3586,27 +3587,102 @@ function applyArenaResult(rec) {
   }
 }
 
+function watchCardHtml(card, opts = {}) {
+  if (!card) return `<div class="watch-slot empty">${opts.empty || "Empty"}</div>`;
+  const img = card.image
+    ? `<img src="${esc(card.image)}" alt="${esc(card.name || "")}">`
+    : `<span>${esc(card.name || "")}</span>`;
+  const hp = Number.isFinite(Number(card.hp))
+    ? `<div class="watch-hp"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div>
+       <div class="tiny">${esc(card.remaining)}/${esc(card.hp)}</div>`
+    : "";
+  const energy = (card.energy || []).length
+    ? `<div class="watch-energy">${(card.energy || []).map((name) => `<b>${esc(name.replace(/ Energy$/i, "").slice(0, 3))}</b>`).join("")}</div>`
+    : "";
+  const status = (card.status || []).length ? `<div class="watch-status">${esc((card.status || []).join(" · "))}</div>` : "";
+  const tool = card.tool ? `<div class="tiny">${esc(card.tool)}</div>` : "";
+  return `<div class="watch-slot${opts.active ? " active" : ""}">${img}<strong>${esc(card.name || "")}</strong>${hp}${energy}${tool}${status}</div>`;
+}
+
+function watchSideHtml(side, label) {
+  const prizes = Array.from({ length: Math.max(0, Number(side?.prizes_left) || 0) }, () => "<i></i>").join("");
+  const bench = (side?.bench || []).map((mon) => watchCardHtml(mon)).join("") || `<div class="watch-slot empty">Bench</div>`;
+  const hand = (side?.hand || []).map((card) => watchCardHtml(card)).join("") || `<div class="tiny">No cards in hand</div>`;
+  return `<section class="watch-side" data-side="${esc(label.toLowerCase())}">
+    <header>
+      <b>${esc(label)}</b>
+      <span class="tiny">Deck ${esc(side?.deck_count ?? 0)} · Discard ${esc(side?.discard_count ?? 0)} · Hand ${esc(side?.hand_count ?? 0)} · Lost ${esc(side?.lost_zone_count ?? 0)}</span>
+      <div class="prize-row" aria-label="Prizes left for ${esc(label)}">${prizes}</div>
+    </header>
+    <div class="watch-active">${watchCardHtml(side?.active, { active: true, empty: "No Active" })}</div>
+    <div class="watch-bench">${bench}</div>
+    <div class="watch-hand">${hand}</div>
+  </section>`;
+}
+
+function watchBoardHtml(frame, boxId) {
+  if (!frame) return "";
+  const turn = frame.turn ? `Turn ${frame.turn}` : "Setup";
+  const who = frame.current ? ` · ${String(frame.current).toUpperCase()} to play` : "";
+  const stadium = frame.stadium ? ` · ${frame.stadium}` : "";
+  return `<div class="watch-board" data-watch-board="${esc(boxId || "")}">
+    <div class="watch-meta tiny">${esc(turn + who + stadium)}</div>
+    ${watchSideHtml(frame.b, "B")}
+    <div class="watch-caption" data-watch-caption="${esc(boxId || "")}">${esc(frame.log || "Setup complete")}</div>
+    ${watchSideHtml(frame.a, "A")}
+  </div>`;
+}
+
 function replayHtml(rec, boxId) {
-  const log = rec.sample_games?.[0]?.log || [];
-  if (!log.length) return "";
-  const sample = rec.sample_games[0];
-  return `<div class="replay-wrap">
+  const sample = rec.sample_games?.[0] || {};
+  const log = sample.log || [];
+  const frames = sample.frames || [];
+  if (!log.length && !frames.length) return "";
+  const board = frames.length ? watchBoardHtml(frames[0], boxId) : "";
+  const startLog = frames.length
+    ? (Number.isInteger(frames[0].log_index) ? frames[0].log_index : -1)
+    : 0;
+  const controls = frames.length
+    ? `<button type="button" data-watch-play="${boxId}">Play</button>
+      <button class="secondary" type="button" data-watch-pause="${boxId}">Pause</button>
+      <button class="ghost" type="button" data-watch-step="${boxId}">Step</button>
+      <button class="ghost" type="button" data-watch-back="${boxId}">Back</button>
+      <button class="ghost" type="button" data-watch-restart="${boxId}">Restart</button>`
+    : `<button class="secondary" type="button" data-replay="${boxId}">Play log</button>`;
+  return `<div class="replay-wrap" data-watch-box="${boxId}">
     <div class="tiny">Sample game · ${esc(sample.turns)} turns · winner ${esc(sample.winner)} · ${esc(sample.reason || "")}</div>
+    ${board}
     <div class="replay" id="${boxId}">${log.map((line, i) =>
-      `<div class="log-line ${classifyLog(line)}${i === 0 ? " current" : ""}">${esc(line)}</div>`
+      `<div class="log-line ${classifyLog(line)}${i === startLog ? " current" : ""}">${esc(line)}</div>`
     ).join("")}</div>
-    <div class="replay-controls">
-      <button class="secondary" type="button" data-replay="${boxId}">Play log</button>
-    </div>
+    <div class="replay-controls">${controls}</div>
   </div>`;
 }
 
 let replayTimer = 0;
 let replayGen = 0;
+const watchSessions = new Map();
 function stopReplay() {
   replayGen += 1;
   if (replayTimer) clearTimeout(replayTimer);
   replayTimer = 0;
+}
+function paintWatchFrame(boxId, index) {
+  const session = watchSessions.get(boxId);
+  if (!session?.frames.length) return;
+  session.index = Math.max(0, Math.min(session.frames.length - 1, index));
+  const frame = session.frames[session.index];
+  const wrap = document.querySelector(`[data-watch-box="${boxId}"]`);
+  const board = wrap?.querySelector("[data-watch-board]");
+  if (board) board.outerHTML = watchBoardHtml(frame, boxId);
+  const box = document.getElementById(boxId);
+  const lines = [...(box?.querySelectorAll(".log-line") || [])];
+  const logIndex = Number.isInteger(frame?.log_index) ? frame.log_index : -1;
+  lines.forEach((el, idx) => el.classList.toggle("current", idx === logIndex));
+  const kind = classifyLog(frame?.log);
+  if (kind === "ko") ping("ko");
+  else if (kind === "attack") ping("click");
+  if (logIndex >= 0) lines[logIndex]?.scrollIntoView({ block: "nearest" });
 }
 function playLog(boxId) {
   const box = document.getElementById(boxId);
@@ -3623,13 +3699,53 @@ function playLog(boxId) {
     else if (kind === "attack") ping("click");
     lines[i]?.scrollIntoView({ block: "nearest" });
     i += 1;
-    if (i < lines.length) replayTimer = setTimeout(step, REDUCE ? 0 : 520);
+    if (i < lines.length) replayTimer = setTimeout(step, REDUCE ? 80 : 520);
   };
   step();
 }
-
-function bindReplay(root, boxId) {
+function playWatch(boxId) {
+  const session = watchSessions.get(boxId);
+  if (!session?.frames.length) {
+    playLog(boxId);
+    return;
+  }
+  if (session.index >= session.frames.length - 1) session.index = 0;
+  const gen = ++replayGen;
+  if (replayTimer) clearTimeout(replayTimer);
+  const step = () => {
+    if (gen !== replayGen) return;
+    paintWatchFrame(boxId, session.index);
+    if (session.index < session.frames.length - 1) {
+      replayTimer = setTimeout(() => {
+        if (gen !== replayGen) return;
+        session.index += 1;
+        step();
+      }, REDUCE ? 80 : 700);
+    }
+  };
+  step();
+}
+function bindReplay(root, boxId, rec) {
+  stopReplay();
+  const frames = rec?.sample_games?.[0]?.frames || [];
+  watchSessions.set(boxId, { frames, index: 0 });
   root?.querySelector("[data-replay]")?.addEventListener("click", () => playLog(boxId));
+  root?.querySelector("[data-watch-play]")?.addEventListener("click", () => playWatch(boxId));
+  root?.querySelector("[data-watch-pause]")?.addEventListener("click", () => stopReplay());
+  root?.querySelector("[data-watch-step]")?.addEventListener("click", () => {
+    stopReplay();
+    const session = watchSessions.get(boxId);
+    paintWatchFrame(boxId, (session?.index || 0) + 1);
+  });
+  root?.querySelector("[data-watch-back]")?.addEventListener("click", () => {
+    stopReplay();
+    const session = watchSessions.get(boxId);
+    paintWatchFrame(boxId, (session?.index || 0) - 1);
+  });
+  root?.querySelector("[data-watch-restart]")?.addEventListener("click", () => {
+    stopReplay();
+    paintWatchFrame(boxId, 0);
+  });
 }
 
 function burstConfetti() {
@@ -3695,7 +3811,7 @@ $("#runSim").onclick = async () => {
       body: JSON.stringify(simPayload(+$("#games").value)),
     });
     $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "fightReplay"), fightActions: true });
-    bindReplay($("#simOut"), "fightReplay");
+    bindReplay($("#simOut"), "fightReplay", rec);
     bindResultActions($("#simOut"));
     applyArenaResult(rec);
   } catch (err) {
@@ -3723,10 +3839,10 @@ $("#watchOne").onclick = async () => {
       body: JSON.stringify(simPayload(1)),
     });
     $("#simOut").innerHTML = resultPanel(rec, { replayHtml: replayHtml(rec, "watchReplay"), fightActions: true });
-    bindReplay($("#simOut"), "watchReplay");
+    bindReplay($("#simOut"), "watchReplay", rec);
     bindResultActions($("#simOut"));
     applyArenaResult(rec);
-    playLog("watchReplay");
+    playWatch("watchReplay");
   } catch (err) {
     resetArenaResult();
     if ($("#arenaHint")) $("#arenaHint").textContent = "Simulation failed";
@@ -4171,6 +4287,7 @@ function rememberLab(kind, id) {
 }
 
 function closeLabReport() {
+  stopReplay();
   rememberLab("", "");
   const detail = $("#labDetail");
   if (detail) detail.innerHTML = "";
@@ -4410,6 +4527,7 @@ async function rematchFight(simId) {
 }
 
 async function openLabFight(simId) {
+  stopReplay();
   rememberLab("fight", simId);
   paintLabList();
   try {
@@ -4418,7 +4536,7 @@ async function openLabFight(simId) {
       + resultPanel(rec, { replayHtml: replayHtml(rec, "labReplay") })
       + (fightDecksPlayable(rec.decks?.a?.id, rec.decks?.b?.id) ? `<div class="panel"><button type="button" id="labRematch">Fight again</button></div>` : "")
       + `<div class="panel"><b>Sample game</b><p class="tiny">${(rec.sample_games?.[0]?.log || []).map((l) => esc(l)).join("<br>")}</p></div>`;
-    bindReplay($("#labDetail"), "labReplay");
+    bindReplay($("#labDetail"), "labReplay", rec);
     $("#labRematch")?.addEventListener("click", () => rematchFight(simId));
     $("#closeLabReport")?.addEventListener("click", () => closeLabReport());
     showLabDetail();
@@ -4522,6 +4640,7 @@ function experimentReportHtml(exp) {
 }
 
 async function openLabExperiment(expId) {
+  stopReplay();
   rememberLab("question", expId);
   paintLabList();
   let exp;

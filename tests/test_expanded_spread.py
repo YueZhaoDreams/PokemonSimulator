@@ -436,6 +436,19 @@ def test_sky_field_replaces_battle_cage_and_uses_the_printed_limit():
     assert len(game.players["a"].bench) == sky["leave_limit"]
     assert len(game.players["b"].bench) == sky["leave_limit"]
 
+    replaced = _game(["Sky Field"] + ["Igglybuff"] * 8, ["Battle Cage"] + ["Igglybuff"] * 8)
+    replaced.trace_on = True
+    replaced._set_stadium(fallback_named("Sky Field"), owner=replaced.players["a"])
+    for who in ("a", "b"):
+        player = replaced.players[who]
+        ids = _idxs(player, "Igglybuff")
+        _seat(player, ids[0], ids[1:7])
+    replaced.frames.clear()
+    replaced._play_stadium(replaced.players["b"], replaced.players["a"], fallback_named("Battle Cage"))
+    leave_frames = [frame for frame in replaced.frames if "discards benched" in (frame.get("log") or "")]
+    assert leave_frames
+    assert all(frame["stadium"] != "Sky Field" for frame in leave_frames)
+
     lost = _game(["Sky Field"] + ["Igglybuff"] * 8, ["Igglybuff"] * 8)
     owner = lost.players["a"]
     lost._set_stadium(card, owner=owner)
@@ -451,6 +464,25 @@ def test_sky_field_replaces_battle_cage_and_uses_the_printed_limit():
     assert lost.stadium_owner is None
     assert len(owner.bench) == sky["leave_limit"]
     assert len(lost.players["b"].bench) == sky["leave_limit"]
+
+    wind = _game(
+        ["Mew ex"] + ["Igglybuff"] * 8,
+        ["Pidgeot ex", "Sky Field"] + ["Igglybuff"] * 8 + ["Lightning Energy"] * 2,
+        strat_b="balanced",
+    )
+    wind.trace_on = True
+    wind.frames.clear()
+    foe = wind.players["a"]
+    me = wind.players["b"]
+    _seat(foe, _idxs(foe, "Mew ex")[0], _idxs(foe, "Igglybuff")[:7])
+    _seat(me, _idxs(me, "Pidgeot ex")[0], _idxs(me, "Igglybuff")[:7])
+    _attach(me, me.active, "Lightning Energy", 2)
+    wind._set_stadium(fallback_named("Sky Field"), owner=me)
+    wind._attack(me, foe, "b")
+    stadium_frame = next(frame for frame in wind.frames if "discards Stadium Sky Field" in frame["log"])
+    assert stadium_frame["stadium"] is None
+    assert len(stadium_frame["a"]["bench"]) == sky["leave_limit"]
+    assert len(stadium_frame["b"]["bench"]) == sky["leave_limit"]
 
     widened_game = _game(["Igglybuff"] * 8, ["Igglybuff"] * 8)
     widened_early = Card(
@@ -565,7 +597,11 @@ def test_dance_of_the_ancients_and_retreat_abilities():
     _seat(me, zera, [koko_i, pika, volt])
     fuels = _take(me, "Lightning Energy", 2)
     me.discard.extend(fuels)
+    game.trace_on = True
+    game.frames.clear()
     assert game._dance_of_the_ancients(me, me.bench[0], dance) is True
+    dance_frame = next(frame for frame in game.frames if "Dance of the Ancients" in frame["log"])
+    assert all(mon["name"] != "Tapu Koko ◇" for mon in dance_frame["b"]["bench"])
     assert koko_i in me.lost_zone
     assert all(len(mon.energy) == 1 for mon in me.bench)
     assert game._retreat_cost(me, me.bench[0]) == 0

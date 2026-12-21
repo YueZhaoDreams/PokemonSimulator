@@ -370,6 +370,8 @@ def test_rescue_scarf_returns_celebi_and_a_bare_prism_is_lost():
     scarf = _pull(me, "Rescue Scarf")
     fire = _pull(me, "Fire Energy")
     me.active = Pokemon(card_i=celebi, energy=[fire], tool=scarf, played_turn=0)
+    game.trace_on = True
+    game.frames.clear()
     game._add_attack_damage(me, me.active, 200)
     game._check_ko(me, foe, "a")
     assert celebi in me.hand
@@ -379,6 +381,9 @@ def test_rescue_scarf_returns_celebi_and_a_bare_prism_is_lost():
     assert fire in me.discard
     assert game.events.get("rescue_scarf", 0) == 1
     assert game.events.get("prism_lost_zone", 0) == 0
+    scarf_frame = next(frame for frame in game.frames if "Celebi ◇ returns to A" in frame["log"])
+    assert scarf_frame["a"]["active"] is None or scarf_frame["a"]["active"]["name"] != "Celebi ◇"
+    assert any(card["name"] == "Celebi ◇" for card in scarf_frame["a"]["hand"])
 
     game = _game()
     me = game.players["a"]
@@ -1720,3 +1725,58 @@ def test_petrel_fetches_devolution_spray_when_celebi_cannot_attack():
     game._roast_trainers(me, game.players["b"], "a")
     assert spray in me.hand
     assert petrel in me.discard
+
+
+def _roast_watch_game() -> Game:
+    cards = build_fallback_deck(["Litwick"] * 4 + ["Lillie's Poké Doll"] + ["Fire Energy"] * 55)
+    foe = build_fallback_deck(["Dondozo"] + ["Hop"] * 59)
+    return Game(
+        cards,
+        foe,
+        standard_60_rules(),
+        StrategySpec.from_dict("roast"),
+        StrategySpec.from_dict("balanced"),
+        Random(1),
+        trace=True,
+    )
+
+
+def test_roast_proxy_play_gets_its_own_watch_frame():
+    game = _roast_watch_game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    litwick = next(i for i, card in enumerate(me.cards) if card.name == "Litwick")
+    doll = next(i for i, card in enumerate(me.cards) if card.name == "Lillie's Poké Doll")
+    dondozo = next(i for i, card in enumerate(foe.cards) if card.name == "Dondozo")
+    me.active = Pokemon(card_i=litwick, played_turn=0)
+    me.bench = []
+    me.hand = [doll]
+    me.deck = [i for i in range(len(me.cards)) if i not in {litwick, doll}]
+    me.discard = []
+    foe.active = Pokemon(card_i=dondozo, played_turn=0)
+    game._log("A benches Litwick")
+    previous = len(game.frames) - 1
+    assert game._roast_play(me, foe, "a", doll)
+    play = next(frame for frame in game.frames if frame["log"] == "A plays Lillie's Poké Doll")
+    assert any(mon["name"] == "Lillie's Poké Doll" for mon in play["a"]["bench"])
+    assert all(mon["name"] != "Lillie's Poké Doll" for mon in game.frames[previous]["a"]["bench"])
+
+
+def test_roast_proxy_promote_gets_its_own_watch_frame():
+    game = _roast_watch_game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    doll = next(i for i, card in enumerate(me.cards) if card.name == "Lillie's Poké Doll")
+    dondozo = next(i for i, card in enumerate(foe.cards) if card.name == "Dondozo")
+    me.active = None
+    me.bench = []
+    me.hand = [doll]
+    me.deck = [i for i in range(len(me.cards)) if i != doll]
+    me.discard = []
+    foe.active = Pokemon(card_i=dondozo, played_turn=0)
+    game._log("A benches Litwick")
+    previous = len(game.frames) - 1
+    assert game._roast_play(me, foe, "a", doll)
+    play = next(frame for frame in game.frames if frame["log"] == "A plays Lillie's Poké Doll")
+    assert play["a"]["active"]["name"] == "Lillie's Poké Doll"
+    assert game.frames[previous]["a"]["active"] is None

@@ -155,6 +155,7 @@ class GameResult:
     prizes_taken_a: int
     prizes_taken_b: int
     fate: dict[str, Any] = field(default_factory=dict)
+    frames: list[dict[str, Any]] = field(default_factory=list)
 
 
 class Game:
@@ -173,6 +174,7 @@ class Game:
         self.rng = rng
         self.trace_on = trace
         self.trace: list[str] = []
+        self.frames: list[dict[str, Any]] = []
         self.events: dict[str, int] = {}
         self.turn = 0
         self.stadium_name: str | None = None
@@ -214,10 +216,155 @@ class Game:
         self._roast_ran: dict[str, int] = {}
         self._roast_mill_this_turn: dict[str, int] = {}
         self._doll_hold_mark: tuple[int, str] | None = None
+        self._promote_paint_from: int | None = None
+        self._snipe_watch_from: int | None = None
 
     def _log(self, message: str) -> None:
         if self.trace_on:
             self.trace.append(message)
+            self._record_frame(message, log_index=len(self.trace) - 1)
+
+    def _status_labels(self, status: int) -> list[str]:
+        labels = []
+        if status & ST_PARALYZED:
+            labels.append("Paralyzed")
+        if status & ST_ASLEEP:
+            labels.append("Asleep")
+        if status & ST_CONFUSED:
+            labels.append("Confused")
+        if status & ST_POISONED:
+            labels.append("Poisoned")
+        if status & ST_BURNED:
+            labels.append("Burned")
+        return labels
+
+    def _card_view(self, player: Player, card_i: int) -> dict[str, Any]:
+        card = player.card(card_i)
+        return {
+            "name": card.name,
+            "image": card.image,
+            "category": card.category,
+            "stage": card.stage,
+        }
+
+    def _mon_view(self, player: Player, mon: Pokemon | None) -> dict[str, Any] | None:
+        if mon is None:
+            return None
+        card = player.card(mon.card_i)
+        hp = self._max_hp(player, mon)
+        return {
+            "name": card.name,
+            "image": card.image,
+            "stage": card.stage,
+            "hp": hp,
+            "damage": mon.damage,
+            "remaining": max(0, hp - mon.damage),
+            "energy": [player.card(i).name for i in mon.energy],
+            "tool": player.card(mon.tool).name if mon.tool is not None else None,
+            "status": self._status_labels(mon.status),
+            "underneath": [player.card(i).name for i in mon.underneath],
+            "card_i": mon.card_i,
+        }
+
+    def _side_view(self, player: Player) -> dict[str, Any]:
+        discard_top = self._card_view(player, player.discard[-1]) if player.discard else None
+        return {
+            "active": self._mon_view(player, player.active),
+            "bench": [self._mon_view(player, mon) for mon in player.bench],
+            "hand": [self._card_view(player, i) for i in player.hand],
+            "hand_count": len(player.hand),
+            "deck_count": len(player.deck),
+            "discard_count": len(player.discard),
+            "discard_top": discard_top,
+            "lost_zone": [self._card_view(player, i) for i in player.lost_zone],
+            "lost_zone_count": len(player.lost_zone),
+            "prizes_left": len(player.prizes),
+            "prizes_taken": player.prizes_taken,
+        }
+
+    def _board_sides(self) -> tuple[dict[str, Any], dict[str, Any]]:
+        return self._side_view(self.players["a"]), self._side_view(self.players["b"])
+
+    def _record_if_board_changed(self, message: str, before: tuple[dict[str, Any], dict[str, Any]] | None) -> None:
+        if not self.trace_on or before is None:
+            return
+        if before != self._board_sides():
+            self._record_frame(message, log_index=-1)
+
+    def _frame_snapshot(self, message: str, log_index: int) -> dict[str, Any]:
+        return {
+            "turn": self.turn,
+            "current": getattr(self, "current", None),
+            "stadium": self.stadium_name,
+            "log": message,
+            "log_index": log_index,
+            "a": self._side_view(self.players["a"]),
+            "b": self._side_view(self.players["b"]),
+        }
+
+    def _refresh_last_frame(self) -> None:
+        if not self.trace_on or not self.frames or not getattr(self, "players", None):
+            return
+        self._refresh_frame(len(self.frames) - 1)
+
+    def _refresh_frame(self, index: int) -> None:
+        if not self.trace_on or not getattr(self, "players", None):
+            return
+        if index < 0 or index >= len(self.frames):
+            return
+        frame = self.frames[index]
+        frame.update(self._frame_snapshot(str(frame.get("log") or ""), int(frame.get("log_index", -1))))
+
+    def _paint_promoted_active(self, player: Player) -> None:
+        start = self._promote_paint_from
+        self._promote_paint_from = None
+        if not self.trace_on or start is None or player.active is None:
+            return
+        who = "a" if player.name == "A" else "b"
+        promoted = self._mon_view(player, player.active)
+        promoted_i = player.active.card_i
+        for frame in self.frames[start:]:
+            side = frame.get(who)
+            if not isinstance(side, dict) or side.get("active"):
+                continue
+            side["active"] = dict(promoted) if promoted else None
+            kept = []
+            removed = False
+            for mon in side.get("bench") or []:
+                if not removed and mon and mon.get("card_i") == promoted_i:
+                    removed = True
+                    continue
+                kept.append(mon)
+            side["bench"] = kept
+
+    def _drop_bench_from_frames(self, start: int, end: int, who: str, card_ids: list[int]) -> None:
+        if not self.trace_on or not card_ids:
+            return
+        gone = set(card_ids)
+        player = self.players[who]
+        for frame in self.frames[start:end]:
+            side = frame.get(who)
+            if not isinstance(side, dict):
+                continue
+            kept = []
+            moved = 0
+            top_i = None
+            for mon in side.get("bench") or []:
+                if mon and mon.get("card_i") in gone:
+                    moved += 1 + len(mon.get("energy") or []) + (1 if mon.get("tool") else 0) + len(mon.get("underneath") or [])
+                    top_i = mon.get("card_i")
+                    continue
+                kept.append(mon)
+            side["bench"] = kept
+            if moved:
+                side["discard_count"] = int(side.get("discard_count") or 0) + moved
+                if top_i is not None:
+                    side["discard_top"] = self._card_view(player, top_i)
+
+    def _record_frame(self, message: str, log_index: int = -1) -> None:
+        if not self.trace_on or not getattr(self, "players", None):
+            return
+        self.frames.append(self._frame_snapshot(message, log_index))
 
     def _bump(self, key: str, n: int = 1) -> None:
         self.events[key] = self.events.get(key, 0) + n
@@ -1052,6 +1199,9 @@ class Game:
         if not b.active:
             return self._finish("a", no_starter_b)
 
+        if self.trace_on:
+            self._refresh_last_frame()
+            self._record_frame("Setup complete", log_index=-1)
         self._log(f"First player: {self.first.upper()}")
         for _ in range(self.rules.max_turns):
             self.turn += 1
@@ -1065,6 +1215,8 @@ class Game:
         else:
             self._finish_by_damage()
 
+        if self.trace_on:
+            self._refresh_last_frame()
         return GameResult(
             winner=self.winner,
             reason=self.reason,
@@ -1081,11 +1233,15 @@ class Game:
             prizes_taken_a=a.prizes_taken,
             prizes_taken_b=b.prizes_taken,
             fate=self._fate_sides(),
+            frames=self.frames,
         )
 
     def _finish(self, winner: str, reason: str) -> GameResult:
         self.winner = winner
         self.reason = reason
+        if self.trace_on:
+            self._refresh_last_frame()
+            self._record_frame(reason, log_index=-1)
         a = self.players["a"]
         b = self.players["b"]
         return GameResult(
@@ -1104,6 +1260,7 @@ class Game:
             prizes_taken_a=a.prizes_taken,
             prizes_taken_b=b.prizes_taken,
             fate=self._fate_sides(),
+            frames=self.frames,
         )
 
     def _finish_by_damage(self) -> None:
@@ -1142,8 +1299,10 @@ class Game:
         # Ignition leaves at the end of the turn it was attached. A KO can
         # return before that cleanup, so drop any copy still attached.
         other = "b" if who == "a" else "a"
+        before_cleanup = self._board_sides() if self.trace_on else None
         self._discard_attached_end_of_turn(who)
         self._discard_attached_end_of_turn(other)
+        self._record_if_board_changed("End of turn", before_cleanup)
         self._between_turns(me)
         if self._check_ko(me, foe, who):
             return True
@@ -1155,6 +1314,8 @@ class Game:
             if not drawn:
                 self.winner, self.reason = ("b" if who == "a" else "a"), f"{who} decked out"
                 return True
+            if self.trace_on:
+                self._record_frame(f"{me.name} draws", log_index=-1)
 
         self.flip_script_used = False
         self.last_ditch_used = False
@@ -1240,9 +1401,12 @@ class Game:
             if self._seeker_then_attack(me, foe, who, can_attack):
                 # A KO returns before the usual end-of-turn cleanup. The balloon
                 # still leaves at the end of the opponent's turn.
+                before_cleanup = self._board_sides() if self.trace_on else None
                 self._discard_opponent_turn_tools(who)
+                self._record_if_board_changed("End of turn", before_cleanup)
                 return True
 
+        before_cleanup = self._board_sides() if self.trace_on else None
         if me.active:
             me.active.status &= ~ST_PARALYZED
         self._expire_disabled_attacks(me)
@@ -1250,6 +1414,7 @@ class Game:
         self._expire_turn_markers(who)
         me.item_lock = False
         me.ko_since_opp_turn = False
+        self._record_if_board_changed("End of turn", before_cleanup)
         return False
 
     def _expire_turn_markers(self, who: str) -> None:
@@ -1300,6 +1465,9 @@ class Game:
 
     def _between_turns(self, me: Player) -> None:
         # Attack damage from the previous turn has already been checked for a KO.
+        before = None
+        if self.trace_on:
+            before = (self._side_view(self.players["a"]), self._side_view(self.players["b"]))
         self._attack_damaged_ids.clear()
         self._freezing_shroud()
         if me.active:
@@ -1318,6 +1486,8 @@ class Game:
         for player in (me, other):
             if player.active:
                 self._wake_asleep(player.active)
+        if self.trace_on and before != (self._side_view(self.players["a"]), self._side_view(self.players["b"])):
+            self._record_frame("Pokémon Checkup", log_index=-1)
 
     def _play_basics(self, me: Player) -> None:
         if self._kecleon_doll_hold_plays(me):
@@ -1813,6 +1983,9 @@ class Game:
                 self._log(f"{me.name} plays {card.name}")
                 self._bump("proxy_play")
                 self._bump(f"saw_play:{card.name}")
+                benched = next((mon for mon in me.bench if mon.card_i == found), None)
+                if benched is not None:
+                    self._on_benched(me, benched, from_hand=True)
                 self._mew_refresh_bench(me, strat)
                 continue
             if self._is_tool_card(card):
@@ -2951,6 +3124,9 @@ class Game:
     def _set_stadium(self, card: Card, owner: Player | None = None) -> None:
         old = list(self.stadium_effects or [])
         old_owner = self.stadium_owner
+        self.stadium_name = None
+        self.stadium_effects = []
+        self.stadium_owner = None
         self._leave_raising_stadium(old, old_owner)
         self.stadium_name = card.name
         self.stadium_effects = parse_ability_effects(card.text)
@@ -3137,14 +3313,16 @@ class Game:
             self._discard_bench_down_to(first, limit)
             self._discard_bench_down_to(second, limit)
 
-    def _enforce_tera_bench(self, player: Player) -> None:
+    def _enforce_tera_bench(self, player: Player) -> list[int]:
         """Losing the last Tera Pokémon drops that player to the printed bench size."""
+        discarded: list[int] = []
         for eff in self.stadium_effects:
             if eff.get("kind") != "stadium_bench_limit" or not eff.get("require_tera"):
                 continue
             if eff.get("lose_tera_limit") is None or self._player_has_tera(player):
                 continue
-            self._discard_bench_down_to(player, int(eff["lose_tera_limit"]))
+            discarded.extend(self._discard_bench_down_to(player, int(eff["lose_tera_limit"])))
+        return discarded
 
     def _asleep_face_prevents(self, owner: Player, mon: Pokemon) -> bool:
         """Sweet Sleeping Face: attack damage is prevented only while Asleep."""
@@ -3175,9 +3353,10 @@ class Game:
     def _stadium_item_safe(self) -> bool:
         return any(eff.get("kind") == "stadium_item_safe" for eff in (self.stadium_effects or []))
 
-    def _discard_bench_down_to(self, player: Player, limit: int) -> None:
+    def _discard_bench_down_to(self, player: Player, limit: int) -> list[int]:
         who = "a" if player.name == "A" else "b"
         spare_non_babies = self.strats[who].name in {"mew_baby", "baby"}
+        discarded: list[int] = []
         while len(player.bench) > limit:
             if spare_non_babies:
                 # Bouncy Circle wants the 30 HP bodies. Drop the Tera anchor, then other non-30s.
@@ -3199,8 +3378,10 @@ class Game:
             player.discard.extend(self._pokemon_stack(mon))
             player.discard.extend(self._detach_cards(mon))
             mon.underneath.clear()
+            discarded.append(mon.card_i)
             self._bump("collapsed_discard")
             self._log(f"{player.name} discards benched {player.card(mon.card_i).name}")
+        return discarded
 
     def _is_pokemon_v(self, card: Card) -> bool:
         name = (card.name or "").lower().rstrip()
@@ -3292,12 +3473,12 @@ class Game:
         stack = self._pokemon_stack(mon)
         attached = self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(player, mon)
         player.hand.extend(stack)
         if attachments == "discard":
             player.discard.extend(attached)
         else:
             player.hand.extend(attached)
+        self._unseat_mon(player, mon)
         self._promote_after_bounce(player)
         side = player.name.lower()
         self._bump("return_pokemon_to_hand")
@@ -3322,6 +3503,7 @@ class Game:
         elif self.strats[who].name in {"mew_baby", "baby"}:
             idx = self._mew_bounce_promote_idx(me)
         me.active = me.bench.pop(idx)
+        self._paint_promoted_active(me)
 
     def _commit_trainer(self, me: Player, foe: Player, who: str, card_i: int) -> bool:
         if card_i not in me.hand:
@@ -3527,8 +3709,10 @@ class Game:
             mon = Pokemon(card_i=card_i, played_turn=self.turn)
             if me.active is None:
                 me.active = mon
+                self._log(f"{me.name} promotes {me.card(card_i).name}")
             else:
                 me.bench.append(mon)
+                self._log(f"{me.name} benches {me.card(card_i).name}")
                 self._on_benched(me, mon, from_hand=True)
             self._bump(f"saw_play:{me.card(card_i).name}")
 
@@ -4577,6 +4761,7 @@ class Game:
                         int(eff.get("count") or 0),
                         str(eff.get("except_name") or ""),
                     )
+        self._refresh_last_frame()
 
     def _hand_pokemon_type_count(self, me: Player) -> int:
         """Different types among Pokémon in hand. A dual-type card counts as both."""
@@ -5768,21 +5953,27 @@ class Game:
         return pile
 
     def _unseat_mon(self, me: Player, mon: Pokemon) -> None:
+        clearing_active = me.active is mon
         if me.active is mon:
             me.active = None
         elif mon in me.bench:
             me.bench.remove(mon)
+        if clearing_active and self.trace_on:
+            self._promote_paint_from = len(self.frames)
         self._enforce_tera_bench(me)
 
     def _promote_if_empty(self, me: Player) -> None:
         if me.active is None and me.bench:
             me.active = me.bench.pop(0)
+            self._paint_promoted_active(me)
+        elif me.active is None:
+            self._promote_paint_from = None
 
     def _shuffle_mon_into_deck(self, me: Player, mon: Pokemon) -> None:
         pile = self._pokemon_stack(mon) + self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(me, mon)
         me.deck.extend(pile)
+        self._unseat_mon(me, mon)
         self.rng.shuffle(me.deck)
         self._promote_if_empty(me)
 
@@ -5813,8 +6004,8 @@ class Game:
             return False
         pile = self._pokemon_stack(mon) + self._detach_cards(mon)
         mon.underneath.clear()
-        self._unseat_mon(me, mon)
         me.hand.extend(pile)
+        self._unseat_mon(me, mon)
         self._promote_if_empty(me)
         self._bump(event)
         if event != "return_self_to_hand":
@@ -7815,6 +8006,7 @@ class Game:
             if self.rng.random() < 0.5:
                 me.active.damage += 30
                 self._log(f"{attacker.name} hit itself in confusion")
+                self._refresh_last_frame()
                 return
 
         for effect in atk.effects:
@@ -7882,223 +8074,235 @@ class Game:
             me.first_attacks_turn[attacker.name] = self.turn
 
         for effect in atk.effects:
-            if (
-                shielded
-                and effect.get("kind") in _EFFECTS_ON_DEFENDER
-                and effect.get("target") != "self"
-            ):
-                self._bump("prevent_attack_effect")
-                continue
-            if effect.get("kind") == "status":
-                if effect.get("status") == "paralyzed" and any(
-                    e.get("kind") == "paralyze_if_extra_energy" for e in atk.effects
+            try:
+                if (
+                    shielded
+                    and effect.get("kind") in _EFFECTS_ON_DEFENDER
+                    and effect.get("target") != "self"
                 ):
+                    self._bump("prevent_attack_effect")
                     continue
-                need = effect.get("if_opponent_prizes")
-                if need is not None and len(foe.prizes) != int(need):
-                    continue
-                if effect.get("coin") and self.rng.random() < 0.5:
-                    self._bump(f"status_fail:{attacker.name}:{defender.name}:{effect['status']}")
-                    continue
-                if effect.get("target") == "self":
-                    target_mon = me.active
-                    landed = attacker.name
-                else:
-                    target_mon = foe.active
-                    landed = defender.name
-                if target_mon is None:
-                    continue
-                self._apply_status(target_mon, effect["status"])
-                self._bump(f"status:{attacker.name}:{landed}:{effect['status']}")
-                self._bump(f"status:{effect['status']}")
-            elif effect.get("kind") == "heal":
-                me.active.damage = max(0, me.active.damage - int(effect.get("amount") or 0))
-            elif effect.get("kind") == "shuffle_hand_then_draw":
-                self._shuffle_hand_into_deck(me)
-                self._draw(me, int(effect.get("amount") or 0))
-                self._bump("eeeeeeek_shuffle")
-            elif effect.get("kind") == "draw":
-                self._draw(me, int(effect.get("amount") or 1))
-            elif effect.get("kind") == "draw_until_hand":
-                target = int(effect.get("count") or 7)
-                needed = max(0, target - len(me.hand))
-                if needed > 0:
-                    self._draw(me, needed)
-                    self._bump("grasping_draw")
-                    self._log(f"{attacker.name} drew {needed} cards (hand now {len(me.hand)})")
-            elif effect.get("kind") == "move_own_energy_to_bench":
-                self._move_own_energy_to_bench(me)
-            elif effect.get("kind") == "attach_basic_energy_to_bench":
-                self._attach_basic_energy_from_deck_to_bench(me, int(effect.get("count") or 0))
-            elif effect.get("kind") == "call_family":
-                self._call_family(
-                    me,
-                    who,
-                    count=int(effect.get("count") or 1),
-                    name=effect.get("name"),
-                    pokemon_type=effect.get("pokemon_type"),
-                )
-            elif effect.get("kind") == "playground":
-                self._playground(me, foe, who, user_first=bool(effect.get("user_first", True)))
-            elif effect.get("kind") == "topdeck_lost_zone" and effect.get("whose") == "opponent":
-                self._topdeck_lost_zone(foe, me)
-            elif effect.get("kind") == "move_opponent_energy":
-                self._move_opponent_energy(foe)
-            elif effect.get("kind") == "search_item":
-                prefer = ["Ultra Ball", "Poké Ball", "Poke Ball", "Energy Search", "Energy Switch", "Trekking Shoes"]
-                self._search_items(me, count=int(effect.get("count") or 2), prefer_names=prefer)
-            elif effect.get("kind") == "swallow_energy":
-                look = int(effect.get("look") or 0)
-                if look > 0:
-                    self._swallow_energy(me, look)
-            elif effect.get("kind") == "bench_damage_counters":
-                self._bench_damage_counters(foe, int(effect.get("counters") or 1))
-            elif effect.get("kind") == "active_damage_counters":
-                self._active_damage_counters(foe, int(effect.get("counters") or 0))
-            elif effect.get("kind") == "lock_items":
-                foe.pending_item_lock = True
-                self._bump("itchy_pollen_lock")
-                self._bump(f"itchy_pollen_lock_{who}")
-                self._log(f"{attacker.name} locks Item cards next turn")
-            elif effect.get("kind") == "no_retreat_next_turn" and foe.active:
-                foe.active.retreat_locked = True
-                self._bump("retreat_lock")
-                self._log(f"{attacker.name} prevents retreat next turn")
-            elif effect.get("kind") == "damage_one_pokemon":
-                self._damage_one_pokemon(
-                    me,
-                    foe,
-                    int(effect.get("amount") or 0),
-                    bench_only=bool(effect.get("bench_only")),
-                    finisher=atk.name == "Crackling Shot",
-                )
-            elif effect.get("kind") == "discard_typed_energy_damage_per_card":
-                self._electro_rain(me, foe, me.active, effect)
-            elif effect.get("kind") == "damage_each_with_counters":
-                self._damage_each_with_counters(me, foe, effect)
-            elif effect.get("kind") == "damage_n_opponent_pokemon":
-                self._damage_n_opponent_pokemon(me, foe, effect)
-            elif effect.get("kind") == "paralyze_if_extra_energy":
-                self._paralyze_if_extra_energy(me, foe, me.active, atk, effect)
-            elif effect.get("kind") == "discard_all_typed_energy":
-                self._discard_typed_energy(me, me.active, str(effect.get("energy_type") or ""))
-            elif effect.get("kind") == "discard_all_energy":
-                self._discard_all_energy(me, me.active)
-            elif effect.get("kind") == "discard_top_attach_energy":
-                self._discard_top_attach_energy(me, me.active, int(effect.get("count") or 0))
-            elif effect.get("kind") == "transfer_charge":
-                self._transfer_charge(me, count=int(effect.get("count") or 2))
-            elif effect.get("kind") == "attach_typed_energy_from_discard":
-                self._attach_typed_energy_from_discard(
-                    me,
-                    str(effect.get("energy_type") or "Fighting"),
-                    int(effect.get("count") or 3),
-                    bench_only=bool(effect.get("bench_only", True)),
-                )
-            elif effect.get("kind") == "mill_opponent":
-                count = int(effect.get("count") or 0)
-                if count > 0:
-                    self._mill_opponent(me, foe, count)
-            elif effect.get("kind") == "devolve_benched":
-                self._time_distortion(me, who)
-            elif effect.get("kind") == "coin_mill_opponent":
-                flips = int(effect.get("flips") or 0)
-                per = int(effect.get("per") or 0)
-                heads = self._attack_coin_heads(me, flips)
-                total = heads * per
-                if total > 0:
-                    self._mill_opponent(me, foe, total)
-            elif effect.get("kind") == "coin_prevent_self_damage_next_turn":
-                heads = self._attack_coin_heads(me, 1) >= 1 and me.active is not None
-                if atk.name.lower() == "dig":
-                    self._bump("dig")
-                    self._bump(f"dig_{who}")
+                if effect.get("kind") == "status":
+                    if effect.get("status") == "paralyzed" and any(
+                        e.get("kind") == "paralyze_if_extra_energy" for e in atk.effects
+                    ):
+                        continue
+                    need = effect.get("if_opponent_prizes")
+                    if need is not None and len(foe.prizes) != int(need):
+                        continue
+                    if effect.get("coin") and self.rng.random() < 0.5:
+                        self._bump(f"status_fail:{attacker.name}:{defender.name}:{effect['status']}")
+                        continue
+                    if effect.get("target") == "self":
+                        target_mon = me.active
+                        landed = attacker.name
+                    else:
+                        target_mon = foe.active
+                        landed = defender.name
+                    if target_mon is None:
+                        continue
+                    self._apply_status(target_mon, effect["status"])
+                    self._bump(f"status:{attacker.name}:{landed}:{effect['status']}")
+                    self._bump(f"status:{effect['status']}")
+                elif effect.get("kind") == "heal":
+                    me.active.damage = max(0, me.active.damage - int(effect.get("amount") or 0))
+                elif effect.get("kind") == "shuffle_hand_then_draw":
+                    self._shuffle_hand_into_deck(me)
+                    self._draw(me, int(effect.get("amount") or 0))
+                    self._bump("eeeeeeek_shuffle")
+                elif effect.get("kind") == "draw":
+                    self._draw(me, int(effect.get("amount") or 1))
+                elif effect.get("kind") == "draw_until_hand":
+                    target = int(effect.get("count") or 7)
+                    needed = max(0, target - len(me.hand))
+                    if needed > 0:
+                        self._draw(me, needed)
+                        self._bump("grasping_draw")
+                        self._log(f"{attacker.name} drew {needed} cards (hand now {len(me.hand)})")
+                elif effect.get("kind") == "move_own_energy_to_bench":
+                    self._move_own_energy_to_bench(me)
+                elif effect.get("kind") == "attach_basic_energy_to_bench":
+                    self._attach_basic_energy_from_deck_to_bench(me, int(effect.get("count") or 0))
+                elif effect.get("kind") == "call_family":
+                    self._call_family(
+                        me,
+                        who,
+                        count=int(effect.get("count") or 1),
+                        name=effect.get("name"),
+                        pokemon_type=effect.get("pokemon_type"),
+                    )
+                elif effect.get("kind") == "playground":
+                    self._playground(me, foe, who, user_first=bool(effect.get("user_first", True)))
+                elif effect.get("kind") == "topdeck_lost_zone" and effect.get("whose") == "opponent":
+                    self._topdeck_lost_zone(foe, me)
+                elif effect.get("kind") == "move_opponent_energy":
+                    self._move_opponent_energy(foe)
+                elif effect.get("kind") == "search_item":
+                    prefer = ["Ultra Ball", "Poké Ball", "Poke Ball", "Energy Search", "Energy Switch", "Trekking Shoes"]
+                    self._search_items(me, count=int(effect.get("count") or 2), prefer_names=prefer)
+                elif effect.get("kind") == "swallow_energy":
+                    look = int(effect.get("look") or 0)
+                    if look > 0:
+                        self._swallow_energy(me, look)
+                elif effect.get("kind") == "bench_damage_counters":
+                    self._bench_damage_counters(foe, int(effect.get("counters") or 1))
+                elif effect.get("kind") == "active_damage_counters":
+                    self._active_damage_counters(foe, int(effect.get("counters") or 0))
+                elif effect.get("kind") == "lock_items":
+                    foe.pending_item_lock = True
+                    self._bump("itchy_pollen_lock")
+                    self._bump(f"itchy_pollen_lock_{who}")
+                    self._log(f"{attacker.name} locks Item cards next turn")
+                elif effect.get("kind") == "no_retreat_next_turn" and foe.active:
+                    foe.active.retreat_locked = True
+                    self._bump("retreat_lock")
+                    self._log(f"{attacker.name} prevents retreat next turn")
+                elif effect.get("kind") == "damage_one_pokemon":
+                    self._damage_one_pokemon(
+                        me,
+                        foe,
+                        int(effect.get("amount") or 0),
+                        bench_only=bool(effect.get("bench_only")),
+                        finisher=atk.name == "Crackling Shot",
+                    )
+                elif effect.get("kind") == "discard_typed_energy_damage_per_card":
+                    self._electro_rain(me, foe, me.active, effect)
+                elif effect.get("kind") == "damage_each_with_counters":
+                    self._damage_each_with_counters(me, foe, effect)
+                elif effect.get("kind") == "damage_n_opponent_pokemon":
+                    self._damage_n_opponent_pokemon(me, foe, effect)
+                elif effect.get("kind") == "paralyze_if_extra_energy":
+                    self._paralyze_if_extra_energy(me, foe, me.active, atk, effect)
+                elif effect.get("kind") == "discard_all_typed_energy":
+                    self._discard_typed_energy(me, me.active, str(effect.get("energy_type") or ""))
+                elif effect.get("kind") == "discard_all_energy":
+                    self._discard_all_energy(me, me.active)
+                elif effect.get("kind") == "discard_top_attach_energy":
+                    self._discard_top_attach_energy(me, me.active, int(effect.get("count") or 0))
+                elif effect.get("kind") == "transfer_charge":
+                    self._transfer_charge(me, count=int(effect.get("count") or 2))
+                elif effect.get("kind") == "attach_typed_energy_from_discard":
+                    self._attach_typed_energy_from_discard(
+                        me,
+                        str(effect.get("energy_type") or "Fighting"),
+                        int(effect.get("count") or 3),
+                        bench_only=bool(effect.get("bench_only", True)),
+                    )
+                elif effect.get("kind") == "mill_opponent":
+                    count = int(effect.get("count") or 0)
+                    if count > 0:
+                        self._mill_opponent(me, foe, count)
+                elif effect.get("kind") == "devolve_benched":
+                    self._time_distortion(me, who)
+                elif effect.get("kind") == "coin_mill_opponent":
+                    flips = int(effect.get("flips") or 0)
+                    per = int(effect.get("per") or 0)
+                    heads = self._attack_coin_heads(me, flips)
+                    total = heads * per
+                    if total > 0:
+                        self._mill_opponent(me, foe, total)
+                elif effect.get("kind") == "coin_prevent_self_damage_next_turn":
+                    heads = self._attack_coin_heads(me, 1) >= 1 and me.active is not None
+                    if atk.name.lower() == "dig":
+                        self._bump("dig")
+                        self._bump(f"dig_{who}")
+                        if heads:
+                            self._bump("dig_heads")
+                            self._bump(f"dig_heads_{who}")
+                    elif heads:
+                        self._bump("twisting_strike")
                     if heads:
-                        self._bump("dig_heads")
-                        self._bump(f"dig_heads_{who}")
-                elif heads:
-                    self._bump("twisting_strike")
-                if heads:
-                    me.active.prevent_attack_damage = True
-                    self._log(f"{attacker.name} prevents damage and effects of attacks next turn")
-            elif effect.get("kind") == "move_all_energy_to_bench":
-                self._move_all_energy_to_bench(me)
-            elif effect.get("kind") == "recoil":
-                me.active.damage += int(effect.get("amount") or 0)
-                self._log(f"{attacker.name} takes {int(effect.get('amount') or 0)} recoil")
-            elif effect.get("kind") == "energy_attack_lock":
-                foe_who = "b" if who == "a" else "a"
-                self.energy_attack_lock[foe_who] = int(effect.get("max_energy") or 2)
-                self._bump("frigid_fangs_lock")
-                self._log(f"{attacker.name} locks Pokémon with {self.energy_attack_lock[foe_who]} or less Energy")
-            elif effect.get("kind") == "recycle_trainer_from_discard":
-                if effect.get("coin") and self.rng.random() < 0.5:
-                    self._bump("take_back_tails")
-                    continue
-                self._recycle_trainer_from_discard(me)
-            elif effect.get("kind") == "disable_attack":
-                self._disable_attack(foe, attacker.name)
-            elif effect.get("kind") == "disable_self_attack_next_turn":
-                me.active.disabled_self_pending = atk.name
-                self._bump("disable_self_attack")
-            elif effect.get("kind") == "prevent_basic_damage":
-                me.active.prevent_basic_damage = True
-                self._bump("tailspin_away")
-                self._log(f"{attacker.name} prevents damage from Basic Pokémon next turn")
-            elif effect.get("kind") == "reduce_damage_next_turn":
-                me.active.reduce_damage_next_turn = int(effect.get("amount") or 0)
-                self._bump("storm_barrier")
-                self._log(
-                    f"{attacker.name} takes {me.active.reduce_damage_next_turn} less damage from attacks next turn"
-                )
-            elif effect.get("kind") == "set_defender_weakness":
-                if foe.active:
-                    wtype = str(effect.get("weakness") or "Colorless")
-                    printed = foe.card(foe.active.card_i).weaknesses or []
-                    value = (printed[0].get("value") if printed else "×2") or "×2"
-                    foe.active.weakness_override = {"type": wtype, "value": value}
-                    foe.active.weakness_override_expires = (self.turn + 2, who)
-                    self._bump("now_youre_in_my_power")
-                    self._log(f"{attacker.name} sets {foe.card(foe.active.card_i).name} Weakness to {wtype}")
-            elif effect.get("kind") == "discard_energy":
-                self._discard_attack_energy(me, me.active, int(effect.get("count") or 1))
-            elif effect.get("kind") == "move_psychic_energy":
-                self._move_psychic_energy(me, me.active)
-            elif effect.get("kind") == "switch_with_benched":
-                self._switch_with_benched(me)
-            elif effect.get("kind") == "return_self_to_hand":
-                self._return_active_to_hand(me)
-            elif effect.get("kind") == "may_discard_stadium":
-                if self.stadium_name:
-                    self._bump("discard_stadium")
-                    self._log(f"{attacker.name} discards Stadium {self.stadium_name}")
-                    self._clear_stadium()
-            elif effect.get("kind") == "shuffle_self_into_deck":
-                if len(me.in_play()) >= 2:
-                    self._shuffle_mon_into_deck(me, me.active)
-                    self._bump("aqua_return")
-            elif effect.get("kind") == "recycle_energy_from_discard":
-                self._recycle_energy_from_discard(me, int(effect.get("count") or 2))
-            elif effect.get("kind") == "evolve_from_deck":
-                self._evolve_from_deck(me, foe, who)
-            elif effect.get("kind") == "self_bench_damage":
-                self._self_bench_damage(me, int(effect.get("amount") or 0))
-            elif effect.get("kind") == "move_opp_active_energy_to_bench":
-                self._move_opp_active_energy_to_bench(foe)
-            elif effect.get("kind") == "take_prizes_if_hand":
-                need = int(effect.get("hand") or 0)
-                n = int(effect.get("prizes") or 0)
-                if len(me.hand) == need and n > 0:
-                    got = self._take_prizes(me, n)
-                    self._bump("celebration", got)
-                    self._bump("take_prizes_if_hand", got)
-                    self._log(f"{attacker.name} Celebration takes {got} Prize cards")
-                    if effect.get("shuffle_hand"):
-                        self._shuffle_hand_into_deck(me)
-                    if me.prizes_taken >= self.rules.prize_count or not me.prizes:
-                        self.winner, self.reason = who, "took all prize cards"
-            elif effect.get("kind") == "recycle_items_from_discard":
-                self._recycle_items_from_discard(me, int(effect.get("count") or 0))
+                        me.active.prevent_attack_damage = True
+                        self._log(f"{attacker.name} prevents damage and effects of attacks next turn")
+                elif effect.get("kind") == "move_all_energy_to_bench":
+                    self._move_all_energy_to_bench(me)
+                elif effect.get("kind") == "recoil":
+                    me.active.damage += int(effect.get("amount") or 0)
+                    self._log(f"{attacker.name} takes {int(effect.get('amount') or 0)} recoil")
+                elif effect.get("kind") == "energy_attack_lock":
+                    foe_who = "b" if who == "a" else "a"
+                    self.energy_attack_lock[foe_who] = int(effect.get("max_energy") or 2)
+                    self._bump("frigid_fangs_lock")
+                    self._log(f"{attacker.name} locks Pokémon with {self.energy_attack_lock[foe_who]} or less Energy")
+                elif effect.get("kind") == "recycle_trainer_from_discard":
+                    if effect.get("coin") and self.rng.random() < 0.5:
+                        self._bump("take_back_tails")
+                        continue
+                    self._recycle_trainer_from_discard(me)
+                elif effect.get("kind") == "disable_attack":
+                    self._disable_attack(foe, attacker.name)
+                elif effect.get("kind") == "disable_self_attack_next_turn":
+                    me.active.disabled_self_pending = atk.name
+                    self._bump("disable_self_attack")
+                elif effect.get("kind") == "prevent_basic_damage":
+                    me.active.prevent_basic_damage = True
+                    self._bump("tailspin_away")
+                    self._log(f"{attacker.name} prevents damage from Basic Pokémon next turn")
+                elif effect.get("kind") == "reduce_damage_next_turn":
+                    me.active.reduce_damage_next_turn = int(effect.get("amount") or 0)
+                    self._bump("storm_barrier")
+                    self._log(
+                        f"{attacker.name} takes {me.active.reduce_damage_next_turn} less damage from attacks next turn"
+                    )
+                elif effect.get("kind") == "set_defender_weakness":
+                    if foe.active:
+                        wtype = str(effect.get("weakness") or "Colorless")
+                        printed = foe.card(foe.active.card_i).weaknesses or []
+                        value = (printed[0].get("value") if printed else "×2") or "×2"
+                        foe.active.weakness_override = {"type": wtype, "value": value}
+                        foe.active.weakness_override_expires = (self.turn + 2, who)
+                        self._bump("now_youre_in_my_power")
+                        self._log(f"{attacker.name} sets {foe.card(foe.active.card_i).name} Weakness to {wtype}")
+                elif effect.get("kind") == "discard_energy":
+                    self._discard_attack_energy(me, me.active, int(effect.get("count") or 1))
+                elif effect.get("kind") == "move_psychic_energy":
+                    self._move_psychic_energy(me, me.active)
+                elif effect.get("kind") == "switch_with_benched":
+                    self._switch_with_benched(me)
+                elif effect.get("kind") == "return_self_to_hand":
+                    self._return_active_to_hand(me)
+                elif effect.get("kind") == "may_discard_stadium":
+                    if self.stadium_name:
+                        self._bump("discard_stadium")
+                        stadium_frame = len(self.frames)
+                        self._log(f"{attacker.name} discards Stadium {self.stadium_name}")
+                        self._clear_stadium()
+                        if self.trace_on and stadium_frame < len(self.frames):
+                            frame = self.frames[stadium_frame]
+                            frame.update(
+                                self._frame_snapshot(
+                                    str(frame.get("log") or ""),
+                                    int(frame.get("log_index", -1)),
+                                )
+                            )
+                elif effect.get("kind") == "shuffle_self_into_deck":
+                    if len(me.in_play()) >= 2:
+                        self._shuffle_mon_into_deck(me, me.active)
+                        self._bump("aqua_return")
+                elif effect.get("kind") == "recycle_energy_from_discard":
+                    self._recycle_energy_from_discard(me, int(effect.get("count") or 2))
+                elif effect.get("kind") == "evolve_from_deck":
+                    self._evolve_from_deck(me, foe, who)
+                elif effect.get("kind") == "self_bench_damage":
+                    self._self_bench_damage(me, int(effect.get("amount") or 0))
+                elif effect.get("kind") == "move_opp_active_energy_to_bench":
+                    self._move_opp_active_energy_to_bench(foe)
+                elif effect.get("kind") == "take_prizes_if_hand":
+                    need = int(effect.get("hand") or 0)
+                    n = int(effect.get("prizes") or 0)
+                    if len(me.hand) == need and n > 0:
+                        got = self._take_prizes(me, n)
+                        self._bump("celebration", got)
+                        self._bump("take_prizes_if_hand", got)
+                        self._log(f"{attacker.name} Celebration takes {got} Prize cards")
+                        if effect.get("shuffle_hand"):
+                            self._shuffle_hand_into_deck(me)
+                        if me.prizes_taken >= self.rules.prize_count or not me.prizes:
+                            self.winner, self.reason = who, "took all prize cards"
+                elif effect.get("kind") == "recycle_items_from_discard":
+                    self._recycle_items_from_discard(me, int(effect.get("count") or 0))
+            finally:
+                self._refresh_last_frame()
 
     def _topdeck_lost_zone(self, owner: Player, actor: Player) -> None:
         """Sleepy Lost: the top card of that deck goes to the Lost Zone."""
@@ -8555,18 +8759,19 @@ class Game:
             return
         top = [foe.deck.pop(0) for _ in range(n)]
         rest: list[int] = []
-        discarded = 0
+        discarded: list[int] = []
         for card_i in top:
             card = foe.card(card_i)
             if card.is_item:
                 foe.discard.append(card_i)
-                discarded += 1
+                discarded.append(card_i)
                 self._bump("sisters_item")
-                self._log(f"{me.name} discards {card.name}")
             else:
                 rest.append(card_i)
         foe.deck.extend(rest)
         self.rng.shuffle(foe.deck)
+        for card_i in discarded:
+            self._log(f"{me.name} discards {foe.card(card_i).name}")
         self._bump("miss_fortune_sisters")
         if not discarded:
             self._bump("sisters_miss")
@@ -8678,7 +8883,6 @@ class Game:
             return False
         mon = Pokemon(card_i=card_i, played_turn=self.turn)
         me.bench.append(mon)
-        self._on_benched(me, mon, from_hand=True)
         return True
 
     def _setup_bench_hold(self, player: Player) -> int:
@@ -8700,10 +8904,13 @@ class Game:
 
     def _fill_active(self, me: Player) -> None:
         if me.active is not None or not me.bench:
+            if me.active is not None:
+                self._promote_paint_from = None
             return
         who = "a" if me.name == "A" else "b"
         idx = self._promote_idx(me, who)
         me.active = me.bench.pop(idx)
+        self._paint_promoted_active(me)
 
     def _remove_proxy(self, me: Player, mon: Pokemon) -> bool:
         card = me.card(mon.card_i)
@@ -8716,18 +8923,21 @@ class Game:
         elif not eff.get("may_discard"):
             return False
         attached = self._detach_cards(mon)
-        self._unseat_mon(me, mon)
         if eff.get("tuck_bottom"):
             me.discard.extend(attached)
             me.deck.insert(0, mon.card_i)
             self._bump("proxy_tuck")
-            self._log(f"{me.name} puts {card.name} on the bottom of the deck")
         else:
             me.discard.append(mon.card_i)
             me.discard.extend(attached)
             self._bump("proxy_discard")
+        self._unseat_mon(me, mon)
+        if eff.get("tuck_bottom"):
+            self._log(f"{me.name} puts {card.name} on the bottom of the deck")
+        else:
             self._log(f"{me.name} discards {card.name}")
         self._fill_active(me)
+        self._refresh_last_frame()
         return True
 
     def _bench_proxy_idx(self, me: Player) -> int | None:
@@ -9646,19 +9856,22 @@ class Game:
         chosen_list = [i for i in (chosen or []) if i in attachable]
         attached = 0
         chosen_set = set(chosen_list)
+        swallowed: list[int] = []
         for card_i in attachable:
             if card_i in chosen_set:
                 me.active.energy.append(card_i)
                 attached += 1
+                swallowed.append(card_i)
                 card = me.card(card_i)
                 if card.is_pokemon:
                     self._bump("pokemon_as_energy")
                 self._bump("swallow_energy")
-                self._log(f"{me.name} swallows {card.name} onto {me.card(me.active.card_i).name}")
             else:
                 rest.append(card_i)
         me.deck.extend(rest)
         self.rng.shuffle(me.deck)
+        for card_i in swallowed:
+            self._log(f"{me.name} swallows {me.card(card_i).name} onto {me.card(me.active.card_i).name}")
         self._bump(f"decision:{LOOK_THEN_ATTACH}")
         self._log(f"{me.name} {LOOK_THEN_ATTACH} attached {attached} of {len(attachable)} (looked at {taken})")
         if attached:
@@ -10235,7 +10448,13 @@ class Game:
                     self._bump("bench_damage", dmg)
                     self._bump(f"snipe_ko_bench_{who}")
                 where = "Active" if target is foe.active else "Bench"
-                self._log(f"Snipe Knocks Out {where} {foe.card(target.card_i).name} for {dmg}")
+                knocked_out = self._max_hp(foe, target) <= target.damage
+                if knocked_out:
+                    self._log(f"Snipe Knocks Out {where} {foe.card(target.card_i).name} for {dmg}")
+                    if self.trace_on and self.frames:
+                        self._snipe_watch_from = len(self.frames) - 1
+                else:
+                    self._log(f"Snipe hits {where} {foe.card(target.card_i).name} for {dmg}")
                 return
         attacker = me.card(me.active.card_i) if me.active else None
         active_hp = self._max_hp(foe, foe.active) - foe.active.damage
@@ -10778,18 +10997,21 @@ class Game:
         knocked = []
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             knocked.append(("active", victim_owner.active))
-        still_bench = []
         for mon in victim_owner.bench:
             if self._max_hp(victim_owner, mon) <= mon.damage:
                 knocked.append(("bench", mon))
-            else:
-                still_bench.append(mon)
-        victim_owner.bench = still_bench
         if not knocked:
             return False
+        frame_start = len(self.frames)
+        snipe_frame = self._snipe_watch_from
+        self._snipe_watch_from = None
+        if self.trace_on:
+            self._promote_paint_from = frame_start
         won = False
         slayer_who = "a" if slayer.name == "A" else "b"
         for where, mon in knocked:
+            if where == "bench" and mon in victim_owner.bench:
+                victim_owner.bench.remove(mon)
             card = victim_owner.card(mon.card_i)
             name = card.name
             if victim_who == "a" and (card.hp or 0) == 30:
@@ -10801,10 +11023,10 @@ class Game:
             n = max(0, n - cut)
             if stadium_cut:
                 self._bump("market_prize_cut", stadium_cut)
+            self._discard_mon(victim_owner, mon)
             if mill_n:
                 self._mill_opponent(victim_owner, slayer, mill_n)
                 self._bump("shovel_mill")
-            self._discard_mon(victim_owner, mon)
             self._take_prizes(slayer, n)
             self._bump(f"ko:{name}")
             if n == 0:
@@ -10819,18 +11041,31 @@ class Game:
                 victim_owner.ko_since_opp_turn = True
             if slayer.prizes_taken >= self.rules.prize_count or not slayer.prizes:
                 won = True
-        self._enforce_tera_bench(victim_owner)
+        discard_start = len(self.frames)
+        discarded = self._enforce_tera_bench(victim_owner)
+        self._drop_bench_from_frames(frame_start, discard_start, victim_who, discarded)
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             victim_owner.active = None
         if won:
             self.winner, self.reason = slayer_who, "took all prize cards"
+            self._promote_paint_from = None
+            if snipe_frame is not None:
+                self._refresh_frame(snipe_frame)
             return True
         if victim_owner.active is None:
             if not victim_owner.bench:
                 self.winner, self.reason = slayer_who, "opponent has no Pokémon in play"
+                self._promote_paint_from = None
+                if snipe_frame is not None:
+                    self._refresh_frame(snipe_frame)
                 return True
             idx = self._promote_idx(victim_owner, victim_who)
             victim_owner.active = victim_owner.bench.pop(idx)
+            self._paint_promoted_active(victim_owner)
+        else:
+            self._promote_paint_from = None
+        if snipe_frame is not None:
+            self._refresh_frame(snipe_frame)
         return False
 
     def _ko_tool_mods(self, owner: Player, mon: Pokemon) -> tuple[int, int]:
@@ -11094,7 +11329,13 @@ class Game:
             for card_i in self._detach_cards(mon):
                 self._put_discarded(player, card_i)
             self._bump("rescue_scarf")
+            mon.underneath.clear()
+            if player.active is mon:
+                player.active = None
+            elif mon in player.bench:
+                player.bench.remove(mon)
             self._log(f"{player.card(top).name} returns to {player.name}'s hand")
+            return
         elif any(eff.get("kind") == "ko_to_lost_zone" for eff in (self.stadium_effects or [])):
             player.lost_zone.extend(stack)
             player.discard.extend(self._detach_cards(mon))
@@ -13382,16 +13623,18 @@ class Game:
             name = me.card(card_i).name.lower()
             return prefer.index(name) if name in prefer else 40
 
+        pick = None
         if cands:
             pick = min(cands, key=rank)
             me.hand.append(pick)
             seen = [i for i in seen if i != pick]
             self._bump("look_top_take")
-            self._log(f"{me.name} looks and takes {me.card(pick).name}")
         else:
             self._bump("look_top_miss")
         me.deck.extend(seen)
         self.rng.shuffle(me.deck)
+        if pick is not None:
+            self._log(f"{me.name} looks and takes {me.card(pick).name}")
 
     def _coin_gust(self, me: Player, foe: Player) -> None:
         if self.rng.random() < 0.5:
@@ -13691,15 +13934,15 @@ class Game:
         if mon.tool is not None:
             me.hand.append(mon.tool)
         self._bump("acerola")
-        self._log(f"{me.name} Acerola picks up {me.card(mon.card_i).name}")
         mon.energy = []
         mon.tool = None
         mon.damage = 0
-        if mon is me.active:
+        was_active = mon is me.active
+        self._unseat_mon(me, mon)
+        if was_active and me.bench:
             me.active = me.bench.pop(0)
-        elif mon in me.bench:
-            me.bench.remove(mon)
-        self._enforce_tera_bench(me)
+            self._paint_promoted_active(me)
+        self._log(f"{me.name} Acerola picks up {me.card(mon.card_i).name}")
 
     def _prankish_pick(self, foe: Player) -> int | None:
         if not foe.active or not foe.active.energy:
@@ -15820,10 +16063,11 @@ class Game:
         for card_i in take:
             me.hand.append(card_i)
             self._bump(f"tutor:{me.card(card_i).name}:drayton")
-            self._log(f"{me.name} Drayton finds {me.card(card_i).name}")
         leftover = [i for i in seen if i not in take]
         me.deck.extend(leftover)
         self.rng.shuffle(me.deck)
+        for card_i in take:
+            self._log(f"{me.name} Drayton finds {me.card(card_i).name}")
         self._bump("drayton")
 
     def _iris_discard_choice(self, me: Player, who: str) -> int | None:
@@ -16084,16 +16328,18 @@ class Game:
             me.discard.extend(attached)
             me.discard.extend(underneath)
             was_active = me.active is mon
-            self._unseat_mon(me, mon)
             host.tool = mon.card_i
+            self._unseat_mon(me, mon)
             self._bump("vessel")
             self._log(f"{me.name} attaches {card.name} to {me.card(host.card_i).name} as a Pokémon Tool")
             if was_active and me.active is None and me.bench:
                 if self.strats[who].name == "doll":
                     idx = self._promote_idx(me, who)
                     me.active = me.bench.pop(idx)
+                    self._paint_promoted_active(me)
                 else:
                     self._promote_if_empty(me)
+            self._refresh_last_frame()
 
     def _vessel_host(self, me: Player, who: str, shed: Pokemon) -> Pokemon | None:
         if self.strats[who].name == "doll":
@@ -18986,6 +19232,7 @@ class Game:
         self._unseat_mon(me, target)
         if me.active is None and self.strats[who].name == "kecleon" and me.bench:
             me.active = me.bench.pop(self._kecleon_net_promote_idx(me))
+            self._paint_promoted_active(me)
         else:
             self._promote_if_empty(me)
         self._bump("scoop_net")
@@ -19342,6 +19589,7 @@ class Game:
             target.energy.append(fuel)
         self._lost_zone_pokemon(me, mon)
         self._bump("dance_of_the_ancients")
+        self._log(f"{me.card(mon.card_i).name} Dance of the Ancients")
         return True
 
     def _discard_dragon_attacks(self, me: Player):
@@ -20060,11 +20308,13 @@ class Game:
         if me.active is None:
             me.hand.remove(host)
             me.active = Pokemon(card_i=host, played_turn=self.turn)
+            self._log(f"{me.name} promotes {me.card(host).name}")
             return True
         if len(me.bench) >= self._bench_limit(me):
             return False
         me.hand.remove(host)
         me.bench.append(Pokemon(card_i=host, played_turn=self.turn))
+        self._log(f"{me.name} benches {me.card(host).name}")
         self._on_benched(me, me.bench[-1], from_hand=True)
         return True
 
@@ -20233,7 +20483,14 @@ class Game:
             if bounce is not None and len(me.in_play()) >= 2:
                 name = me.card(bounce.card_i).name.lower()
                 event = "big_jump" if name == "lopunny" else "leave_it_to_the_wind" if name == "jumpluff" else "return_self_to_hand"
+                bounce_name = me.card(bounce.card_i).name
                 if self._return_mon_to_hand(me, bounce, event=event):
+                    if event == "big_jump":
+                        self._log(f"{bounce_name} Big Jump")
+                    elif event == "leave_it_to_the_wind":
+                        self._log(f"{bounce_name} Leave It to the Wind")
+                    else:
+                        self._log(f"{me.name} returns {bounce_name} to hand")
                     self._replay_host(me, who)
                     self._evolve(me, foe, who)
                     continue
@@ -21367,6 +21624,10 @@ class Game:
                 return False
             self._bump("proxy_play")
             self._bump(f"saw_play:{card.name}")
+            self._log(f"{me.name} plays {card.name}")
+            benched = next((mon for mon in me.bench if mon.card_i == card_i), None)
+            if benched is not None:
+                self._on_benched(me, benched, from_hand=True)
             return True
         if self._is_tool_card(card):
             if not self._attach_tool(me, who, card_i):

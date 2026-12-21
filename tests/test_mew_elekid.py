@@ -11,7 +11,7 @@ from __future__ import annotations
 
 from random import Random
 
-from app.engine.game import Game, Pokemon
+from app.engine.game import ST_ASLEEP, Game, Pokemon
 from app.engine.models import standard_60_rules
 from app.engine.strategies import StrategySpec
 from app.seed_data import build_fallback_deck
@@ -20,7 +20,7 @@ POOL = ["Mew ex", "Igglybuff", "Cleffa", "Mime Jr.", "Manaphy", "Elekid", "Budew
     "Boss's Orders",
     "Counter Catcher",
 ] * 2
-FOE_POOL = POOL + ["Iron Thorns ex"]
+FOE_POOL = POOL + ["Iron Thorns ex", "Survival Brace", "Pichu"]
 
 
 def _game(strategy: str = "mew_baby", mine: list[str] | None = None) -> Game:
@@ -183,10 +183,55 @@ def test_mew_ex_copies_the_extreme_knock_out_and_elekid_stays_benched():
     atk = game._choose_attack(me, foe, game.strats["a"])
     assert atk.name == "Crackling Shot"
     me.prizes = [me.deck.pop() for _ in range(6)]
+    game.trace_on = True
+    game.frames.clear()
     game._attack(me, foe, "a")
     assert game._check_ko(foe, me, "b") is False
     assert me.prizes_taken == 2
     assert [_name(foe, m) for m in foe.in_play()] == ["Mime Jr.", "Igglybuff"]
+    snipe = next(frame for frame in game.frames if "Snipe Knocks Out" in frame["log"])
+    assert all(mon["name"] != "Mew ex" for mon in snipe["b"]["bench"])
+    assert snipe["b"]["discard_top"]["name"] == "Mew ex"
+    assert snipe["a"]["prizes_taken"] == 2
+
+
+def test_watch_snipe_frame_stays_put_when_survival_brace_stops_the_knock_out():
+    game, me, foe = _board(("Mew ex", 0), [("Igglybuff", 0)])
+    foe.bench[0].tool = _take(foe, "Survival Brace")
+    me.prizes_taken = 5
+    me.prizes = [me.deck.pop() for _ in range(6)]
+    game.trace_on = True
+    game.frames.clear()
+    game._attack(me, foe, "a")
+    assert game._check_ko(foe, me, "b") is False
+    assert _name(foe, foe.bench[0]) == "Igglybuff"
+    assert game._max_hp(foe, foe.bench[0]) - foe.bench[0].damage == 10
+    hit = next(frame for frame in game.frames if "Snipe hits" in frame["log"])
+    assert any(mon["name"] == "Igglybuff" for mon in hit["b"]["bench"])
+    foe.active.damage = game._max_hp(foe, foe.active)
+    assert game._check_ko(foe, me, "b") is True
+    hit_after = next(frame for frame in game.frames if frame["log"] == hit["log"])
+    assert any(mon["name"] == "Igglybuff" for mon in hit_after["b"]["bench"])
+    assert hit_after["b"]["active"]["name"] == "Mew ex"
+
+
+def test_watch_snipe_frame_stays_put_when_sweet_sleeping_face_stops_the_knock_out():
+    game, me, foe = _board(("Pichu", 0), [("Mew ex", 0)])
+    foe.active.status = ST_ASLEEP
+    me.prizes_taken = 5
+    me.prizes = [me.deck.pop() for _ in range(6)]
+    game.trace_on = True
+    game.frames.clear()
+    game._attack(me, foe, "a")
+    assert game._check_ko(foe, me, "b") is False
+    assert _name(foe, foe.active) == "Pichu"
+    assert foe.active.damage == 0
+    hit = next(frame for frame in game.frames if "Snipe hits" in frame["log"])
+    assert hit["b"]["active"]["name"] == "Pichu"
+    foe.bench[0].damage = game._max_hp(foe, foe.bench[0])
+    assert game._check_ko(foe, me, "b") is True
+    hit_after = next(frame for frame in game.frames if frame["log"] == hit["log"])
+    assert hit_after["b"]["active"]["name"] == "Pichu"
 
 
 def test_a_one_prize_bench_knock_out_does_not_use_crackling_shot():
