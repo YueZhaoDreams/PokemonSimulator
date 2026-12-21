@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-59"' in html
-    assert 'src="/static/app.js?v=pad-59"' in html
+    assert 'href="/static/styles.css?v=pad-60"' in html
+    assert 'src="/static/app.js?v=pad-60"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -374,17 +374,28 @@ def test_app_js_keeps_simulator_contracts():
     saved_view = js[js.index("function savedStrategyView") : js.index("function libraryStrategyView")]
     assert "preferences" in saved_view
     assert "cmb_saved_keep" in saved_view
+    library_view = js[js.index("function libraryStrategyView") : js.index("function guestPlanView")]
+    assert "spec.protect" in library_view
+    assert "spec.search_aces" in library_view
     selected = js[js.index("function selectedDeckStrategy") : js.index("function deckCardByName")]
-    assert "savedStrategyView" in selected
-    assert "libraryStrategyView" in selected
+    assert "guestPlanView" in selected
     assert "isLibraryPlanId" in selected
-    assert 'startsWith("user:")' in selected
+    guest = js[js.index("function guestPlanView") : js.index("function ensureFightStratOption")]
+    assert 'startsWith("user:")' in guest
+    assert "savedStrategyView" in guest
+    assert "libraryStrategyView" in guest
+    set_plan = js[js.index("function selectedSetStrategy") : js.index("function planSaveHtml")]
+    assert "guestPlanView" in set_plan
+    swap = js[js.index("function swapFightSides") : js.index("function recalledFight")]
+    assert "ensureFightStratOption" in swap
     match = js[js.index("function matchDeckPlan") : js.index("function recordPlan")]
     assert "isLibraryPlanId" in match
     fill = js[js.index("function fillFight") : js.index("function renderEditor")]
-    assert 'String(keepStrat).startsWith("user:")' in fill
-    assert 'row.source === "user"' in fill
-    assert 'row.source === "library"' in fill
+    assert "ensureFightStratOption" in fill
+    helper = js[js.index("function ensureFightStratOption") : js.index("function isLibraryPlanId")]
+    assert 'startsWith("user:")' in helper
+    assert 'row.source === "user"' in helper
+    assert 'row.source === "library"' in helper
     rematch_lib = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
     assert "libraryStrategyView" in rematch_lib
     assert "isLibraryPlanId" in rematch_lib

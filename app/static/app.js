@@ -1126,6 +1126,22 @@ function libraryStrategyView(row, deck) {
       const value = Number(spec[id]);
       return Number.isFinite(value) ? [{ id, label, value }] : [];
     });
+  const names = new Set((deck?.cards || []).map((card) => card?.name).filter(Boolean));
+  const comboFrom = (id, title, cards, preference) => {
+    const wanted = (cards || []).filter(Boolean);
+    if (!wanted.length) return null;
+    const present = wanted.filter((name) => names.has(name));
+    const missing = wanted.filter((name) => !names.has(name));
+    if (!present.length && !missing.length) return null;
+    return { id, title, cards: present, missing, preference };
+  };
+  const combos = Array.isArray(row.combos) && row.combos.length
+    ? row.combos
+    : [
+      comboFrom(`cmb_keep_${row.name || row.id}`, "Keep", spec.protect, "Do not spend these as Energy or as cheap prizes."),
+      comboFrom(`cmb_search_${row.name || row.id}`, "Search", spec.search_aces, "Search prefers these cards."),
+      comboFrom(`cmb_closers_${row.name || row.id}`, "Closers", spec.closers, "This plan's closers."),
+    ].filter(Boolean);
   return {
     ...row,
     id: row.id || row.name,
@@ -1134,9 +1150,39 @@ function libraryStrategyView(row, deck) {
     spec,
     description: row.description || spec.description || "",
     preferences,
-    combos: Array.isArray(row.combos) ? row.combos : [],
+    combos,
     deck_id: deck?.id || row.deck_id || null,
   };
+}
+
+function guestPlanView(strategyId, deck) {
+  if (!strategyId) return null;
+  if (String(strategyId).startsWith("user:")) {
+    return savedStrategyView((state.strategies || []).find((row) => row.id === strategyId && row.source === "user"), deck);
+  }
+  return libraryStrategyView(
+    (state.strategies || []).find((row) => row.source === "library" && (row.id === strategyId || row.name === strategyId)),
+    deck,
+  );
+}
+
+function ensureFightStratOption(sel, strategyId) {
+  if (!sel || !strategyId || [...sel.options].some((o) => o.value === strategyId)) return;
+  if (String(strategyId).startsWith("user:")) {
+    const saved = (state.strategies || []).find((row) => row.id === strategyId && row.source === "user");
+    if (!saved) return;
+    const opt = document.createElement("option");
+    opt.value = saved.id;
+    opt.textContent = `${saved.name} (saved)`;
+    sel.appendChild(opt);
+    return;
+  }
+  const lib = (state.strategies || []).find((row) => row.source === "library" && (row.id === strategyId || row.name === strategyId));
+  if (!lib) return;
+  const opt = document.createElement("option");
+  opt.value = lib.id || lib.name;
+  opt.textContent = lib.name || strategyId;
+  sel.appendChild(opt);
 }
 
 function isLibraryPlanId(planId) {
@@ -1152,12 +1198,7 @@ function selectedDeckStrategy(side) {
   return plays.find((s) => s.id === stratId)
     || plays.find((s) => (s.id || s.name) === stratId && s.source !== "user")
     || (!isLibraryPlanId(stratId) ? plays.find((s) => s.name === stratId) : null)
-    || (String(stratId || "").startsWith("user:")
-      ? savedStrategyView((state.strategies || []).find((row) => row.id === stratId && row.source === "user"), deck)
-      : libraryStrategyView(
-        (state.strategies || []).find((row) => row.source === "library" && (row.id === stratId || row.name === stratId)),
-        deck,
-      ))
+    || guestPlanView(stratId, deck)
     || plays[0]
     || null;
 }
@@ -1299,7 +1340,10 @@ function paintDeckPlan(side, strategy) {
 function selectedSetStrategy(deck) {
   const plays = deckStrategies(deck);
   const picked = setPlanPick[deck?.id];
-  return plays.find((s) => (s.id || s.name) === picked)
+  return plays.find((s) => s.id === picked)
+    || plays.find((s) => (s.id || s.name) === picked && s.source !== "user")
+    || (!isLibraryPlanId(picked) ? plays.find((s) => s.name === picked) : null)
+    || guestPlanView(picked, deck)
     || plays.find((s) => s.default)
     || plays[0]
     || null;
@@ -1313,7 +1357,8 @@ function planSaveHtml(deck, strategy) {
     return `<label>${esc(pref.label)}<input type="range" min="0" max="100" value="${pct}" data-plan-pref="${esc(pref.id)}" /><em>${pct}</em></label>`;
   }).join("");
   const saveLabel = strategy.source === "user" ? "Update this plan" : "Save as my plan";
-  const defaultBtn = strategy.default
+  const onSet = deckStrategies(deck).some((row) => (row.id || row.name) === (strategy.id || strategy.name));
+  const defaultBtn = strategy.default || !onSet
     ? ""
     : `<button type="button" class="secondary" id="makePlanDefault">Use as Fight default</button>`;
   const deleteBtn = strategy.source === "user"
@@ -1334,8 +1379,9 @@ function planSaveHtml(deck, strategy) {
 }
 
 function setPlanHtml(deck) {
-  const plays = deckStrategies(deck);
+  const plays = deckStrategies(deck).slice();
   const current = selectedSetStrategy(deck);
+  if (current && !plays.some((s) => (s.id || s.name) === (current.id || current.name))) plays.push(current);
   const chips = plays.map((s) => {
     const value = s.id || s.name;
     const base = s.source === "user" ? `${s.name} (saved)` : s.name;
@@ -1483,10 +1529,13 @@ function fightThisSet(deckId, strategyId) {
       fillFight();
     }
   }
-  if (strategyId && $("#stratA") && [...$("#stratA").options].some((o) => o.value === strategyId)) {
-    $("#stratA").value = strategyId;
-    rememberFight();
-    paintArena();
+  if (strategyId && $("#stratA")) {
+    ensureFightStratOption($("#stratA"), strategyId);
+    if ([...$("#stratA").options].some((o) => o.value === strategyId)) {
+      $("#stratA").value = strategyId;
+      rememberFight();
+      paintArena();
+    }
   }
   $("#main")?.scrollTo({ top: 0, behavior: REDUCE ? "auto" : "smooth" });
 }
@@ -1499,6 +1548,8 @@ function swapFightSides() {
   if ($("#deckA") && deckB) $("#deckA").value = deckB;
   if ($("#deckB") && deckA) $("#deckB").value = deckA;
   fillFight();
+  ensureFightStratOption($("#stratA"), stratB);
+  ensureFightStratOption($("#stratB"), stratA);
   if (stratB && $("#stratA") && [...$("#stratA").options].some((o) => o.value === stratB)) $("#stratA").value = stratB;
   if (stratA && $("#stratB") && [...$("#stratB").options].some((o) => o.value === stratA)) $("#stratB").value = stratA;
   rememberFight();
@@ -1642,25 +1693,7 @@ function fillFight() {
       const label = s.default ? `${base} · default` : base;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
-    if (keepStrat && ![...sel.options].some((o) => o.value === keepStrat)) {
-      if (String(keepStrat).startsWith("user:")) {
-        const saved = (state.strategies || []).find((row) => row.id === keepStrat && row.source === "user");
-        if (saved) {
-          const opt = document.createElement("option");
-          opt.value = saved.id;
-          opt.textContent = `${saved.name} (saved)`;
-          sel.appendChild(opt);
-        }
-      } else {
-        const lib = (state.strategies || []).find((row) => row.source === "library" && (row.id === keepStrat || row.name === keepStrat));
-        if (lib) {
-          const opt = document.createElement("option");
-          opt.value = lib.id || lib.name;
-          opt.textContent = lib.name || keepStrat;
-          sel.appendChild(opt);
-        }
-      }
-    }
+    if (keepStrat) ensureFightStratOption(sel, keepStrat);
     pick(sel, keepStrat, deck?.default_strategy_id || plays[0]?.id || plays[0]?.name || null);
   };
   fillSide("a", lastFightDeck.a && lastFightDeck.a === $("#deckA")?.value ? keep.sa : null);
