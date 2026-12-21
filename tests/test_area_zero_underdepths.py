@@ -372,3 +372,22 @@ def test_full_bench_pennies_a_baby_then_plays_the_burst():
     assert me.card(me.active.card_i).name == "Mew ex"
     assert "Penny" in {me.card(i).name for i in me.discard}
     assert "Battle Cage" not in {me.card(i).name for i in me.discard}
+
+
+def test_watch_area_zero_bounce_keeps_an_active_after_the_tera_leaves():
+    game = _game(["Terapagos ex", "Penny"] + ["Igglybuff"] * 8, ["Igglybuff"])
+    owner = game.players["a"]
+    game._set_stadium(fallback_named("Area Zero Underdepths"), owner=owner)
+    iggly = _idxs(owner, "Igglybuff")
+    tera = _idxs(owner, "Terapagos ex")[0]
+    _seat(owner, tera, iggly[:8])
+    game.frames.clear()
+    game._bounce_one(owner, owner.active, "hand", fallback_named("Penny"))
+    discard_frames = [frame for frame in game.frames if "discards benched" in (frame.get("log") or "")]
+    assert discard_frames
+    for frame in discard_frames:
+        assert frame["a"]["active"], frame["log"]
+        assert frame["a"]["active"]["name"] == "Igglybuff"
+    bounce = next(frame for frame in game.frames if "Penny returns Terapagos ex" in frame["log"])
+    assert bounce["a"]["active"]["name"] == "Igglybuff"
+    assert len(owner.bench) == 4

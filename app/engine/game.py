@@ -216,6 +216,7 @@ class Game:
         self._roast_ran: dict[str, int] = {}
         self._roast_mill_this_turn: dict[str, int] = {}
         self._doll_hold_mark: tuple[int, str] | None = None
+        self._promote_paint_from: int | None = None
 
     def _log(self, message: str) -> None:
         if self.trace_on:
@@ -261,6 +262,7 @@ class Game:
             "tool": player.card(mon.tool).name if mon.tool is not None else None,
             "status": self._status_labels(mon.status),
             "underneath": [player.card(i).name for i in mon.underneath],
+            "card_i": mon.card_i,
         }
 
     def _side_view(self, player: Player) -> dict[str, Any]:
@@ -295,12 +297,27 @@ class Game:
         snap = self._frame_snapshot(str(last.get("log") or ""), int(last.get("log_index", -1)))
         last.update(snap)
 
-    def _refresh_frames_since(self, start: int) -> None:
-        if not self.trace_on or not getattr(self, "players", None):
+    def _paint_promoted_active(self, player: Player) -> None:
+        start = self._promote_paint_from
+        self._promote_paint_from = None
+        if not self.trace_on or start is None or player.active is None:
             return
+        who = "a" if player.name == "A" else "b"
+        promoted = self._mon_view(player, player.active)
+        promoted_i = player.active.card_i
         for frame in self.frames[start:]:
-            snap = self._frame_snapshot(str(frame.get("log") or ""), int(frame.get("log_index", -1)))
-            frame.update(snap)
+            side = frame.get(who)
+            if not isinstance(side, dict) or side.get("active"):
+                continue
+            side["active"] = dict(promoted) if promoted else None
+            kept = []
+            removed = False
+            for mon in side.get("bench") or []:
+                if not removed and mon and mon.get("card_i") == promoted_i:
+                    removed = True
+                    continue
+                kept.append(mon)
+            side["bench"] = kept
 
     def _record_frame(self, message: str, log_index: int = -1) -> None:
         if not self.trace_on or not getattr(self, "players", None):
@@ -3425,6 +3442,7 @@ class Game:
         elif self.strats[who].name in {"mew_baby", "baby"}:
             idx = self._mew_bounce_promote_idx(me)
         me.active = me.bench.pop(idx)
+        self._paint_promoted_active(me)
 
     def _commit_trainer(self, me: Player, foe: Player, who: str, card_i: int) -> bool:
         if card_i not in me.hand:
@@ -5872,15 +5890,21 @@ class Game:
         return pile
 
     def _unseat_mon(self, me: Player, mon: Pokemon) -> None:
+        clearing_active = me.active is mon
         if me.active is mon:
             me.active = None
         elif mon in me.bench:
             me.bench.remove(mon)
+        if clearing_active and self.trace_on:
+            self._promote_paint_from = len(self.frames)
         self._enforce_tera_bench(me)
 
     def _promote_if_empty(self, me: Player) -> None:
         if me.active is None and me.bench:
             me.active = me.bench.pop(0)
+            self._paint_promoted_active(me)
+        elif me.active is None:
+            self._promote_paint_from = None
 
     def _shuffle_mon_into_deck(self, me: Player, mon: Pokemon) -> None:
         pile = self._pokemon_stack(mon) + self._detach_cards(mon)
@@ -8817,10 +8841,13 @@ class Game:
 
     def _fill_active(self, me: Player) -> None:
         if me.active is not None or not me.bench:
+            if me.active is not None:
+                self._promote_paint_from = None
             return
         who = "a" if me.name == "A" else "b"
         idx = self._promote_idx(me, who)
         me.active = me.bench.pop(idx)
+        self._paint_promoted_active(me)
 
     def _remove_proxy(self, me: Player, mon: Pokemon) -> bool:
         card = me.card(mon.card_i)
@@ -10896,19 +10923,19 @@ class Game:
         knocked = []
         if victim_owner.active and self._max_hp(victim_owner, victim_owner.active) <= victim_owner.active.damage:
             knocked.append(("active", victim_owner.active))
-        still_bench = []
         for mon in victim_owner.bench:
             if self._max_hp(victim_owner, mon) <= mon.damage:
                 knocked.append(("bench", mon))
-            else:
-                still_bench.append(mon)
-        victim_owner.bench = still_bench
         if not knocked:
             return False
         frame_start = len(self.frames)
+        if self.trace_on:
+            self._promote_paint_from = frame_start
         won = False
         slayer_who = "a" if slayer.name == "A" else "b"
         for where, mon in knocked:
+            if where == "bench" and mon in victim_owner.bench:
+                victim_owner.bench.remove(mon)
             card = victim_owner.card(mon.card_i)
             name = card.name
             if victim_who == "a" and (card.hp or 0) == 30:
@@ -10943,16 +10970,18 @@ class Game:
             victim_owner.active = None
         if won:
             self.winner, self.reason = slayer_who, "took all prize cards"
-            self._refresh_frames_since(frame_start)
+            self._promote_paint_from = None
             return True
         if victim_owner.active is None:
             if not victim_owner.bench:
                 self.winner, self.reason = slayer_who, "opponent has no Pokémon in play"
-                self._refresh_frames_since(frame_start)
+                self._promote_paint_from = None
                 return True
             idx = self._promote_idx(victim_owner, victim_who)
             victim_owner.active = victim_owner.bench.pop(idx)
-        self._refresh_frames_since(frame_start)
+            self._paint_promoted_active(victim_owner)
+        else:
+            self._promote_paint_from = None
         return False
 
     def _ko_tool_mods(self, owner: Player, mon: Pokemon) -> tuple[int, int]:
@@ -16214,6 +16243,7 @@ class Game:
                 if self.strats[who].name == "doll":
                     idx = self._promote_idx(me, who)
                     me.active = me.bench.pop(idx)
+                    self._paint_promoted_active(me)
                 else:
                     self._promote_if_empty(me)
             self._refresh_last_frame()
@@ -19109,6 +19139,7 @@ class Game:
         self._unseat_mon(me, target)
         if me.active is None and self.strats[who].name == "kecleon" and me.bench:
             me.active = me.bench.pop(self._kecleon_net_promote_idx(me))
+            self._paint_promoted_active(me)
         else:
             self._promote_if_empty(me)
         self._bump("scoop_net")

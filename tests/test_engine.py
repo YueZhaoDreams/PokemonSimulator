@@ -1,7 +1,7 @@
 from random import Random
 
 from app.engine.effects import can_pay_energy
-from app.engine.game import ST_PARALYZED, ST_POISONED, Game, play_game
+from app.engine.game import ST_PARALYZED, ST_POISONED, Game, Pokemon, play_game
 from app.engine.models import default_family_rules
 from app.engine.montecarlo import run_simulation
 from app.engine.strategies import StrategySpec
@@ -145,3 +145,41 @@ def test_watch_records_checkup_when_poison_changes_the_board():
     checkup = next(frame for frame in game.frames if frame["log"] == "Pokémon Checkup")
     assert checkup["log_index"] == -1
     assert checkup["a"]["active"]["remaining"] == game._max_hp(me, me.active) - me.active.damage
+
+
+def test_watch_keeps_each_knockout_on_its_own_board():
+    a = build_fallback_deck(["Dondozo", "Sobble", "Marill"] + ["Psychic Energy"] * 8 + ["Hop"] * 4)
+    b = build_fallback_deck(["Pikachu", "Electrike"] + ["Lightning Energy"] * 8 + ["Shauna"] * 4)
+    game = Game(
+        a,
+        b,
+        default_family_rules(),
+        StrategySpec.from_dict("balanced"),
+        StrategySpec.from_dict("control"),
+        Random(1),
+        trace=True,
+    )
+    victim = game.players["a"]
+    slayer = game.players["b"]
+    dondozo = next(i for i, card in enumerate(victim.cards) if card.name == "Dondozo")
+    sobble = next(i for i, card in enumerate(victim.cards) if card.name == "Sobble")
+    marill = next(i for i, card in enumerate(victim.cards) if card.name == "Marill")
+    victim.active = Pokemon(card_i=dondozo)
+    victim.bench = [Pokemon(card_i=sobble), Pokemon(card_i=marill)]
+    first = victim.bench[0]
+    second = victim.bench[1]
+    first.damage = game._max_hp(victim, first)
+    second.damage = game._max_hp(victim, second)
+    game.frames.clear()
+    assert game._check_ko(victim, slayer, "a") is False
+    ko_frames = [frame for frame in game.frames if "was Knocked Out" in (frame.get("log") or "")]
+    assert len(ko_frames) == 2
+    first_ko, second_ko = ko_frames
+    first_bench = [mon["card_i"] for mon in first_ko["a"]["bench"] if mon]
+    second_bench = [mon["card_i"] for mon in second_ko["a"]["bench"] if mon]
+    assert second.card_i in first_bench
+    assert second.card_i not in second_bench
+    assert first.card_i not in first_bench
+    assert first_ko["b"]["prizes_taken"] + 1 == second_ko["b"]["prizes_taken"]
+    assert first_ko["a"]["active"]["name"] == "Dondozo"
+    assert second_ko["a"]["active"]["name"] == "Dondozo"
