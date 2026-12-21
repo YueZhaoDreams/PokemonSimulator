@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-52"' in html
-    assert 'src="/static/app.js?v=pad-52"' in html
+    assert 'href="/static/styles.css?v=pad-53"' in html
+    assert 'src="/static/app.js?v=pad-53"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -364,7 +364,10 @@ def test_app_js_keeps_simulator_contracts():
     assert "Fight again" in js
     assert "function rematchFight" in js
     rematch = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
-    assert "That saved plan is no longer on this set." in rematch
+    assert "That saved plan is no longer available." in rematch
+    assert "state.strategies" in rematch
+    assert "This saved overlay is shared across your sets." in js
+    assert "This overlay is shared across your sets." in js
     assert "function matchDeckPlan" in js
     assert "rec.strategy_labels?.[side] || plan?.name || spec.name" in js
     assert "item.deck_a_id && item.deck_b_id" in js

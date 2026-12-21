@@ -18,20 +18,29 @@ ATTEMPT_INPUT_KEYS = (
 )
 
 
-def _strat_name(spec: object) -> str:
+def _strat_name(spec: object, label: object = None) -> str:
+    if label:
+        return str(label)
     if isinstance(spec, str):
+        if spec.startswith("user:"):
+            from app.db import get_user_strategy
+
+            row = get_user_strategy(spec)
+            if row and row.get("name"):
+                return str(row["name"])
         return spec
     if isinstance(spec, dict):
         return str(spec.get("name") or "")
     return ""
 
 
-def human_title(cell: dict, index: int) -> str:
+def human_title(cell: dict, index: int, labels: dict | None = None) -> str:
     if cell.get("title"):
         return str(cell["title"])
     parts: list[str] = []
-    sa = _strat_name(cell.get("strategy_a"))
-    sb = _strat_name(cell.get("strategy_b"))
+    names = labels if isinstance(labels, dict) else {}
+    sa = _strat_name(cell.get("strategy_a"), names.get("a"))
+    sb = _strat_name(cell.get("strategy_b"), names.get("b"))
     if sa and sb:
         parts.append(f"{sa} vs {sb}")
     elif sa or sb:
@@ -191,7 +200,7 @@ def attach_report(exp: dict | None) -> dict | None:
         attempts.append(
             {
                 "id": cell_id,
-                "title": human_title(title_src, index),
+                "title": human_title(title_src, index, row.get("strategy_labels") if isinstance(row.get("strategy_labels"), dict) else None),
                 "input": cell if cell else (row.get("input") if isinstance(row.get("input"), dict) else {}),
                 "win_rate_a": row.get("win_rate_a"),
                 "win_rate_b": row.get("win_rate_b"),

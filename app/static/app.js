@@ -1233,7 +1233,9 @@ function planSaveHtml(deck, strategy) {
     <div class="plan-tools">${defaultBtn}${deleteBtn}</div>
     <details class="plan-save">
       <summary>${esc(saveLabel)}</summary>
-      <p class="tiny">Saved plans stay on this set. Combos still come from the printed list. Saving also makes this the Fight default.</p>
+      <p class="tiny">${strategy.source === "user" && strategy.id && !strategy.deck_id
+        ? "This saved overlay is shared across your sets. Combos still come from the printed list. Saving also makes this the Fight default."
+        : "Saved plans stay on this set. Combos still come from the printed list. Saving also makes this the Fight default."}</p>
       <label for="savePlanName">Name</label>
       <input id="savePlanName" value="${esc(strategy.source === "user" ? strategy.name : `${deck.name} · ${strategy.name}`)}" />
       <div class="pref-edit">${sliders || `<p class="tiny">No preference weights to edit.</p>`}</div>
@@ -1349,7 +1351,11 @@ async function makeSetPlanDefault(deck) {
 async function deleteSetPlan(deck) {
   const current = selectedSetStrategy(deck);
   if (!current || current.source !== "user" || !current.id) return;
-  if (!window.confirm(`Delete ${current.name}? Fight will fall back to the shipped plan.`)) return;
+  const shared = !current.deck_id;
+  const ask = shared
+    ? `Delete ${current.name}? This overlay is shared across your sets. Fight will fall back to the shipped plan.`
+    : `Delete ${current.name}? Fight will fall back to the shipped plan.`;
+  if (!window.confirm(ask)) return;
   try {
     await api(`/api/strategies/${encodeURIComponent(current.id)}`, { method: "DELETE" });
     delete setPlanPick[deck.id];
@@ -4199,13 +4205,23 @@ async function rematchFight(simId) {
       const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
       const deck = (state.decks || []).find((d) => d.id === deckId);
       const recordedId = rec.strategy_ids?.[side];
-      const play = matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
+      let play = matchDeckPlan(deck, recordedId, rec.strategies?.[side]);
+      if (!play && recordedId && String(recordedId).startsWith("user:")) {
+        play = (state.strategies || []).find((row) => row.id === recordedId) || null;
+      }
       if (recordedId && String(recordedId).startsWith("user:") && !play) {
-        toast("That saved plan is no longer on this set.", "bad");
+        toast("That saved plan is no longer available.", "bad");
         return false;
       }
-      if (play && sel && [...sel.options].some((o) => o.value === (play.id || play.name))) {
-        sel.value = play.id || play.name;
+      if (play && sel) {
+        const value = play.id || play.name;
+        if (value && ![...sel.options].some((o) => o.value === value)) {
+          const opt = document.createElement("option");
+          opt.value = value;
+          opt.textContent = play.name || value;
+          sel.appendChild(opt);
+        }
+        if ([...sel.options].some((o) => o.value === value)) sel.value = value;
       }
       return true;
     };

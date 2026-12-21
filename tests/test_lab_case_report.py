@@ -36,6 +36,7 @@ def test_cells_from_attempts_uses_nested_input_and_titles():
     assert cells[1]["id"] == "run-2"
     assert "deck patch" in human_title(cells[1], 1)
     assert "card overlay" in human_title({"id": "x", "card_overlay": {"sv3-1": {}}}, 0)
+    assert human_title({"strategy_a": "user:abc", "strategy_b": "shock"}, 0, {"a": "Kid tweak", "b": "shock"}) == "Kid tweak vs shock"
     assert insights_list({"insights": "Deck A won."}) == ["Deck A won."]
     assert insights_list("Deck A won.") == ["Deck A won."]
 
@@ -174,3 +175,39 @@ def test_attempts_win_over_cells_and_reject_bad_payload(tmp_path, monkeypatch):
         assert bad.status_code == 400
         not_list = client.post("/api/lab/experiments", json={"question": "bad-cells", "cells": {"id": "x"}})
         assert not_list.status_code == 400
+
+
+def test_untitled_lab_run_names_the_saved_plan(tmp_path, monkeypatch):
+    with _client(tmp_path, monkeypatch) as client:
+        client.post("/api/auth/register", json={"email": "kid-untitled-plan@example.com", "password": "play"})
+        cubone = {"name": "Cubone"}
+        deck_a = client.post("/api/decks", json={"name": "Title A", "cards": [cubone]}).json()
+        deck_b = client.post("/api/decks", json={"name": "Title B", "cards": [cubone]}).json()
+        saved = client.post(
+            "/api/strategies",
+            json={"name": "Kid title tweak", "deck_id": deck_b["id"], "spec": {"name": "balanced", "prefer_damage": 0.28}},
+        )
+        assert saved.status_code == 200, saved.text
+        created = client.post(
+            "/api/lab/experiments",
+            json={
+                "question": "untitled saved plan",
+                "games": 2,
+                "seed": 3,
+                "cells": [
+                    {
+                        "id": "saved-run",
+                        "deck_a_id": deck_a["id"],
+                        "deck_b_id": deck_b["id"],
+                        "strategy_a": "balanced",
+                        "strategy_b": saved.json()["id"],
+                    }
+                ],
+            },
+        )
+        assert created.status_code == 200, created.text
+        ran = client.post(f"/api/lab/experiments/{created.json()['id']}/run", json={})
+        assert ran.status_code == 200, ran.text
+        title = ran.json()["attempts"][0]["title"]
+        assert "Kid title tweak" in title
+        assert "user:" not in title
