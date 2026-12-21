@@ -575,6 +575,38 @@ def strategies_for_deck(deck: dict | None, viewer: dict | None = None) -> list[d
     return out
 
 
+def library_strategy_key(value: object) -> str | None:
+    raw = str(value or "").strip()
+    if not raw:
+        return None
+    key = raw.lower().replace(" ", "").replace("_", "-")
+    if key in {"gplus", "g-plus"}:
+        key = "g"
+    if key in STRATEGY_LIBRARY:
+        return key
+    alt = key.replace("-", "_")
+    if alt in STRATEGY_LIBRARY:
+        return alt
+    return None
+
+
+def _deck_strategy_match(value: object, deck: dict | None, viewer: dict | None = None) -> dict | None:
+    raw = str(value or "").strip()
+    if not raw or not deck:
+        return None
+    attached = attach_deck_play(deck, viewer) or {}
+    plays = attached.get("strategies") or []
+    by_id = next((row for row in plays if row.get("id") == raw), None)
+    if by_id:
+        return by_id
+    if library_strategy_key(raw):
+        return None
+    return next(
+        (row for row in plays if row.get("source") == "user" and row.get("name") == raw),
+        None,
+    )
+
+
 def resolve_deck_strategy(value: object, deck: dict | None, viewer: dict | None = None) -> StrategySpec:
     from app.lab.owned import resolve_strategy_spec
 
@@ -583,18 +615,13 @@ def resolve_deck_strategy(value: object, deck: dict | None, viewer: dict | None 
         chosen = (attached or {}).get("default_strategy_id") or default_strategy_id_for(deck)
         return resolve_strategy_spec(chosen, viewer)
     if isinstance(value, str) and not str(value).startswith("user:"):
-        attached = attach_deck_play(deck, viewer) if deck else None
-        match = next(
-            (
-                row
-                for row in (attached or {}).get("strategies") or []
-                if row.get("id") == value or row.get("name") == value
-            ),
-            None,
-        )
+        match = _deck_strategy_match(value, deck, viewer)
         if match:
             chosen = match.get("id") if match.get("source") == "user" else (match.get("name") or match.get("id"))
             return resolve_strategy_spec(chosen, viewer)
+        library = library_strategy_key(value)
+        if library:
+            return resolve_strategy_spec(library, viewer)
     return resolve_strategy_spec(value, viewer)
 
 
@@ -625,6 +652,24 @@ def recorded_strategy_id(value: object, fallback: object = "") -> str:
     if value in (None, ""):
         return str(fallback or "").strip()
     return str(value).strip()
+
+
+def recorded_deck_strategy_id(
+    value: object,
+    deck: dict | None,
+    viewer: dict | None = None,
+    fallback: object = "",
+) -> str:
+    if isinstance(value, dict) or value in (None, ""):
+        return recorded_strategy_id(value, fallback)
+    raw = str(value).strip()
+    match = _deck_strategy_match(raw, deck, viewer)
+    if match:
+        return str(match.get("id") or raw)
+    library = library_strategy_key(raw)
+    if library:
+        return library
+    return raw
 
 
 def strategy_label_for(deck: dict | None, viewer: dict | None, strategy_id: object, spec: dict | None = None) -> str:

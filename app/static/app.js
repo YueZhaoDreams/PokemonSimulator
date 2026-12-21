@@ -1108,16 +1108,56 @@ function savedStrategyView(row, deck) {
   };
 }
 
+function libraryStrategyView(row, deck) {
+  if (!row) return null;
+  const spec = row.spec && typeof row.spec === "object" ? row.spec : row;
+  const prefKeys = [
+    ["prefer_damage", "Damage"],
+    ["prefer_status", "Status"],
+    ["bench_fill", "Bench"],
+    ["evolve_asap", "Evolve"],
+    ["attach_pokemon_as_energy", "Pokémon as Energy"],
+    ["item_spend", "Items"],
+    ["self_preserve", "Preserve"],
+  ];
+  const preferences = Array.isArray(row.preferences) && row.preferences.length
+    ? row.preferences
+    : prefKeys.flatMap(([id, label]) => {
+      const value = Number(spec[id]);
+      return Number.isFinite(value) ? [{ id, label, value }] : [];
+    });
+  return {
+    ...row,
+    id: row.id || row.name,
+    name: row.name || row.id,
+    source: "library",
+    spec,
+    description: row.description || spec.description || "",
+    preferences,
+    combos: Array.isArray(row.combos) ? row.combos : [],
+    deck_id: deck?.id || row.deck_id || null,
+  };
+}
+
+function isLibraryPlanId(planId) {
+  const raw = String(planId || "");
+  return Boolean(raw) && (state.strategies || []).some((row) => row.source === "library" && (row.id === raw || row.name === raw));
+}
+
 function selectedDeckStrategy(side) {
   const deckId = $(side === "a" ? "#deckA" : "#deckB")?.value;
   const stratId = $(side === "a" ? "#stratA" : "#stratB")?.value;
   const deck = (state.decks || []).find((d) => d.id === deckId);
   const plays = deckStrategies(deck);
-  return plays.find((s) => (s.id || s.name) === stratId)
-    || plays.find((s) => s.name === stratId)
+  return plays.find((s) => s.id === stratId)
+    || plays.find((s) => (s.id || s.name) === stratId && s.source !== "user")
+    || (!isLibraryPlanId(stratId) ? plays.find((s) => s.name === stratId) : null)
     || (String(stratId || "").startsWith("user:")
       ? savedStrategyView((state.strategies || []).find((row) => row.id === stratId && row.source === "user"), deck)
-      : null)
+      : libraryStrategyView(
+        (state.strategies || []).find((row) => row.source === "library" && (row.id === stratId || row.name === stratId)),
+        deck,
+      ))
     || plays[0]
     || null;
 }
@@ -1602,13 +1642,23 @@ function fillFight() {
       const label = s.default ? `${base} · default` : base;
       return `<option value="${esc(value)}">${esc(label)}</option>`;
     }).join("");
-    if (keepStrat && String(keepStrat).startsWith("user:") && ![...sel.options].some((o) => o.value === keepStrat)) {
-      const saved = (state.strategies || []).find((row) => row.id === keepStrat && row.source === "user");
-      if (saved) {
-        const opt = document.createElement("option");
-        opt.value = saved.id;
-        opt.textContent = `${saved.name} (saved)`;
-        sel.appendChild(opt);
+    if (keepStrat && ![...sel.options].some((o) => o.value === keepStrat)) {
+      if (String(keepStrat).startsWith("user:")) {
+        const saved = (state.strategies || []).find((row) => row.id === keepStrat && row.source === "user");
+        if (saved) {
+          const opt = document.createElement("option");
+          opt.value = saved.id;
+          opt.textContent = `${saved.name} (saved)`;
+          sel.appendChild(opt);
+        }
+      } else {
+        const lib = (state.strategies || []).find((row) => row.source === "library" && (row.id === keepStrat || row.name === keepStrat));
+        if (lib) {
+          const opt = document.createElement("option");
+          opt.value = lib.id || lib.name;
+          opt.textContent = lib.name || keepStrat;
+          sel.appendChild(opt);
+        }
       }
     }
     pick(sel, keepStrat, deck?.default_strategy_id || plays[0]?.id || plays[0]?.name || null);
@@ -3370,9 +3420,13 @@ function specsClose(left, right) {
 function matchDeckPlan(deck, recordedId, spec) {
   const plays = deckStrategies(deck);
   if (recordedId) {
-    const byId = plays.find((s) => s.id === recordedId || s.name === recordedId);
+    const byId = plays.find((s) => s.id === recordedId);
     if (byId) return byId;
     if (String(recordedId).startsWith("user:")) return null;
+    if (!isLibraryPlanId(recordedId)) {
+      const byName = plays.find((s) => s.name === recordedId);
+      if (byName) return byName;
+    }
   }
   if (spec) {
     const bySpec = plays.find((s) => specsClose(s.spec, spec));
@@ -4269,14 +4323,23 @@ async function rematchFight(simId) {
       const deck = (state.decks || []).find((d) => d.id === deckId);
       const recordedId = recordedPlanId(side);
       let play = recordedId
-        ? (deckStrategies(deck).find((s) => s.id === recordedId || s.name === recordedId) || null)
+        ? (deckStrategies(deck).find((s) => s.id === recordedId) || null)
         : (deckStrategies(deck).find((s) => specsClose(s.spec, rec.strategies?.[side])) || null);
+      if (!play && recordedId && !recordedId.startsWith("user:") && !isLibraryPlanId(recordedId)) {
+        play = deckStrategies(deck).find((s) => s.name === recordedId) || null;
+      }
       if (!recordedId && rec.strategies?.[side] && !play) {
         return { error: "That custom plan is not on this set." };
       }
       if (!play && recordedId && recordedId.startsWith("user:")) {
         play = savedStrategyView(
           (state.strategies || []).find((row) => row.id === recordedId && row.source === "user"),
+          deck,
+        );
+      }
+      if (!play && recordedId && !recordedId.startsWith("user:")) {
+        play = libraryStrategyView(
+          (state.strategies || []).find((row) => row.source === "library" && (row.id === recordedId || row.name === recordedId)),
           deck,
         );
       }

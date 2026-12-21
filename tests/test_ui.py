@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-57"' in html
-    assert 'src="/static/app.js?v=pad-57"' in html
+    assert 'href="/static/styles.css?v=pad-59"' in html
+    assert 'src="/static/app.js?v=pad-59"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -371,15 +371,23 @@ def test_app_js_keeps_simulator_contracts():
     assert "resolveStrat(\"a\")" in rematch
     assert "resolveStrat(\"b\")" in rematch
     assert rematch.index("resolveStrat(\"a\")") < rematch.index("applyStrat(\"a\"")
-    saved_view = js[js.index("function savedStrategyView") : js.index("function selectedDeckStrategy")]
+    saved_view = js[js.index("function savedStrategyView") : js.index("function libraryStrategyView")]
     assert "preferences" in saved_view
     assert "cmb_saved_keep" in saved_view
     selected = js[js.index("function selectedDeckStrategy") : js.index("function deckCardByName")]
     assert "savedStrategyView" in selected
+    assert "libraryStrategyView" in selected
+    assert "isLibraryPlanId" in selected
     assert 'startsWith("user:")' in selected
+    match = js[js.index("function matchDeckPlan") : js.index("function recordPlan")]
+    assert "isLibraryPlanId" in match
     fill = js[js.index("function fillFight") : js.index("function renderEditor")]
     assert 'String(keepStrat).startsWith("user:")' in fill
     assert 'row.source === "user"' in fill
+    assert 'row.source === "library"' in fill
+    rematch_lib = js[js.index("async function rematchFight") : js.index("async function openLabFight")]
+    assert "libraryStrategyView" in rematch_lib
+    assert "isLibraryPlanId" in rematch_lib
     assert 'strategy.deck_id || deck.id' in js
     assert "This saved overlay is shared across your sets." in js
     assert "This overlay is shared across your sets." in js

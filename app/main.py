@@ -85,7 +85,7 @@ from app.engine.fate.search import resolve_pool, search as search_fate
 from app.engine.montecarlo import run_simulation
 from app.engine.overlay import OverlayError
 from app.engine.probability import draw_probability
-from app.engine.deck_play import attach_deck_play, recorded_strategy_id, resolve_deck_strategy, strategies_for_deck, strategy_label_for
+from app.engine.deck_play import attach_deck_play, recorded_deck_strategy_id, resolve_deck_strategy, strategies_for_deck, strategy_label_for
 from app.lab.owned import listed_strategies_for, lock_lab_cell, user_strategy_option_id
 from app.engine.trades import suggest_trades
 from app.lab.report import payload_cells, payload_conclusion, payload_results
@@ -793,8 +793,8 @@ def api_simulate(payload: dict, user: dict = Depends(require_user)) -> dict:
     attached_a = attach_deck_play(deck_a, user) or {}
     attached_b = attach_deck_play(deck_b, user) or {}
     record["strategy_ids"] = {
-        "a": recorded_strategy_id(payload.get("strategy_a"), attached_a.get("default_strategy_id")),
-        "b": recorded_strategy_id(payload.get("strategy_b"), attached_b.get("default_strategy_id")),
+        "a": recorded_deck_strategy_id(payload.get("strategy_a"), deck_a, user, attached_a.get("default_strategy_id")),
+        "b": recorded_deck_strategy_id(payload.get("strategy_b"), deck_b, user, attached_b.get("default_strategy_id")),
     }
     record["strategy_labels"] = {
         "a": (

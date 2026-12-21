@@ -255,6 +255,31 @@ def test_api_decks_include_strategies_and_simulate_uses_deck_defaults(tmp_path, 
         assert by_name.status_code == 200, by_name.text
         assert by_name.json()["strategies"]["a"]["prefer_damage"] == 0.41
         assert by_name.json()["strategy_labels"]["a"] == "Set A named overlay"
+        assert by_name.json()["strategy_ids"]["a"] == named.json()["id"]
+        clash = client.post(
+            "/api/strategies",
+            json={
+                "name": "nuzzle",
+                "deck_id": "seed-a",
+                "spec": {"name": "thrifty", "prefer_damage": 0.11},
+            },
+        )
+        assert clash.status_code == 200, clash.text
+        library_nuzzle = client.post(
+            "/api/simulate",
+            json={
+                "deck_a_id": "seed-a",
+                "deck_b_id": "seed-b",
+                "games": 2,
+                "seed": 1,
+                "strategy_a": "nuzzle",
+            },
+        )
+        assert library_nuzzle.status_code == 200, library_nuzzle.text
+        assert library_nuzzle.json()["strategies"]["a"]["name"] == "nuzzle"
+        assert library_nuzzle.json()["strategies"]["a"]["prefer_damage"] != 0.11
+        assert library_nuzzle.json()["strategy_ids"]["a"] == "nuzzle"
+        client.delete(f"/api/strategies/{clash.json()['id']}")
         unknown = client.post(
             "/api/simulate",
             json={
