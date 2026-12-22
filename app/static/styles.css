@@ -1011,7 +1011,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .play-bench, .play-active, .play-hand { min-height: 0; min-width: 0; }
 .play-bench {
   display: flex;
-  justify-content: space-evenly;
+  justify-content: center;
   align-items: center;
   --bench-gap: 6px;
   gap: var(--bench-gap);
@@ -1046,9 +1046,13 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   background: linear-gradient(145deg, #1d4ed8, #172554);
   border: 1px solid #fbbf24;
 }
-.play-piles { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px; align-content: center; height: 100%; }
-.watch-pile { display: grid; grid-template-rows: auto minmax(0, 1fr); justify-items: center; position: relative; min-height: 0; }
+.play-piles { display: grid; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 4px; align-content: stretch; height: 100%; }
+.watch-pile { display: grid; justify-items: center; align-items: stretch; position: relative; min-height: 0; }
 .pile-label, .pile-count { font-size: 10px; line-height: 1.1; text-align: center; color: #ecfccb; white-space: nowrap; }
+.watch-pile .pile-label {
+  position: absolute; top: 1px; left: 50%; transform: translateX(-50%); z-index: 1;
+  padding: 0 4px; border-radius: 99px; background: rgba(8, 20, 14, 0.82);
+}
 .pile-count { display: none; }
 .watch-pile .watch-slot {
   width: auto; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 63 / 88;
@@ -1235,6 +1239,9 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
   .watch-energy { bottom: 14px; }
   .watch-hp-num { bottom: 2px; font-size: 8px; padding: 0 2px; }
 }
+@container card (max-width: 20px) {
+  .watch-hp-num { left: 0; right: 0; font-size: 6px; padding: 0; text-align: center; }
+}
 #view-fight.watching {
   height: 100%;
   min-height: 0;
@@ -1242,6 +1249,7 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
   flex-direction: column;
   padding-bottom: 8px;
 }
+body:has(#view-fight.watching) #cubLauncher { display: none; }
 #main:has(#view-fight.watching) { overflow: hidden; }
 #view-fight.watching > .screen-title,
 #view-fight.watching > .lede,
