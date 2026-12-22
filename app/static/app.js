@@ -165,11 +165,14 @@ async function submitAuth(register) {
   }
 }
 
+let fightWatchOpen = false;
+
 function setFightWatching(on) {
   const view = $("#view-fight");
   if (!view) return;
-  view.classList.toggle("watching", !!on);
-  if (on && $("#main")) $("#main").scrollTop = 0;
+  fightWatchOpen = !!on;
+  view.classList.toggle("watching", fightWatchOpen);
+  if (fightWatchOpen && $("#main")) $("#main").scrollTop = 0;
 }
 
 function show(view) {
@@ -204,9 +207,11 @@ function show(view) {
   }
   if (view === "fight") {
     fillFight();
-    setFightWatching(!!$("#simOut")?.querySelector(".watch-board"));
+    const board = $("#simOut")?.querySelector(".watch-board");
+    $("#view-fight")?.classList.toggle("watching", !!(fightWatchOpen && board));
+    if (fightWatchOpen && board && $("#main")) $("#main").scrollTop = 0;
   } else {
-    setFightWatching(false);
+    $("#view-fight")?.classList.remove("watching");
   }
   if (view === "lab") renderLab();
   rememberView(view);
@@ -3679,7 +3684,7 @@ function watchCardHtml(card, opts = {}) {
     ? `<div class="watch-energy">${(card.energy || []).map((name) => {
         const mark = watchEnergyMark(name);
         return `<b class="${esc(mark.kind)}" title="${esc(name)}">${esc(mark.mark)}</b>`;
-      }).join("")}</div>`
+      }).join("")}<i class="watch-energy-count">${(card.energy || []).length}</i></div>`
     : "";
   const tool = card.tool ? `<em class="watch-tool" title="${esc(card.tool)}">${esc(card.tool)}</em>` : "";
   const status = (card.status || []).length

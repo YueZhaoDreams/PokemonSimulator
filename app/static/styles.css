@@ -1035,13 +1035,14 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   align-content: center; justify-items: center;
 }
 .prize-stack {
-  width: calc(var(--watch-card-w, 72px) * 1.16); min-height: 0; max-height: 100%;
-  display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: auto; gap: 3px;
-  align-content: center;
+  width: min(100%, calc(var(--watch-card-w, 72px) * 1.16));
+  height: 100%; min-height: 0; max-height: 100%;
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(3, minmax(0, 1fr)); gap: 3px;
+  align-content: stretch; justify-items: center;
 }
 .prize-card {
-  display: block; border-radius: 4px; min-height: 0;
-  width: 100%; height: auto; aspect-ratio: 63 / 88;
+  display: block; border-radius: 4px; min-height: 0; min-width: 0;
+  width: auto; height: 100%; max-width: 100%; max-height: 100%; aspect-ratio: 63 / 88;
   background: linear-gradient(145deg, #1d4ed8, #172554);
   border: 1px solid #fbbf24;
 }
@@ -1123,6 +1124,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .watch-energy b.colorless { background: #e5e7eb; color: #111; }
 .watch-energy b.turbo { background: #475569; }
 .watch-energy b.rainbow { background: linear-gradient(90deg, #dc2626, #ca8a04, #15803d, #2563eb, #7e22ce); }
+.watch-energy-count { display: none; font-style: normal; font-size: 8px; line-height: 1; color: #fff; background: rgba(0, 0, 0, 0.72); border-radius: 99px; padding: 0 3px; }
 .watch-tool, .watch-status {
   position: absolute; left: 2px; right: 2px; z-index: 1;
   font-style: normal; font-size: 9px; line-height: 1.15;
@@ -1215,6 +1217,11 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
   .watch-hp-num { left: 1px; font-size: 7px; padding: 0 1px; bottom: 7px; }
   .watch-energy { bottom: 16px; flex-wrap: nowrap; overflow: hidden; gap: 0; justify-content: center; }
   .watch-energy b { font-size: 6px; min-width: 6px; padding: 0; }
+}
+@container card (max-width: 28px) {
+  .watch-tool, .watch-status, .watch-energy b { display: none; }
+  .watch-energy { bottom: 12px; }
+  .watch-energy-count { display: block; }
 }
 @container card (max-width: 24px) {
   .watch-energy { bottom: 12px; }

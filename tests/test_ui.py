@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-93"' in html
-    assert 'src="/static/app.js?v=pad-93"' in html
+    assert 'href="/static/styles.css?v=pad-94"' in html
+    assert 'src="/static/app.js?v=pad-94"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -545,7 +545,11 @@ def test_app_js_keeps_simulator_contracts():
     assert "--watch-card-h" in css
     assert "#view-fight.watching" in css
     assert "function setFightWatching" in js
+    assert "let fightWatchOpen" in js
+    assert "fightWatchOpen && board" in js
+    assert "watch-energy-count" in js
     assert "data-change-decks" in js
+    assert "grid-template-rows: repeat(3, minmax(0, 1fr))" in css
     assert "padding: 0 8px" in css
     assert "watchSessions" in js
     paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
