@@ -3602,11 +3602,36 @@ function watchCardKey(card, opts = {}) {
   ].join("|");
 }
 
+function watchEnergyMark(name) {
+  const raw = String(name || "").replace(/ Energy$/i, "");
+  const table = {
+    Grass: ["G", "grass"],
+    Fire: ["R", "fire"],
+    Water: ["W", "water"],
+    Lightning: ["L", "lightning"],
+    Psychic: ["P", "psychic"],
+    Fighting: ["F", "fighting"],
+    Darkness: ["D", "darkness"],
+    Metal: ["M", "metal"],
+    Dragon: ["N", "dragon"],
+    Fairy: ["Y", "fairy"],
+    Colorless: ["C", "colorless"],
+    "Double Colorless": ["DC", "colorless"],
+    "Double Turbo": ["DT", "turbo"],
+    Boomerang: ["Bo", "colorless"],
+    "Telepathic Psychic": ["TP", "psychic"],
+  };
+  if (table[raw]) return { mark: table[raw][0], kind: table[raw][1] };
+  const letters = raw.replace(/[^A-Za-z]/g, "");
+  return { mark: letters.slice(0, 2) || "?", kind: "colorless" };
+}
+
 function watchCardTitle(card) {
   if (!card) return "";
   const bits = [card.name || ""];
   if (Number.isFinite(Number(card.hp))) bits.push(`${card.remaining}/${card.hp}`);
   if (card.tool) bits.push(card.tool);
+  if ((card.energy || []).length) bits.push((card.energy || []).join(" · "));
   if ((card.status || []).length) bits.push((card.status || []).join(" · "));
   return bits.filter(Boolean).join(" · ");
 }
@@ -3624,7 +3649,10 @@ function watchCardHtml(card, opts = {}) {
     ? `<div class="watch-hp" title="${esc(card.remaining)}/${esc(card.hp)}"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div><b class="watch-hp-num">${esc(card.remaining)}</b>`
     : "";
   const energy = (card.energy || []).length
-    ? `<div class="watch-energy">${(card.energy || []).map((name) => `<b title="${esc(name)}">${esc(name.replace(/ Energy$/i, "").slice(0, 1))}</b>`).join("")}</div>`
+    ? `<div class="watch-energy">${(card.energy || []).map((name) => {
+        const mark = watchEnergyMark(name);
+        return `<b class="${esc(mark.kind)}" title="${esc(name)}">${esc(mark.mark)}</b>`;
+      }).join("")}</div>`
     : "";
   const tool = card.tool ? `<em class="watch-tool" title="${esc(card.tool)}">${esc(card.tool)}</em>` : "";
   const status = (card.status || []).length
@@ -3653,12 +3681,16 @@ function watchLostTop(side) {
   return zone.length ? zone[zone.length - 1] : null;
 }
 
+function watchPileCaption(label, count) {
+  return `${label} ${count}`;
+}
+
 function watchPileHtml(kind, label, count, top, faceDown) {
   const body = faceDown
     ? watchCardHtml(null, { faceDown: true, empty: label, count })
     : watchCardHtml(top, { empty: "" });
   return `<div class="watch-pile" data-watch-pile="${esc(kind)}">
-    <span class="pile-label">${esc(label)}</span>
+    <span class="pile-label">${esc(watchPileCaption(label, count))}</span>
     <b class="pile-count">${esc(count)}</b>
     ${body}
   </div>`;
@@ -3683,18 +3715,20 @@ function watchPrizeHtml(count) {
 
 function watchBenchCards(side) {
   const bench = [...(side?.bench || [])];
-  while (bench.length < 5) bench.push(null);
+  const slots = Math.max(5, bench.length);
+  while (bench.length < slots) bench.push(null);
   return bench;
 }
 
 function watchSideHtml(side, label) {
-  const bench = watchBenchCards(side).map((mon) => watchCardHtml(mon, { empty: "Bench" })).join("");
+  const benchCards = watchBenchCards(side);
+  const bench = benchCards.map((mon) => watchCardHtml(mon, { empty: "Bench" })).join("");
   const handCards = side?.hand || [];
   const hand = handCards.length
     ? handCards.map((card) => watchCardHtml(card)).join("")
     : watchCardHtml(null, { empty: "Hand" });
   const active = `<div class="play-active" data-watch-active>${watchCardHtml(side?.active, { active: true, empty: "Active" })}</div>`;
-  const benchRow = `<div class="play-bench" data-watch-bench>${bench}</div>`;
+  const benchRow = `<div class="play-bench" data-watch-bench style="--bench-slots:${benchCards.length}">${bench}</div>`;
   const field = label.toLowerCase() === "b"
     ? `${benchRow}${active}`
     : `${active}${benchRow}`;
@@ -3762,7 +3796,7 @@ function paintWatchPiles(container, side) {
     const pile = container.querySelector(`[data-watch-pile="${kind}"]`);
     if (!pile) return;
     const caption = pile.querySelector(".pile-label");
-    if (caption) caption.textContent = label;
+    if (caption) caption.textContent = watchPileCaption(label, count);
     const badge = pile.querySelector(".pile-count");
     if (badge) badge.textContent = String(count);
     paintWatchSlot(pile.querySelector(".watch-slot"), faceDown ? null : top, {
@@ -3786,7 +3820,10 @@ function paintWatchSide(section, side) {
   }
   paintWatchPiles(section.querySelector("[data-watch-piles]"), side);
   syncWatchSlots(section.querySelector("[data-watch-active]"), [side?.active || null], { active: true, empty: "Active" });
-  syncWatchSlots(section.querySelector("[data-watch-bench]"), watchBenchCards(side), { empty: "Bench" });
+  const benchCards = watchBenchCards(side);
+  const benchEl = section.querySelector("[data-watch-bench]");
+  if (benchEl) benchEl.style.setProperty("--bench-slots", String(benchCards.length));
+  syncWatchSlots(benchEl, benchCards, { empty: "Bench" });
   syncWatchSlots(section.querySelector("[data-watch-hand]"), side?.hand || [], { empty: "Hand" });
   const handCount = section.querySelector("header .tiny");
   if (handCount) handCount.textContent = `Hand ${side?.hand_count ?? 0}`;

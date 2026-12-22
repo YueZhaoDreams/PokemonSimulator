@@ -996,7 +996,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .play-bench, .play-active, .play-hand { min-height: 0; min-width: 0; }
 .play-bench {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--bench-slots, 5), minmax(0, 1fr));
   justify-items: center;
   gap: 4px;
   container-type: size;
@@ -1051,7 +1051,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 }
 .play-bench .watch-slot {
   width: auto;
-  height: min(100cqh, calc((100cqw - 16px) / 5 * 88 / 63));
+  height: min(100cqh, calc((100cqw - 16px) / var(--bench-slots, 5) * 88 / 63));
   max-width: 100%;
   max-height: 100cqh;
   justify-self: center;
@@ -1071,11 +1071,27 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
   position: absolute; left: 3px; bottom: 10px; font-size: 10px; line-height: 1.2;
   background: rgba(0, 0, 0, 0.72); color: white; border-radius: 99px; padding: 0 4px;
 }
-.watch-energy { position: absolute; right: 2px; bottom: 10px; display: flex; gap: 2px; }
+.watch-energy {
+  position: absolute; right: 2px; bottom: 10px; z-index: 1;
+  display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px;
+  max-width: calc(100% - 22px);
+}
 .watch-energy b {
-  font-size: 9px; min-width: 14px; text-align: center; padding: 1px 3px; border-radius: 99px;
+  font-size: 8px; min-width: 14px; text-align: center; padding: 1px 3px; border-radius: 99px;
   background: #1b3a6b; color: #fff;
 }
+.watch-energy b.grass { background: #15803d; }
+.watch-energy b.fire { background: #dc2626; }
+.watch-energy b.water { background: #2563eb; }
+.watch-energy b.lightning { background: #ca8a04; color: #111; }
+.watch-energy b.psychic { background: #7e22ce; }
+.watch-energy b.fighting { background: #b45309; }
+.watch-energy b.darkness { background: #111827; }
+.watch-energy b.metal { background: #64748b; }
+.watch-energy b.dragon { background: #a16207; }
+.watch-energy b.fairy { background: #db2777; }
+.watch-energy b.colorless { background: #e5e7eb; color: #111; }
+.watch-energy b.turbo { background: #475569; }
 .watch-tool, .watch-status {
   position: absolute; left: 2px; right: 2px; z-index: 1;
   font-style: normal; font-size: 9px; line-height: 1.15;
