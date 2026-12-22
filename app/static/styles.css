@@ -1216,7 +1216,8 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
 @container card (max-width: 36px) {
   .watch-hp-num { left: 1px; font-size: 7px; padding: 0 1px; bottom: 7px; }
   .watch-energy { bottom: 16px; flex-wrap: nowrap; overflow: hidden; gap: 0; justify-content: center; }
-  .watch-energy b { font-size: 6px; min-width: 6px; padding: 0; }
+  .watch-energy b { display: none; }
+  .watch-energy-count { display: block; }
 }
 @container card (max-width: 28px) {
   .watch-tool, .watch-status, .watch-energy b { display: none; }

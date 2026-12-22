@@ -4680,6 +4680,7 @@ async function renderLab() {
 }
 
 async function rematchFight(simId) {
+  setFightWatching(false);
   try {
     const rec = await api(`/api/simulations/${encodeURIComponent(simId)}`);
     const deckA = rec.decks?.a?.id;
