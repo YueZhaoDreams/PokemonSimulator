@@ -3603,25 +3603,35 @@ function watchCardKey(card, opts = {}) {
 }
 
 function watchEnergyMark(name) {
-  const raw = String(name || "").replace(/ Energy$/i, "");
-  const table = {
-    Grass: ["G", "grass"],
-    Fire: ["R", "fire"],
-    Water: ["W", "water"],
-    Lightning: ["L", "lightning"],
-    Psychic: ["P", "psychic"],
-    Fighting: ["F", "fighting"],
-    Darkness: ["D", "darkness"],
-    Metal: ["M", "metal"],
-    Dragon: ["N", "dragon"],
-    Fairy: ["Y", "fairy"],
-    Colorless: ["C", "colorless"],
+  const raw = String(name || "").replace(/ Energy$/i, "").trim();
+  const specials = {
     "Double Colorless": ["DC", "colorless"],
     "Double Turbo": ["DT", "turbo"],
+    "Double Dragon": ["DN", "dragon"],
+    Prism: ["Pr", "rainbow"],
+    Spiky: ["Sk", "colorless"],
     Boomerang: ["Bo", "colorless"],
-    "Telepathic Psychic": ["TP", "psychic"],
   };
-  if (table[raw]) return { mark: table[raw][0], kind: table[raw][1] };
+  if (specials[raw]) return { mark: specials[raw][0], kind: specials[raw][1] };
+  const types = [
+    ["Lightning", "L", "lightning"],
+    ["Psychic", "P", "psychic"],
+    ["Fighting", "F", "fighting"],
+    ["Darkness", "D", "darkness"],
+    ["Colorless", "C", "colorless"],
+    ["Dragon", "N", "dragon"],
+    ["Grass", "G", "grass"],
+    ["Fire", "R", "fire"],
+    ["Water", "W", "water"],
+    ["Metal", "M", "metal"],
+    ["Fairy", "Y", "fairy"],
+  ];
+  const hit = types.find(([word]) => raw.includes(word));
+  if (hit && raw === hit[0]) return { mark: hit[1], kind: hit[2] };
+  if (hit) {
+    const initial = raw.replace(hit[0], "").replace(/[^A-Za-z]/g, "").slice(0, 1);
+    return { mark: `${initial}${hit[1]}`, kind: hit[2] };
+  }
   const letters = raw.replace(/[^A-Za-z]/g, "");
   return { mark: letters.slice(0, 2) || "?", kind: "colorless" };
 }
