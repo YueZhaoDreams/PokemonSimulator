@@ -165,6 +165,13 @@ async function submitAuth(register) {
   }
 }
 
+function setFightWatching(on) {
+  const view = $("#view-fight");
+  if (!view) return;
+  view.classList.toggle("watching", !!on);
+  if (on && $("#main")) $("#main").scrollTop = 0;
+}
+
 function show(view) {
   stopReplay();
   closeSettings();
@@ -195,7 +202,12 @@ function show(view) {
     paintCardPickerChrome();
     renderCollection();
   }
-  if (view === "fight") fillFight();
+  if (view === "fight") {
+    fillFight();
+    setFightWatching(!!$("#simOut")?.querySelector(".watch-board"));
+  } else {
+    setFightWatching(false);
+  }
   if (view === "lab") renderLab();
   rememberView(view);
   ping("click");
@@ -3541,6 +3553,7 @@ function resultPanel(rec, opts = {}) {
       ${opts.fightActions && rec.id ? `<div class="row result-actions">
         <button type="button" class="secondary" data-open-lab="${esc(rec.id)}">Open in Lab</button>
         <button type="button" class="ghost" data-rematch="${esc(rec.id)}">Fight again</button>
+        <button type="button" class="ghost" data-change-decks>Change decks</button>
       </div>` : ""}
       ${replay}
     </div>`;
@@ -3558,10 +3571,14 @@ function bindResultActions(root) {
   root.querySelectorAll("[data-rematch]").forEach((btn) => {
     btn.onclick = () => rematchFight(btn.dataset.rematch);
   });
+  root.querySelectorAll("[data-change-decks]").forEach((btn) => {
+    btn.onclick = () => setFightWatching(false);
+  });
 }
 
 function beginStadiumRun(hint) {
   stopReplay();
+  setFightWatching(false);
   resetArenaResult();
   if ($("#arenaHint") && hint) $("#arenaHint").textContent = hint;
 }
@@ -4076,6 +4093,7 @@ $("#watchOne").onclick = async () => {
     bindReplay($("#simOut"), "watchReplay", rec);
     bindResultActions($("#simOut"));
     applyArenaResult(rec);
+    setFightWatching(true);
     playWatch("watchReplay");
   } catch (err) {
     resetArenaResult();
