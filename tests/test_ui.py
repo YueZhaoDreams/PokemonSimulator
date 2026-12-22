@@ -185,8 +185,8 @@ def test_index_keeps_combo_cub_controls():
     assert "Talk 语音" not in html
     assert 'id="cubLauncher"' in html
     assert 'src="/static/cub.png"' in html
-    assert 'href="/static/styles.css?v=pad-71"' in html
-    assert 'src="/static/app.js?v=pad-71"' in html
+    assert 'href="/static/styles.css?v=pad-98"' in html
+    assert 'src="/static/app.js?v=pad-98"' in html
     assert 'id="padLang"' in html
     assert "<strong>Combo Cub</strong>" in html
     assert 'title="Combo Cub"' in html
@@ -517,18 +517,50 @@ def test_app_js_keeps_simulator_contracts():
     assert "function syncWatchSlots" in js
     assert "watchBenchCards" in js
     assert "watch-art" in js
-    assert "watch-detail" in js
+    assert "playmat" in js
+    assert "play-half" in js
+    assert "play-bench" in js
     assert "card.tool" in js
+    assert "function watchEnergyMark" in js
+    assert '"Double Colorless": ["DC", "colorless"]' in js
+    assert '"Double Dragon": ["DN", "dragon"]' in js
+    assert "raw.includes(word)" in js
+    assert "--bench-slots" in js
+    assert "function watchPileCaption" in js
+    title = js[js.index("function watchCardTitle") : js.index("function watchCardHtml")]
+    assert "card.energy" in title
     css = _read("styles.css")
-    watch_slot = css[css.index(".watch-slot {") : css.index(".watch-slot.active")]
-    assert "flex: 0 0 auto" in watch_slot
-    assert ".watch-piles" in css and "padding-bottom: 12px" in css
-    assert ".watch-bench, .watch-hand" in css
-    assert "white-space: nowrap" not in css[css.index(".watch-detail") : css.index(".watch-hp")]
-    assert "overflow-wrap: anywhere" in css
-    assert "max-height: 7.2em" in css
-    caption = css[css.index(".watch-caption") : css.index(".watch-hand .watch-slot")]
-    assert "5.2em" in caption
+    assert ".watch-board.playmat" in css
+    assert "grid-template-rows: auto minmax(0, 1fr) auto minmax(0, 1fr)" in css
+    assert "aspect-ratio: 63 / 88" in css
+    assert ".play-prizes" in css
+    assert ".play-piles" in css
+    assert "@media (max-width: 1100px)" in css
+    assert "@container (max-width: 860px)" in css
+    assert "@container board (max-width: 520px)" in css
+    assert "container-name: card" in css
+    assert "--bench-gap" in css
+    bench = css[css.index(".play-bench {") : css.index(".play-active {")]
+    assert "justify-content: center" in bench
+    assert "space-evenly" not in bench
+    assert "body:has(#view-fight.watching) #cubLauncher" in css
+    assert ".watch-pile .pile-label" in css
+    prize = css[css.index(".play-prizes {") : css.index(".prize-stack {")]
+    assert "position: absolute" not in prize
+    assert "(var(--bench-slots, 5) - 1) * var(--bench-gap, 6px)" in css
+    assert css.index("@container card (max-width: 36px)") > css.index("@container board (max-width: 520px)")
+    assert css.index("@container card (max-width: 20px)") > css.index("@container card (max-height: 72px)")
+    assert "--watch-card-h" in css
+    assert "#view-fight.watching" in css
+    assert "function setFightWatching" in js
+    assert "let fightWatchOpen" in js
+    assert "fightWatchOpen && board" in js
+    rematch = js[js.index("async function rematchFight") : js.index("async function rematchFight") + 80]
+    assert "setFightWatching(false)" in rematch
+    assert "watch-energy-count" in js
+    assert "data-change-decks" in js
+    assert "grid-template-rows: repeat(3, minmax(0, 1fr))" in css
+    assert "padding: 0 8px" in css
     assert "watchSessions" in js
     paint = js[js.index("function paintWatchFrame") : js.index("function playLog")]
     assert "outerHTML" not in paint

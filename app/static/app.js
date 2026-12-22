@@ -165,6 +165,16 @@ async function submitAuth(register) {
   }
 }
 
+let fightWatchOpen = false;
+
+function setFightWatching(on) {
+  const view = $("#view-fight");
+  if (!view) return;
+  fightWatchOpen = !!on;
+  view.classList.toggle("watching", fightWatchOpen);
+  if (fightWatchOpen && $("#main")) $("#main").scrollTop = 0;
+}
+
 function show(view) {
   stopReplay();
   closeSettings();
@@ -195,7 +205,14 @@ function show(view) {
     paintCardPickerChrome();
     renderCollection();
   }
-  if (view === "fight") fillFight();
+  if (view === "fight") {
+    fillFight();
+    const board = $("#simOut")?.querySelector(".watch-board");
+    $("#view-fight")?.classList.toggle("watching", !!(fightWatchOpen && board));
+    if (fightWatchOpen && board && $("#main")) $("#main").scrollTop = 0;
+  } else {
+    $("#view-fight")?.classList.remove("watching");
+  }
   if (view === "lab") renderLab();
   rememberView(view);
   ping("click");
@@ -3541,6 +3558,7 @@ function resultPanel(rec, opts = {}) {
       ${opts.fightActions && rec.id ? `<div class="row result-actions">
         <button type="button" class="secondary" data-open-lab="${esc(rec.id)}">Open in Lab</button>
         <button type="button" class="ghost" data-rematch="${esc(rec.id)}">Fight again</button>
+        <button type="button" class="ghost" data-change-decks>Change decks</button>
       </div>` : ""}
       ${replay}
     </div>`;
@@ -3558,10 +3576,14 @@ function bindResultActions(root) {
   root.querySelectorAll("[data-rematch]").forEach((btn) => {
     btn.onclick = () => rematchFight(btn.dataset.rematch);
   });
+  root.querySelectorAll("[data-change-decks]").forEach((btn) => {
+    btn.onclick = () => setFightWatching(false);
+  });
 }
 
 function beginStadiumRun(hint) {
   stopReplay();
+  setFightWatching(false);
   resetArenaResult();
   if ($("#arenaHint") && hint) $("#arenaHint").textContent = hint;
 }
@@ -3602,27 +3624,73 @@ function watchCardKey(card, opts = {}) {
   ].join("|");
 }
 
+function watchEnergyMark(name) {
+  const raw = String(name || "").replace(/ Energy$/i, "").trim();
+  const specials = {
+    "Double Colorless": ["DC", "colorless"],
+    "Double Turbo": ["DT", "turbo"],
+    "Double Dragon": ["DN", "dragon"],
+    Prism: ["Pr", "rainbow"],
+    Spiky: ["Sk", "colorless"],
+    Boomerang: ["Bo", "colorless"],
+  };
+  if (specials[raw]) return { mark: specials[raw][0], kind: specials[raw][1] };
+  const types = [
+    ["Lightning", "L", "lightning"],
+    ["Psychic", "P", "psychic"],
+    ["Fighting", "F", "fighting"],
+    ["Darkness", "D", "darkness"],
+    ["Colorless", "C", "colorless"],
+    ["Dragon", "N", "dragon"],
+    ["Grass", "G", "grass"],
+    ["Fire", "R", "fire"],
+    ["Water", "W", "water"],
+    ["Metal", "M", "metal"],
+    ["Fairy", "Y", "fairy"],
+  ];
+  const hit = types.find(([word]) => raw.includes(word));
+  if (hit && raw === hit[0]) return { mark: hit[1], kind: hit[2] };
+  if (hit) {
+    const initial = raw.replace(hit[0], "").replace(/[^A-Za-z]/g, "").slice(0, 1);
+    return { mark: `${initial}${hit[1]}`, kind: hit[2] };
+  }
+  const letters = raw.replace(/[^A-Za-z]/g, "");
+  return { mark: letters.slice(0, 2) || "?", kind: "colorless" };
+}
+
+function watchCardTitle(card) {
+  if (!card) return "";
+  const bits = [card.name || ""];
+  if (Number.isFinite(Number(card.hp))) bits.push(`${card.remaining}/${card.hp}`);
+  if (card.tool) bits.push(card.tool);
+  if ((card.energy || []).length) bits.push((card.energy || []).join(" · "));
+  if ((card.status || []).length) bits.push((card.status || []).join(" · "));
+  return bits.filter(Boolean).join(" · ");
+}
+
 function watchCardHtml(card, opts = {}) {
   const key = esc(watchCardKey(card, opts));
   if (opts.faceDown) {
     return `<div class="watch-slot watch-pile-back" data-watch-key="${key}" aria-label="${esc(opts.empty || "Pile")} ${esc(opts.count ?? "")}"><span>${esc(opts.count ?? "")}</span></div>`;
   }
-  if (!card) return `<div class="watch-slot empty" data-watch-key="${key}">${esc(opts.empty || "Empty")}</div>`;
+  if (!card) return `<div class="watch-slot empty" data-watch-key="${key}"><span>${esc(opts.empty || "")}</span></div>`;
   const img = card.image
     ? `<img src="${esc(card.image)}" alt="${esc(card.name || "")}">`
-    : `<span>${esc(card.name || "")}</span>`;
+    : `<span class="watch-fallback">${esc(card.name || "")}</span>`;
   const hpBar = Number.isFinite(Number(card.hp))
-    ? `<div class="watch-hp"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div>`
+    ? `<div class="watch-hp" title="${esc(card.remaining)}/${esc(card.hp)}"><i style="width:${Math.max(0, Math.min(100, (Number(card.remaining) / Math.max(1, Number(card.hp))) * 100))}%"></i></div><b class="watch-hp-num">${esc(card.remaining)}</b>`
     : "";
   const energy = (card.energy || []).length
-    ? `<div class="watch-energy">${(card.energy || []).map((name) => `<b>${esc(name.replace(/ Energy$/i, "").slice(0, 3))}</b>`).join("")}</div>`
+    ? `<div class="watch-energy">${(card.energy || []).map((name) => {
+        const mark = watchEnergyMark(name);
+        return `<b class="${esc(mark.kind)}" title="${esc(name)}">${esc(mark.mark)}</b>`;
+      }).join("")}<i class="watch-energy-count">${(card.energy || []).length}</i></div>`
     : "";
-  const meta = [];
-  if (Number.isFinite(Number(card.hp))) meta.push(`${card.remaining}/${card.hp}`);
-  if (card.tool) meta.push(card.tool);
-  if ((card.status || []).length) meta.push((card.status || []).join(" · "));
-  const detail = meta.length ? `<div class="tiny watch-detail">${meta.map((line) => `<div title="${esc(line)}">${esc(line)}</div>`).join("")}</div>` : "";
-  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}"><div class="watch-art">${img}${hpBar}${energy}</div><strong title="${esc(card.name || "")}">${esc(card.name || "")}</strong>${detail}</div>`;
+  const tool = card.tool ? `<em class="watch-tool" title="${esc(card.tool)}">${esc(card.tool)}</em>` : "";
+  const status = (card.status || []).length
+    ? `<em class="watch-status" title="${esc((card.status || []).join(" · "))}">${esc((card.status || []).join(" · "))}</em>`
+    : "";
+  return `<div class="watch-slot${opts.active ? " active" : ""}" data-watch-key="${key}" title="${esc(watchCardTitle(card))}"><div class="watch-art">${img}${hpBar}${energy}${tool}${status}</div></div>`;
 }
 
 function paintWatchSlot(slot, card, opts = {}) {
@@ -3645,12 +3713,17 @@ function watchLostTop(side) {
   return zone.length ? zone[zone.length - 1] : null;
 }
 
+function watchPileCaption(label, count) {
+  return `${label} ${count}`;
+}
+
 function watchPileHtml(kind, label, count, top, faceDown) {
   const body = faceDown
     ? watchCardHtml(null, { faceDown: true, empty: label, count })
-    : watchCardHtml(top, { empty: label });
+    : watchCardHtml(top, { empty: "" });
   return `<div class="watch-pile" data-watch-pile="${esc(kind)}">
-    <div class="tiny">${esc(label)} · ${esc(count)}</div>
+    <span class="pile-label">${esc(watchPileCaption(label, count))}</span>
+    <b class="pile-count">${esc(count)}</b>
     ${body}
   </div>`;
 }
@@ -3660,33 +3733,50 @@ function watchPilesHtml(side) {
     watchPileHtml("deck", "Deck", side?.deck_count ?? 0, null, true),
     watchPileHtml("discard", "Discard", side?.discard_count ?? 0, side?.discard_top, false),
     watchPileHtml("lost", "Lost Zone", side?.lost_zone_count ?? 0, watchLostTop(side), false),
-    watchPileHtml("prizes", "Prizes", side?.prizes_left ?? 0, null, true),
   ].join("");
+}
+
+function watchPrizeHtml(count) {
+  const n = Math.max(0, Number(count) || 0);
+  const cards = Array.from({ length: n }, () => `<i class="prize-card"></i>`).join("");
+  return `<div class="play-prizes" data-watch-pile="prizes" aria-label="Prizes ${esc(n)}">
+    <span class="pile-label">Prizes</span>
+    <div class="prize-stack" data-watch-prizes>${cards}</div>
+  </div>`;
 }
 
 function watchBenchCards(side) {
   const bench = [...(side?.bench || [])];
-  while (bench.length < 5) bench.push(null);
+  const slots = Math.max(5, bench.length);
+  while (bench.length < slots) bench.push(null);
   return bench;
 }
 
 function watchSideHtml(side, label) {
-  const prizes = Array.from({ length: Math.max(0, Number(side?.prizes_left) || 0) }, () => "<i></i>").join("");
-  const bench = watchBenchCards(side).map((mon) => watchCardHtml(mon, { empty: "Bench" })).join("");
+  const benchCards = watchBenchCards(side);
+  const bench = benchCards.map((mon) => watchCardHtml(mon, { empty: "Bench" })).join("");
   const handCards = side?.hand || [];
   const hand = handCards.length
     ? handCards.map((card) => watchCardHtml(card)).join("")
     : watchCardHtml(null, { empty: "Hand" });
-  return `<section class="watch-side" data-side="${esc(label.toLowerCase())}" data-watch-side="${esc(label.toLowerCase())}">
+  const active = `<div class="play-active" data-watch-active>${watchCardHtml(side?.active, { active: true, empty: "Active" })}</div>`;
+  const benchRow = `<div class="play-bench" data-watch-bench style="--bench-slots:${benchCards.length}">${bench}</div>`;
+  const field = label.toLowerCase() === "b"
+    ? `${benchRow}${active}`
+    : `${active}${benchRow}`;
+  const handRow = `<div class="play-hand" data-watch-hand>${hand}</div>`;
+  const row = `<div class="play-row">
+      ${watchPrizeHtml(side?.prizes_left)}
+      <div class="play-center">${field}</div>
+      <div class="play-piles" data-watch-piles>${watchPilesHtml(side)}</div>
+    </div>`;
+  const body = label.toLowerCase() === "b" ? `${handRow}${row}` : `${row}${handRow}`;
+  return `<section class="play-half" data-side="${esc(label.toLowerCase())}" data-watch-side="${esc(label.toLowerCase())}">
     <header>
       <b>${esc(label)}</b>
       <span class="tiny">Hand ${esc(side?.hand_count ?? 0)}</span>
-      <div class="prize-row" data-watch-prizes aria-label="Prizes left for ${esc(label)}">${prizes}</div>
     </header>
-    <div class="watch-piles" data-watch-piles>${watchPilesHtml(side)}</div>
-    <div class="watch-active" data-watch-active>${watchCardHtml(side?.active, { active: true, empty: "No Active" })}</div>
-    <div class="watch-bench" data-watch-bench>${bench}</div>
-    <div class="watch-hand" data-watch-hand>${hand}</div>
+    ${body}
   </section>`;
 }
 
@@ -3699,9 +3789,11 @@ function watchMetaText(frame) {
 
 function watchBoardHtml(frame, boxId) {
   if (!frame) return "";
-  return `<div class="watch-board" data-watch-board="${esc(boxId || "")}" aria-live="off">
-    <div class="watch-meta tiny" data-watch-meta>${esc(watchMetaText(frame))}</div>
-    <div class="watch-caption" data-watch-caption="${esc(boxId || "")}" title="${esc(frame.log || "Setup complete")}">${esc(frame.log || "Setup complete")}</div>
+  return `<div class="watch-board playmat" data-watch-board="${esc(boxId || "")}" aria-live="off">
+    <div class="watch-top">
+      <div class="watch-meta tiny" data-watch-meta>${esc(watchMetaText(frame))}</div>
+      <div class="watch-caption" data-watch-caption="${esc(boxId || "")}" title="${esc(frame.log || "Setup complete")}">${esc(frame.log || "Setup complete")}</div>
+    </div>
     ${watchSideHtml(frame.b, "B")}
     <div class="watch-stadium tiny" data-watch-stadium>${esc(frame.stadium || "No Stadium")}</div>
     ${watchSideHtml(frame.a, "A")}
@@ -3731,16 +3823,17 @@ function paintWatchPiles(container, side) {
     ["deck", "Deck", side?.deck_count ?? 0, null, true],
     ["discard", "Discard", side?.discard_count ?? 0, side?.discard_top, false],
     ["lost", "Lost Zone", side?.lost_zone_count ?? 0, watchLostTop(side), false],
-    ["prizes", "Prizes", side?.prizes_left ?? 0, null, true],
   ];
   piles.forEach(([kind, label, count, top, faceDown]) => {
     const pile = container.querySelector(`[data-watch-pile="${kind}"]`);
     if (!pile) return;
-    const caption = pile.querySelector(".tiny");
-    if (caption) caption.textContent = `${label} · ${count}`;
+    const caption = pile.querySelector(".pile-label");
+    if (caption) caption.textContent = watchPileCaption(label, count);
+    const badge = pile.querySelector(".pile-count");
+    if (badge) badge.textContent = String(count);
     paintWatchSlot(pile.querySelector(".watch-slot"), faceDown ? null : top, {
       faceDown,
-      empty: label,
+      empty: "",
       count,
     });
   });
@@ -3751,11 +3844,18 @@ function paintWatchSide(section, side) {
   const prizeRow = section.querySelector("[data-watch-prizes]");
   const prizeCount = Math.max(0, Number(side?.prizes_left) || 0);
   if (prizeRow && prizeRow.childElementCount !== prizeCount) {
-    prizeRow.replaceChildren(...Array.from({ length: prizeCount }, () => document.createElement("i")));
+    prizeRow.replaceChildren(...Array.from({ length: prizeCount }, () => {
+      const card = document.createElement("i");
+      card.className = "prize-card";
+      return card;
+    }));
   }
   paintWatchPiles(section.querySelector("[data-watch-piles]"), side);
-  syncWatchSlots(section.querySelector("[data-watch-active]"), [side?.active || null], { active: true, empty: "No Active" });
-  syncWatchSlots(section.querySelector("[data-watch-bench]"), watchBenchCards(side), { empty: "Bench" });
+  syncWatchSlots(section.querySelector("[data-watch-active]"), [side?.active || null], { active: true, empty: "Active" });
+  const benchCards = watchBenchCards(side);
+  const benchEl = section.querySelector("[data-watch-bench]");
+  if (benchEl) benchEl.style.setProperty("--bench-slots", String(benchCards.length));
+  syncWatchSlots(benchEl, benchCards, { empty: "Bench" });
   syncWatchSlots(section.querySelector("[data-watch-hand]"), side?.hand || [], { empty: "Hand" });
   const handCount = section.querySelector("header .tiny");
   if (handCount) handCount.textContent = `Hand ${side?.hand_count ?? 0}`;
@@ -3998,6 +4098,7 @@ $("#watchOne").onclick = async () => {
     bindReplay($("#simOut"), "watchReplay", rec);
     bindResultActions($("#simOut"));
     applyArenaResult(rec);
+    setFightWatching(true);
     playWatch("watchReplay");
   } catch (err) {
     resetArenaResult();
@@ -4579,6 +4680,7 @@ async function renderLab() {
 }
 
 async function rematchFight(simId) {
+  setFightWatching(false);
   try {
     const rec = await api(`/api/simulations/${encodeURIComponent(simId)}`);
     const deckA = rec.decks?.a?.id;
