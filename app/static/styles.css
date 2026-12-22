@@ -1011,9 +1011,10 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .play-bench, .play-active, .play-hand { min-height: 0; min-width: 0; }
 .play-bench {
   display: flex;
-  justify-content: center;
+  justify-content: space-evenly;
   align-items: center;
-  gap: 6px;
+  --bench-gap: 6px;
+  gap: var(--bench-gap);
   container-type: size;
 }
 .play-active { display: flex; justify-content: center; align-items: center; }
@@ -1076,7 +1077,7 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 .play-active .watch-slot {
   width: auto;
   height: 100%;
-  max-width: min(var(--watch-card-w, 96px), calc((100% - 24px) / var(--bench-slots, 5)));
+  max-width: min(var(--watch-card-w, 96px), calc((100% - (var(--bench-slots, 5) - 1) * var(--bench-gap, 6px)) / var(--bench-slots, 5)));
   max-height: 100%;
 }
 .play-active .watch-slot {
@@ -1131,18 +1132,6 @@ body.busy > *:not(.busy-mask):not(.confetti) { opacity: 0.7; }
 }
 .watch-tool { top: 2px; }
 .watch-status { top: 16px; color: #bbf7d0; }
-@container card (max-width: 36px) {
-  .watch-hp-num { left: 1px; font-size: 7px; padding: 0 1px; bottom: 7px; }
-  .watch-energy { bottom: 16px; }
-  .watch-energy b { font-size: 6px; min-width: 8px; padding: 0 1px; }
-}
-@container card (max-height: 72px) {
-  .watch-tool, .watch-status { font-size: 7px; line-height: 1; padding: 0 1px; }
-  .watch-tool { top: 1px; }
-  .watch-status { top: 10px; }
-  .watch-energy { bottom: 14px; }
-  .watch-hp-num { bottom: 2px; font-size: 8px; padding: 0 2px; }
-}
 .watch-caption {
   text-align: center; font-weight: 800; padding: 0 8px;
   border-radius: 10px; background: rgba(15, 23, 42, 0.72); color: white;
@@ -1219,7 +1208,24 @@ body.shiny .brand img { animation: spin 4s linear infinite; }
   .play-row { grid-template-columns: calc(var(--watch-card-w) * 1.16) minmax(0, 1fr) calc(var(--watch-card-w) + 6px); gap: 4px; }
   .prize-stack { width: calc(var(--watch-card-w) * 1.12); }
   .pile-label { font-size: 8px; }
+  .play-bench { --bench-gap: 2px; }
   .watch-energy b { min-width: 12px; padding: 0 2px; font-size: 7px; }
+}
+@container card (max-width: 36px) {
+  .watch-hp-num { left: 1px; font-size: 7px; padding: 0 1px; bottom: 7px; }
+  .watch-energy { bottom: 16px; flex-wrap: nowrap; overflow: hidden; gap: 0; justify-content: center; }
+  .watch-energy b { font-size: 6px; min-width: 6px; padding: 0; }
+}
+@container card (max-width: 24px) {
+  .watch-energy { bottom: 12px; }
+  .watch-energy b { font-size: 5px; min-width: 5px; }
+}
+@container card (max-height: 72px) {
+  .watch-tool, .watch-status { font-size: 7px; line-height: 1; padding: 0 1px; }
+  .watch-tool { top: 1px; }
+  .watch-status { top: 10px; }
+  .watch-energy { bottom: 14px; }
+  .watch-hp-num { bottom: 2px; font-size: 8px; padding: 0 2px; }
 }
 #view-fight.watching {
   height: 100%;
