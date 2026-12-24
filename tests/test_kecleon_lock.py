@@ -66,6 +66,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert SET_KECLEON_NAMES.count("Boss's Orders") == 1
     assert SET_KECLEON_NAMES.count("Poké Radar") == 3
     assert SET_KECLEON_NAMES.count("Scoop Up Net") == 1
+    assert SET_KECLEON_NAMES.count("Fire Energy") == 1
+    assert SET_KECLEON_NAMES.count("Night Stretcher") == 1
     assert SET_KECLEON_NAMES.count("VS Seeker") == 0
     deck = build_kecleon_deck()
     assert [c.name for c in deck] == list(SET_KECLEON_NAMES)
@@ -98,6 +100,11 @@ def test_kecleon_list_is_sixty_and_named():
     net = fallback_named("Scoop Up Net")
     assert pictures["Scoop Up Net"]["catalog_id"] == "swsh5-165"
     assert pictures["Scoop Up Net"]["image"] == net.image
+    stretcher = fallback_named("Night Stretcher")
+    assert stretcher.catalog_id == "sv06.5-061"
+    assert stretcher.image == "https://assets.tcgdex.net/en/sv/sv06.5/061/low.webp"
+    assert pictures["Night Stretcher"]["catalog_id"] == "sv06.5-061"
+    assert pictures["Night Stretcher"]["image"] == stretcher.image
     assert "VS Seeker" not in pictures
     ball = fallback_named("Dual Ball")
     assert pictures["Dual Ball"]["catalog_id"] == "ex11-89"
@@ -1710,4 +1717,231 @@ def test_kecleon_net_promotes_a_paid_fezandipiti_over_an_unpaid_kecleon():
     game._scoop_up_net(me, "a")
     game._forced_bounce_target = None
     assert me.active is not None and me.active.card_i == fez
+
+
+STRETCHER = "Put a Pokémon or a Basic Energy card from your discard pile into your hand."
+
+
+def test_night_stretcher_sentence_takes_a_pokemon_or_basic_energy_and_skips_special_energy():
+    card = fallback_named("Night Stretcher")
+    assert card.trainer_kind == "item"
+    assert card.text == STRETCHER
+    assert parse_trainer_effects(STRETCHER) == [{"kind": "night_stretcher"}]
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    psychic = _idx(me, "Psychic Energy")
+    dce = _idx(me, "Double Colorless Energy")
+    fire = _idx(me, "Fire Energy")
+    me.hand = []
+    me.deck = []
+    me.discard = [dce, fire, psychic, kecleon]
+    game._night_stretcher(me, "a")
+    assert kecleon in me.hand
+    assert dce in me.discard
+    assert fire in me.discard
+    assert psychic in me.discard
+    assert game.events.get("night_stretcher") == 1
+    me.hand = []
+    me.discard = [dce, psychic]
+    game._night_stretcher(me, "a")
+    assert psychic in me.hand
+    assert dce in me.discard
+    me.hand = []
+    me.discard = [dce]
+    game._night_stretcher(me, "a")
+    assert dce in me.discard
+    assert me.hand == []
+
+
+def test_kecleon_plays_night_stretcher_from_the_printed_sentence():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    recovered = _idx(me, "Kecleon", skip=1)
+    stretcher = _idx(me, "Energy Loto")
+    me.cards[stretcher] = fallback_named("Night Stretcher")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [stretcher]
+    me.discard = [recovered]
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, recovered, stretcher}]
+    assert me.card(stretcher).text == STRETCHER
+    game._play_trainers(me, foe, "a")
+    assert stretcher in me.discard
+    assert recovered in me.hand
+    assert game.events.get("night_stretcher") == 1
+
+
+def test_kecleon_arven_finds_night_stretcher_and_a_tool_then_recovers_kecleon():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    recovered = _idx(me, "Kecleon", skip=1)
+    arven = _idx(me, "Arven")
+    stretcher = _idx(me, "Energy Loto")
+    scarf = _idx(me, "Rescue Scarf")
+    me.cards[stretcher] = fallback_named("Night Stretcher")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [arven]
+    me.discard = [recovered]
+    used = {active, recovered, arven, stretcher, scarf, net}
+    me.deck = [stretcher, scarf] + [i for i in range(len(me.cards)) if i not in used]
+    assert net not in me.deck
+    game._play_trainers(me, game.players["b"], "a")
+    assert arven in me.discard
+    assert stretcher in me.discard
+    assert recovered in me.hand
+    assert me.supporter_used
+    assert me.active is not None and me.active.tool is not None
+    assert game._is_tool_card(me.card(me.active.tool))
+    assert game.events.get("night_stretcher") == 1
+    assert game.events.get("arven") == 1
+
+
+def test_night_stretcher_takes_kecleon_when_no_attacker_is_left():
+    game = _game()
+    me = game.players["a"]
+    hoopa = _idx(me, "Hoopa-EX")
+    kecleon = _idx(me, "Kecleon")
+    latias = _idx(me, "Latias ex")
+    me.active = Pokemon(card_i=hoopa, played_turn=0)
+    me.bench = []
+    me.hand = []
+    me.discard = [latias, kecleon]
+    assert game._kecleon_stretcher_choice(me) == kecleon
+    game._night_stretcher(me, "a")
+    assert kecleon in me.hand
+    assert latias in me.discard
+
+
+def test_night_stretcher_takes_latias_to_save_retreat_energy():
+    game = _game()
+    me = game.players["a"]
+    hoopa = _idx(me, "Hoopa-EX")
+    kecleon = _idx(me, "Kecleon")
+    latias = _idx(me, "Latias ex")
+    extra = _idx(me, "Kecleon", skip=1)
+    me.active = Pokemon(card_i=hoopa, played_turn=0)
+    me.bench = [Pokemon(card_i=kecleon, played_turn=0)]
+    me.hand = []
+    me.discard = [extra, latias, _idx(me, "Hoopa-EX", skip=1)]
+    assert game._retreat_cost(me, me.active) > 0
+    assert game._kecleon_needs_free_retreat(me)
+    assert game._kecleon_stretcher_choice(me) == latias
+    game._night_stretcher(me, "a")
+    assert latias in me.hand
+    assert extra in me.discard
+
+
+def test_night_stretcher_drawn_by_flip_the_script_still_benches_hoopa():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    fez = _idx(me, "Fezandipiti ex")
+    hoopa = _idx(me, "Hoopa-EX")
+    hoopa_b = _idx(me, "Hoopa-EX", skip=1)
+    stretcher = _idx(me, "Night Stretcher")
+    filler = _idx(me, "Psychic Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=fez, played_turn=0)]
+    me.hand = []
+    me.discard = [hoopa, hoopa_b]
+    me.ko_since_opp_turn = True
+    blocked = {kecleon, fez, hoopa, hoopa_b, stretcher, filler, *me.prizes}
+    rest = [i for i in range(len(me.cards)) if i not in blocked]
+    # Draws pop the end of the deck. The opening draw takes filler, then Flip
+    # the Script draws Night Stretcher.
+    me.deck = rest + [stretcher, filler]
+    foe.active = Pokemon(card_i=_idx(foe, "Starly"), played_turn=0)
+    assert me.card(stretcher).text == STRETCHER
+    game._take_turn("a")
+    assert game.events.get("night_stretcher") == 1
+    assert any(me.card(mon.card_i).name == "Hoopa-EX" for mon in me.in_play())
+    assert hoopa not in me.hand and hoopa_b not in me.hand
+    assert game.events.get("scoundrel_ring", 0) >= 1
+    if any(me.card(mon.card_i).name == "Jirachi-EX" for mon in me.in_play()):
+        assert me.supporter_used
+
+
+def test_night_stretcher_takes_hoopa_so_scoundrel_ring_can_search_again():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    latias = _idx(me, "Latias ex")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=latias, played_turn=0)]
+    me.hand = []
+    me.discard = [hoopa, _idx(me, "Kecleon", skip=1)]
+    assert game._kecleon_stretcher_choice(me) == hoopa
+    game._night_stretcher(me, "a")
+    assert hoopa in me.hand
+    game._play_basics(me)
+    assert any(me.card(mon.card_i).name == "Hoopa-EX" for mon in me.in_play())
+    assert game.events.get("scoundrel_ring", 0) >= 1
+
+
+def test_night_stretcher_takes_the_second_hoopa_while_the_first_is_in_play():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    latias = _idx(me, "Latias ex")
+    hoopa_out = _idx(me, "Hoopa-EX")
+    hoopa_ko = _idx(me, "Hoopa-EX", skip=1)
+    extra = _idx(me, "Kecleon", skip=1)
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=latias, played_turn=0),
+        Pokemon(card_i=hoopa_out, played_turn=0),
+    ]
+    me.hand = []
+    me.discard = [extra, hoopa_ko]
+    assert game._kecleon_stretcher_choice(me) == hoopa_ko
+    game._night_stretcher(me, "a")
+    assert hoopa_ko in me.hand
+    assert extra in me.discard
+
+
+def test_night_stretcher_is_not_urgent_when_the_bench_is_full():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    bench = [
+        _idx(me, "Kecleon", skip=1),
+        _idx(me, "Fezandipiti ex"),
+        _idx(me, "Jirachi-EX"),
+        _idx(me, "Latias ex"),
+        _idx(me, "Fezandipiti ex", skip=1),
+    ]
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [Pokemon(card_i=card_i, played_turn=0) for card_i in bench]
+    me.hand = []
+    me.discard = [hoopa]
+    assert len(me.bench) == game._bench_limit(me)
+    assert game._kecleon_stretcher_choice(me) == hoopa
+    assert not game._kecleon_stretcher_urgent(me)
+
+
+def test_jirachi_searches_arven_ahead_of_penny_for_night_stretcher():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    recovered = _idx(me, "Hoopa-EX")
+    stretcher = _idx(me, "Energy Loto")
+    me.cards[stretcher] = fallback_named("Night Stretcher")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = []
+    me.discard = [recovered]
+    used = {active, recovered, stretcher, net}
+    me.deck = [stretcher] + [i for i in range(len(me.cards)) if i not in used]
+    order = game._jirachi_supporter_prefer(me, game.players["b"])
+    assert order.index("Arven") < order.index("Penny")
 

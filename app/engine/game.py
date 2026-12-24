@@ -1346,6 +1346,14 @@ class Game:
         self._play_basics(me)
         if self.strats[who].name in {"party", "demolish", "slash", "shock", "thrifty", "phantom", "carnival", "g", "celebration", "aura", "thorns", "electro_rain", "regidrago", "mill", "doll", "kecleon"}:
             self._play_trainers(me, foe, who)
+        if self.strats[who].name == "kecleon":
+            # Flip the Script can draw Night Stretcher after the earlier Basic
+            # passes. Alternate Bench and Trainer plays so a recovered Hoopa-EX
+            # or Jirachi-EX can search, then bench whatever that search finds.
+            for _ in range(4):
+                self._play_basics(me)
+                self._play_trainers(me, foe, who)
+            self._play_basics(me)
         if self.strats[who].name == "celebration":
             self._evolve(me, foe, who)
         if self._use_abilities(me, foe, who):
@@ -3075,7 +3083,9 @@ class Game:
                 self._bump("crushing_hammer_heads")
             else:
                 self._bump("crushing_hammer_tails")
-        elif name == "night stretcher":
+        elif name == "night stretcher" or any(
+            eff.get("kind") == "night_stretcher" for eff in parse_trainer_effects(card.text or "")
+        ):
             self._night_stretcher(me, who)
         elif name == "unfair stamp":
             if not me.ko_since_opp_turn:
@@ -5315,6 +5325,7 @@ class Game:
                     "energy loto",
                     "scoop up net",
                     "scoop up cyclone",
+                    "night stretcher",
                 }:
                     if name == "luxury ball" and any(
                         me.card(d).name.lower() == "luxury ball" for d in me.discard
@@ -5323,6 +5334,8 @@ class Game:
                     if name == "scoop up net" and self._kecleon_net_target(me) is None:
                         continue
                     if name == "scoop up cyclone" and self._kecleon_cyclone_target(me) is None:
+                        continue
+                    if name == "night stretcher" and not self._kecleon_stretcher_ready(me):
                         continue
                     has_search_item = True
         return has_search_item and not has_other_supp
@@ -5436,8 +5449,12 @@ class Game:
         # Teammates searches two cards. `_search` still ranks a duplicate
         # Hoopa-EX or Mega above a late prefer name, so the Net has to sit
         # ahead of that hand list when the printed Item has a target.
+        if "night stretcher" not in have and self._kecleon_stretcher_urgent(me):
+            prefer.append("Night Stretcher")
         if "scoop up net" not in have and self._kecleon_net_target(me) is not None:
             prefer.append("Scoop Up Net")
+        if "night stretcher" not in have and self._kecleon_stretcher_ready(me):
+            prefer.append("Night Stretcher")
         prefer.extend(self._kecleon_hand_prefer(me))
         if "scoop up net" not in have and "Scoop Up Net" not in prefer:
             prefer.append("Scoop Up Net")
@@ -5509,6 +5526,14 @@ class Game:
                 and self._kecleon_net_target(me) is not None
             ):
                 return 28.0
+            # Night Stretcher is an Item. Arven finds it with a Tool when the
+            # discard pile can return the attacker, Latias, Hoopa, or another piece.
+            if (
+                "night stretcher" in deck_names
+                and "night stretcher" not in hand_names
+                and self._kecleon_stretcher_ready(me)
+            ):
+                return 30.0 if self._kecleon_stretcher_urgent(me) else 26.0
             return 22.0
         if "boss" in name:
             plan = self._kecleon_gust_plan(me, foe)
@@ -5597,6 +5622,18 @@ class Game:
         if any(eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")):
             # Item. Same replay as Cyclone, and the attached cards go to the discard.
             return 30.0 if self._kecleon_net_target(me) is not None else -20.0
+        if name == "night stretcher" or any(
+            eff.get("kind") == "night_stretcher" for eff in parse_trainer_effects(card.text or "")
+        ):
+            # Item. Recover the attacker, Latias for a free retreat, or Hoopa for the
+            # combo ahead of Scoop Up Net. A later Pokémon stays below Net.
+            if self._kecleon_stretcher_urgent(me):
+                return 24.0
+            if any(me.card(i).is_pokemon for i in me.discard):
+                return 18.0
+            if any(is_basic_energy(me.card(i)) for i in me.discard):
+                return 8.0
+            return -20.0
         if name == "energy retrieval":
             basics = sum(1 for i in me.discard if is_basic_energy(me.card(i)))
             return 10.0 if basics else -15.0
@@ -5685,6 +5722,122 @@ class Game:
         return any(
             eff.get("kind") == "scoop_non_v_gx_to_hand" for eff in parse_trainer_effects(card.text or "")
         )
+
+    def _kecleon_stretcher_ready(self, me: Player) -> bool:
+        """Night Stretcher can take a Pokémon or a Basic Energy card from the discard pile."""
+        return self._kecleon_stretcher_choice(me) is not None
+
+    def _kecleon_named_in_hand_or_play(self, me: Player, name: str) -> bool:
+        key = name.lower()
+        if any(me.card(i).name.lower() == key for i in me.hand):
+            return True
+        return any(me.card(mon.card_i).name.lower() == key for mon in me.in_play())
+
+    def _kecleon_discard_named(self, me: Player, name: str) -> int | None:
+        key = name.lower()
+        for card_i in me.discard:
+            if me.card(card_i).name.lower() == key:
+                return card_i
+        return None
+
+    def _kecleon_needs_free_retreat(self, me: Player) -> bool:
+        """Active is not Kecleon, a Kecleon is waiting, and retreat still costs Energy.
+
+        Skyliner says Basic Pokémon in play have no Retreat Cost. Recovering Latias ex
+        and benching it saves the Energy that retreat would spend.
+        """
+        if not me.active or not me.bench:
+            return False
+        if me.card(me.active.card_i).name.lower() == "kecleon":
+            return False
+        if not any(me.card(mon.card_i).name.lower() == "kecleon" for mon in me.bench):
+            return False
+        if self._basics_retreat_free(me, me.active):
+            return False
+        return self._retreat_cost(me, me.active) > 0
+
+    def _kecleon_can_play_recovered(self, me: Player) -> bool:
+        """A recovered Basic can enter play this turn: as the Active, or onto an open Bench."""
+        if me.active is None:
+            return True
+        return len(me.bench) < self._bench_limit(me)
+
+    def _kecleon_stretcher_urgent(self, me: Player) -> bool:
+        """True when Night Stretcher recovers the attacker, Latias, or Hoopa the board is missing."""
+        if not self._kecleon_can_play_recovered(me):
+            return False
+        choice = self._kecleon_stretcher_choice(me)
+        if choice is None:
+            return False
+        name = me.card(choice).name.lower()
+        if name == "kecleon" and not self._kecleon_named_in_hand_or_play(me, "Kecleon"):
+            return True
+        if name == "latias ex" and self._kecleon_needs_free_retreat(me):
+            return True
+        if name == "hoopa-ex" and not any(me.card(i).name.lower() == "hoopa-ex" for i in me.hand):
+            hoopa_out = sum(1 for mon in me.in_play() if me.card(mon.card_i).name.lower() == "hoopa-ex")
+            if hoopa_out < 2:
+                return True
+        return False
+
+    def _kecleon_stretcher_choice(self, me: Player) -> int | None:
+        """Pick the discard card Night Stretcher puts into the hand.
+
+        Printed line: one Pokémon or one Basic Energy. Important Pokémon come first.
+        No Kecleon in play or in hand takes Kecleon. A stuck Active with Kecleon on
+        the Bench takes Latias ex, so retreat does not spend Energy. Hoopa-EX in the
+        discard and not in hand comes back so Scoundrel Ring can search again.
+        """
+        legal = [
+            card_i
+            for card_i in me.discard
+            if me.card(card_i).is_pokemon
+            or (me.card(card_i).is_energy and is_basic_energy(me.card(card_i)))
+        ]
+        if not legal:
+            return None
+        if not self._kecleon_named_in_hand_or_play(me, "Kecleon"):
+            found = self._kecleon_discard_named(me, "Kecleon")
+            if found is not None:
+                return found
+        if self._kecleon_needs_free_retreat(me) and not self._kecleon_named_in_hand_or_play(me, "Latias ex"):
+            found = self._kecleon_discard_named(me, "Latias ex")
+            if found is not None:
+                return found
+        # Two Hoopa-EX. Scoundrel Ring searches again when the second copy is
+        # played from the hand, even if the first copy is still in play.
+        hoopa_ready = sum(1 for i in me.hand if me.card(i).name.lower() == "hoopa-ex")
+        hoopa_ready += sum(1 for mon in me.in_play() if me.card(mon.card_i).name.lower() == "hoopa-ex")
+        if hoopa_ready < 2 and not any(me.card(i).name.lower() == "hoopa-ex" for i in me.hand):
+            found = self._kecleon_discard_named(me, "Hoopa-EX")
+            if found is not None:
+                return found
+        if not self._kecleon_named_in_hand_or_play(me, "Latias ex"):
+            found = self._kecleon_discard_named(me, "Latias ex")
+            if found is not None:
+                return found
+        prefer = [
+            "jirachi-ex",
+            "fezandipiti ex",
+            "kecleon",
+            "hoopa-ex",
+            "volcanion-ex",
+            "m gardevoir-ex",
+            "m steelix-ex",
+            "m sceptile-ex",
+            "m manectric-ex",
+            "m tyranitar-ex",
+            "m latios-ex",
+            "psychic energy",
+            "fire energy",
+        ]
+        scored: list[tuple[int, int]] = []
+        for card_i in legal:
+            name = me.card(card_i).name.lower()
+            rank = prefer.index(name) if name in prefer else 20
+            scored.append((rank, card_i))
+        scored.sort()
+        return scored[0][1]
 
     def _kecleon_net_target(self, me: Player) -> Pokemon | None:
         """Scoop Up Net returns one non-V, non-GX Pokémon and discards its attachments.
@@ -5815,9 +5968,23 @@ class Game:
         # Arven finds Scoop Up Net and a Tool. Penny finds neither, and it spends
         # the same Supporter. Prefer Arven while the Net is still in the deck.
         if (
+            "night stretcher" in deck
+            and "night stretcher" not in hand_names
+            and self._kecleon_stretcher_urgent(me)
+        ):
+            add("Arven")
+        if (
             "scoop up net" in deck
             and "scoop up net" not in hand_names
             and self._kecleon_net_target(me) is not None
+        ):
+            add("Arven")
+        # Arven finds Night Stretcher and a Tool while the discard pile can pay
+        # the printed line. Penny spends the same Supporter and finds neither.
+        if (
+            "night stretcher" in deck
+            and "night stretcher" not in hand_names
+            and self._kecleon_stretcher_ready(me)
         ):
             add("Arven")
         if self._kecleon_penny_target(me) is not None and not me.supporter_used:
@@ -5862,6 +6029,21 @@ class Game:
         if (
             left
             and self.strats[who].name == "kecleon"
+            and "Night Stretcher" in prefer
+            and self._kecleon_stretcher_urgent(me)
+        ):
+            found = self._search(
+                me,
+                lambda card: card.name.lower() == "night stretcher",
+                prefer=["Night Stretcher"],
+                n=1,
+                source="teammates",
+            )
+            if found is not None:
+                left -= 1
+        if (
+            left
+            and self.strats[who].name == "kecleon"
             and "Scoop Up Net" in prefer
             and self._kecleon_net_target(me) is not None
         ):
@@ -5869,6 +6051,23 @@ class Game:
                 me,
                 lambda card: card.name.lower() == "scoop up net",
                 prefer=["Scoop Up Net"],
+                n=1,
+                source="teammates",
+            )
+            if found is not None:
+                left -= 1
+        # Same Mega rank problem as Scoop Up Net. Night Stretcher is taken first
+        # when the discard pile still holds a Pokémon or a Basic Energy card.
+        if (
+            left
+            and self.strats[who].name == "kecleon"
+            and "Night Stretcher" in prefer
+            and self._kecleon_stretcher_ready(me)
+        ):
+            found = self._search(
+                me,
+                lambda card: card.name.lower() == "night stretcher",
+                prefer=["Night Stretcher"],
                 n=1,
                 source="teammates",
             )
@@ -10294,6 +10493,16 @@ class Game:
                 "psychic energy",
                 "darkness energy",
             ]
+        elif strat_name == "kecleon":
+            card_i = self._kecleon_stretcher_choice(me)
+            if card_i is None:
+                return
+            me.discard.remove(card_i)
+            me.hand.append(card_i)
+            self._bump("night_stretcher")
+            self._bump(f"night_stretcher_{me.name.lower()}")
+            self._log(f"{me.name} Night Stretcher takes {me.card(card_i).name}")
+            return
         else:
             prefer = [
                 "dragapult ex",
@@ -13810,10 +14019,14 @@ class Game:
                 "Battle Compressor",
                 "Ultra Ball",
             ]
-            if self._kecleon_net_target(me) is not None and any(
-                me.card(i).name.lower() == "scoop up net" for i in me.deck
-            ):
+            stretcher_in_deck = any(me.card(i).name.lower() == "night stretcher" for i in me.deck)
+            net_in_deck = any(me.card(i).name.lower() == "scoop up net" for i in me.deck)
+            if self._kecleon_stretcher_urgent(me) and stretcher_in_deck:
+                item_prefer = ["Night Stretcher", *item_prefer]
+            elif self._kecleon_net_target(me) is not None and net_in_deck:
                 item_prefer = ["Scoop Up Net", *item_prefer]
+            elif self._kecleon_stretcher_ready(me) and stretcher_in_deck:
+                item_prefer = ["Night Stretcher", *item_prefer]
             self._search(
                 me,
                 lambda c: c.is_item and not self._is_tool_card(c),
@@ -19000,6 +19213,8 @@ class Game:
             self._puzzle_of_time(me, who, card, int(eff.get("look") or 0), int(eff.get("pair_count") or 0))
         elif kind == "scoop_non_v_gx_to_hand":
             self._scoop_up_net(me, who)
+        elif kind == "night_stretcher":
+            self._night_stretcher(me, who)
         elif kind == "junk_arm":
             if self.strats[who].name == "mill":
                 self._mill_junk_arm(me, foe, int(eff.get("discard") or 2))

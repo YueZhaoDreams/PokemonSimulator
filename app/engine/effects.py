@@ -1481,6 +1481,10 @@ def parse_trainer_effects(text: str) -> list[dict[str, Any]]:
             }
         )
         return effects
+    # Night Stretcher: one Pokémon or one Basic Energy card from the discard pile.
+    if "put a pokemon or a basic energy card from your discard pile into your hand" in t:
+        effects.append({"kind": "night_stretcher"})
+        return effects
     # Sword & Shield Evolution Incense: one Evolution Pokémon into the hand.
     # "An Evolution Pokémon" is one card. Jacq's "up to 2" is a different sentence.
     if (

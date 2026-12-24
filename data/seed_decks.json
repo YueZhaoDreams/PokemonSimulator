@@ -34349,29 +34349,6 @@
         "traits": []
       },
       {
-        "catalog_id": "swsh12.5-153",
-        "name": "Fire Energy",
-        "category": "Energy",
-        "stage": "Basic",
-        "types": [
-          "Fire"
-        ],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": "Fire",
-        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/153/low.webp",
-        "set_name": "Crown Zenith",
-        "text": "",
-        "dex_id": null,
-        "traits": []
-      },
-      {
         "catalog_id": "sv01-166",
         "name": "Arven",
         "category": "Trainer",
@@ -34788,6 +34765,27 @@
         "image": "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
         "set_name": null,
         "text": "Put 1 of your Pok\u00e9mon that isn't a Pok\u00e9mon V or a Pok\u00e9mon-GX into your hand. (Discard all attached cards.)",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "sv06.5-061",
+        "name": "Night Stretcher",
+        "category": "Trainer",
+        "stage": "Item",
+        "types": [],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": "item",
+        "energy_type": null,
+        "image": "https://assets.tcgdex.net/en/sv/sv06.5/061/low.webp",
+        "set_name": null,
+        "text": "Put a Pok\u00e9mon or a Basic Energy card from your discard pile into your hand.",
         "dex_id": null,
         "traits": []
       },
