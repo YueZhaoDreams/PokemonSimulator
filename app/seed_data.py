@@ -6111,7 +6111,7 @@ SET_KECLEON_NAMES = (
     + ["Prism Energy"] * 4
     + ["Counter Energy"] * 3
     + ["Psychic Energy"] * 3
-    + ["Fire Energy"] * 2
+    + ["Fire Energy"]
     + ["Arven"] * 4
     + ["Teammates"] * 4
     + ["Penny"] * 2
@@ -6121,6 +6121,7 @@ SET_KECLEON_NAMES = (
     + ["Rescue Scarf"] * 2
     + ["Energy Loto"]
     + ["Scoop Up Net"]
+    + ["Night Stretcher"]
     + ["Special Charge"]
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]

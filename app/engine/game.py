@@ -1346,6 +1346,14 @@ class Game:
         self._play_basics(me)
         if self.strats[who].name in {"party", "demolish", "slash", "shock", "thrifty", "phantom", "carnival", "g", "celebration", "aura", "thorns", "electro_rain", "regidrago", "mill", "doll", "kecleon"}:
             self._play_trainers(me, foe, who)
+        if self.strats[who].name == "kecleon":
+            # Flip the Script can draw Night Stretcher after the earlier Basic
+            # passes. Alternate Bench and Trainer plays so a recovered Hoopa-EX
+            # or Jirachi-EX can search, then bench whatever that search finds.
+            for _ in range(4):
+                self._play_basics(me)
+                self._play_trainers(me, foe, who)
+            self._play_basics(me)
         if self.strats[who].name == "celebration":
             self._evolve(me, foe, who)
         if self._use_abilities(me, foe, who):
