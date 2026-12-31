@@ -68,6 +68,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert SET_KECLEON_NAMES.count("Scoop Up Net") == 1
     assert SET_KECLEON_NAMES.count("Fire Energy") == 1
     assert SET_KECLEON_NAMES.count("Night Stretcher") == 1
+    assert SET_KECLEON_NAMES.count("Colress's Tenacity") == 1
+    assert SET_KECLEON_NAMES.count("Energy Loto") == 0
     assert SET_KECLEON_NAMES.count("VS Seeker") == 0
     deck = build_kecleon_deck()
     assert [c.name for c in deck] == list(SET_KECLEON_NAMES)
@@ -80,10 +82,9 @@ def test_kecleon_list_is_sixty_and_named():
     druddigon = fallback_named("Druddigon")
     assert druddigon.catalog_id == "sv10.5w-071"
     assert druddigon.image == "https://assets.tcgdex.net/en/sv/sv10.5w/071/low.webp"
-    loto = fallback_named("Energy Loto")
-    assert loto.catalog_id == "swsh10-140"
-    assert loto.image == "https://assets.tcgdex.net/en/swsh/swsh10/140/low.webp"
-    assert "sv08/140" not in (loto.image or "")
+    colress = fallback_named("Colress's Tenacity")
+    assert colress.catalog_id == "sv06.5-057"
+    assert colress.image == "https://assets.tcgdex.net/en/sv/sv06.5/057/low.webp"
     locked = load_seed_deck("kecleon")
     assert locked["name"] == "Kecleon"
     assert locked["id"] == "seed-kecleon"
@@ -95,8 +96,9 @@ def test_kecleon_list_is_sixty_and_named():
     luxury = fallback_named("Luxury Ball")
     assert pictures["Luxury Ball"]["catalog_id"] == "dp7-86"
     assert pictures["Luxury Ball"]["image"] == luxury.image
-    assert pictures["Energy Loto"]["catalog_id"] == "swsh10-140"
-    assert pictures["Energy Loto"]["image"] == loto.image
+    assert pictures["Colress's Tenacity"]["catalog_id"] == "sv06.5-057"
+    assert pictures["Colress's Tenacity"]["image"] == colress.image
+    assert "Energy Loto" not in pictures
     net = fallback_named("Scoop Up Net")
     assert pictures["Scoop Up Net"]["catalog_id"] == "swsh5-165"
     assert pictures["Scoop Up Net"]["image"] == net.image
@@ -225,7 +227,7 @@ def test_poke_radar_takes_every_pokemon_from_the_printed_look():
         _idx(me, "Kecleon"),
         _idx(me, "Fire Energy"),
         _idx(me, "Fezandipiti ex"),
-        _idx(me, "Energy Loto"),
+        _idx(me, "Colress's Tenacity"),
         _idx(me, "Psychic Energy"),
     ]
     me.hand = [radar]
@@ -444,11 +446,14 @@ def test_penny_replays_hoopa_and_searches_again():
         _idx(me, "M Manectric-EX"),
         _idx(me, "M Latios-EX"),
     ]
+    jirachi = _idx(me, "Jirachi-EX")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
     me.bench = []
     me.hand = [hoopa, penny]
-    me.deck = exes + [i for i in range(len(me.cards)) if i not in {kecleon, hoopa, penny, *exes}]
-    me.discard = []
+    me.deck = exes + [
+        i for i in range(len(me.cards)) if i not in {kecleon, hoopa, penny, jirachi, *exes}
+    ]
+    me.discard = [jirachi]
     game._play_basics(me)
     assert game.events.get("scoundrel_ring") == 3
     assert any(me.card(mon.card_i).name == "Hoopa-EX" for mon in me.bench)
@@ -811,9 +816,9 @@ def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
             elif card.get("name") == "Luxury Ball":
                 card["catalog_id"] = "dp7-00"
                 card["image"] = None
-            elif card.get("name") == "Energy Loto":
-                card["catalog_id"] = "sv08-140"
-                card["image"] = "https://assets.tcgdex.net/en/sv/sv08/140/low.webp"
+            elif card.get("name") == "Colress's Tenacity":
+                card["catalog_id"] = "sv01-084"
+                card["image"] = "https://assets.tcgdex.net/en/sv/sv01/084/low.webp"
         conn.execute(
             "UPDATE decks SET cards_json=? WHERE id='seed-kecleon'",
             (json.dumps(cards),),
@@ -825,16 +830,16 @@ def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
         )
     kecleon = next(c for c in stored if c.get("name") == "Kecleon")
     luxury = next(c for c in stored if c.get("name") == "Luxury Ball")
-    loto = next(c for c in stored if c.get("name") == "Energy Loto")
+    colress = next(c for c in stored if c.get("name") == "Colress's Tenacity")
     assert kecleon["catalog_id"] == "me06-083"
     assert "me06/083" in kecleon["image"]
     assert "Colorful Whip" in kecleon["attacks"][0]["name"]
     assert luxury["catalog_id"] == "dp7-86"
     assert "dp/dp7/86" in luxury["image"]
     assert not any(c.get("name") == "Druddigon" for c in stored)
-    assert loto["catalog_id"] == "swsh10-140"
-    assert "swsh10/140" in loto["image"]
-    assert "sv08/140" not in loto["image"]
+    assert colress["catalog_id"] == "sv06.5-057"
+    assert "sv06.5/057" in colress["image"]
+    assert "sv01/084" not in colress["image"]
 
 
 def _doll_game():
@@ -1816,8 +1821,7 @@ def test_kecleon_plays_night_stretcher_from_the_printed_sentence():
     foe = game.players["b"]
     active = _idx(me, "Kecleon")
     recovered = _idx(me, "Kecleon", skip=1)
-    stretcher = _idx(me, "Energy Loto")
-    me.cards[stretcher] = fallback_named("Night Stretcher")
+    stretcher = _idx(me, "Night Stretcher")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.hand = [stretcher]
     me.discard = [recovered]
@@ -1836,9 +1840,8 @@ def test_kecleon_arven_finds_night_stretcher_and_a_tool_then_recovers_kecleon():
     active = _idx(me, "Kecleon")
     recovered = _idx(me, "Kecleon", skip=1)
     arven = _idx(me, "Arven")
-    stretcher = _idx(me, "Energy Loto")
+    stretcher = _idx(me, "Night Stretcher")
     scarf = _idx(me, "Rescue Scarf")
-    me.cards[stretcher] = fallback_named("Night Stretcher")
     net = _idx(me, "Scoop Up Net")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.hand = [arven]
@@ -1989,8 +1992,7 @@ def test_jirachi_searches_arven_ahead_of_penny_for_night_stretcher():
     me = game.players["a"]
     active = _idx(me, "Kecleon")
     recovered = _idx(me, "Hoopa-EX")
-    stretcher = _idx(me, "Energy Loto")
-    me.cards[stretcher] = fallback_named("Night Stretcher")
+    stretcher = _idx(me, "Night Stretcher")
     net = _idx(me, "Scoop Up Net")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.hand = []
@@ -2015,8 +2017,7 @@ def test_colress_tenacity_sentence_searches_a_stadium_and_an_energy():
     game = _game()
     me = game.players["a"]
     kecleon = _idx(me, "Kecleon")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     dce = _idx(me, "Double Colorless Energy")
     prism = _idx(me, "Prism Energy")
@@ -2044,8 +2045,7 @@ def test_boss_beats_colress_when_the_gust_raises_this_turns_prizes():
     kecleon = _idx(me, "Kecleon")
     dce = _idx(me, "Double Colorless Energy")
     boss = _idx(me, "Boss's Orders")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     fuel = [
         _idx(me, "M Gardevoir-EX"),
@@ -2080,8 +2080,7 @@ def test_colress_tenacity_still_takes_double_colorless_when_one_copy_is_in_hand(
     held = _idx(me, "Double Colorless Energy", skip=1)
     deck_dce = _idx(me, "Double Colorless Energy", skip=2)
     counter = _idx(me, "Counter Energy")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[attached])
     me.hand = [colress, held]
@@ -2104,8 +2103,7 @@ def test_colress_tenacity_beats_arven_when_only_neutralization_zone_is_missing()
     kecleon = _idx(me, "Kecleon")
     hoopa = _idx(me, "Hoopa-EX")
     dce = _idx(me, "Double Colorless Energy")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     arven = _idx(me, "Arven")
     zone = _idx(me, "Neutralization Zone")
     net = _idx(me, "Scoop Up Net")
@@ -2130,8 +2128,7 @@ def test_kecleon_plays_colress_tenacity_when_whip_has_no_energy():
     me = game.players["a"]
     foe = game.players["b"]
     active = _idx(me, "Kecleon")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     arven = _idx(me, "Arven")
     dce = _idx(me, "Double Colorless Energy")
     zone = _idx(me, "Neutralization Zone")
@@ -2159,8 +2156,7 @@ def test_colress_tenacity_beats_penny_after_jirachi_finds_it():
     bench = _idx(me, "Kecleon", skip=1)
     jirachi = _idx(me, "Jirachi-EX")
     penny = _idx(me, "Penny")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     zone = _idx(me, "Neutralization Zone")
     me.active = Pokemon(card_i=active, played_turn=0)
@@ -2191,8 +2187,7 @@ def test_penny_waits_while_night_stretcher_can_recover_jirachi_for_colress():
     jirachi = _idx(me, "Jirachi-EX")
     penny = _idx(me, "Penny")
     stretcher = _idx(me, "Night Stretcher")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     zone = _idx(me, "Neutralization Zone")
     me.active = Pokemon(card_i=active, played_turn=0)
@@ -2220,8 +2215,7 @@ def test_jirachi_searches_colress_tenacity_when_energy_or_zone_is_missing():
     game = _game()
     me = game.players["a"]
     kecleon = _idx(me, "Kecleon")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
@@ -2244,8 +2238,7 @@ def test_jirachi_searches_boss_before_colress_when_the_gust_raises_prizes():
     jirachi = _idx(me, "Jirachi-EX")
     dce = _idx(me, "Double Colorless Energy")
     boss = _idx(me, "Boss's Orders")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     fuel = [
         _idx(me, "M Gardevoir-EX"),
@@ -2278,8 +2271,7 @@ def test_teammates_leaves_colress_tenacity_in_the_deck():
     me = game.players["a"]
     kecleon = _idx(me, "Kecleon")
     teammates = _idx(me, "Teammates")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     counters = [i for i, card in enumerate(me.cards) if card.name == "Counter Energy"]
     prisms = [i for i, card in enumerate(me.cards) if card.name == "Prism Energy"]
@@ -2302,8 +2294,7 @@ def test_jirachi_searches_colress_for_neutralization_zone_before_scoop_up_net():
     kecleon = _idx(me, "Kecleon")
     hoopa = _idx(me, "Hoopa-EX")
     jirachi = _idx(me, "Jirachi-EX")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     dce = _idx(me, "Double Colorless Energy")
     net = _idx(me, "Scoop Up Net")
@@ -2332,8 +2323,7 @@ def test_penny_plays_when_flip_the_script_is_the_only_path_to_jirachi():
     bench = _idx(me, "Kecleon")
     jirachi = _idx(me, "Jirachi-EX")
     penny = _idx(me, "Penny")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=fez, played_turn=0)
     me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
@@ -2367,8 +2357,7 @@ def test_teammates_takes_neutralization_zone_and_double_colorless_energy():
     me = game.players["a"]
     kecleon = _idx(me, "Kecleon")
     teammates = _idx(me, "Teammates")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     dce = _idx(me, "Double Colorless Energy")
     net = _idx(me, "Scoop Up Net")
@@ -2539,8 +2528,7 @@ def test_arven_beats_colress_when_night_stretcher_recovers_kecleon():
     recovered = _idx(me, "Kecleon")
     stretcher = _idx(me, "Night Stretcher")
     arven = _idx(me, "Arven")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.hand = [arven, colress]
     me.discard = [recovered]
@@ -2569,8 +2557,7 @@ def test_colress_tenacity_plays_under_item_lock_when_night_stretcher_cannot():
     active = _idx(me, "Fezandipiti ex")
     recovered = _idx(me, "Kecleon")
     stretcher = _idx(me, "Night Stretcher")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     zone = _idx(me, "Neutralization Zone")
     me.active = Pokemon(card_i=active, played_turn=0)
@@ -2598,8 +2585,7 @@ def test_penny_plays_under_item_lock_when_night_stretcher_cannot_recover_jirachi
     jirachi = _idx(me, "Jirachi-EX")
     penny = _idx(me, "Penny")
     stretcher = _idx(me, "Night Stretcher")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=active, played_turn=0, energy=[dce])
     me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
@@ -2625,8 +2611,7 @@ def test_penny_still_plays_when_jirachi_has_been_in_play_since_last_turn():
     bench = _idx(me, "Kecleon", skip=1)
     jirachi = _idx(me, "Jirachi-EX")
     penny = _idx(me, "Penny")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.bench = [
@@ -2655,8 +2640,7 @@ def test_arven_recovers_discarded_jirachi_when_night_stretcher_is_still_in_the_d
     jirachi = _idx(me, "Jirachi-EX")
     stretcher = _idx(me, "Night Stretcher")
     arven = _idx(me, "Arven")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.hand = [arven]
@@ -2684,8 +2668,7 @@ def test_arven_still_finds_night_stretcher_when_jirachi_can_find_colress():
     jirachi = _idx(me, "Jirachi-EX")
     stretcher = _idx(me, "Night Stretcher")
     arven = _idx(me, "Arven")
-    colress = _idx(me, "Energy Loto")
-    me.cards[colress] = fallback_named("Colress's Tenacity")
+    colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
     me.active = Pokemon(card_i=active, played_turn=0)
     me.bench = [Pokemon(card_i=jirachi, played_turn=0)]

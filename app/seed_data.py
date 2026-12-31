@@ -6119,7 +6119,7 @@ SET_KECLEON_NAMES = (
     + ["Poké Radar"] * 3
     + ["Nest Ball"] * 2
     + ["Rescue Scarf"] * 2
-    + ["Energy Loto"]
+    + ["Colress's Tenacity"]
     + ["Scoop Up Net"]
     + ["Night Stretcher"]
     + ["Special Charge"]
