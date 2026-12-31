@@ -12,7 +12,7 @@ from app.engine.effects import (
     parse_trainer_effects,
 )
 from app.engine.game import Game, Pokemon
-from app.engine.models import Card, default_family_rules
+from app.engine.models import Card, default_family_rules, standard_60_rules
 from app.engine.strategies import StrategySpec
 from app.seed_data import IRON_THORNS_NAMES, build_fallback_deck, fallback_named
 
@@ -408,3 +408,32 @@ def test_techno_radar_fails_without_a_second_hand_card():
     game._search_future(me, 2)
     assert game.events.get("techno_radar_fail") == 1
     assert me.hand == []
+
+
+def test_thorns_colress_still_takes_lightning_when_double_colorless_is_in_the_list():
+    game = Game(
+        build_fallback_deck(
+            ["Iron Thorns ex", "Colress's Tenacity", "Lost City", "Double Colorless Energy"]
+            + ["Lightning Energy"] * 56
+        ),
+        build_fallback_deck(["Starly"] + ["Hop"] * 59),
+        standard_60_rules(),
+        StrategySpec.from_dict("thorns"),
+        StrategySpec.from_dict("balanced"),
+        Random(1),
+    )
+    me = game.players["a"]
+    thorns = _idx(me, "Iron Thorns ex")
+    colress = _idx(me, "Colress's Tenacity")
+    city = _idx(me, "Lost City")
+    dce = _idx(me, "Double Colorless Energy")
+    light = _idx(me, "Lightning Energy")
+    me.active = Pokemon(card_i=thorns, played_turn=0)
+    me.hand = [colress]
+    me.deck = [city, dce, light] + [
+        i for i in range(len(me.cards)) if i not in {thorns, colress, city, dce, light}
+    ]
+    game._play_trainers(me, game.players["b"], "a")
+    assert colress in me.discard
+    assert any(me.card(i).name == "Lightning Energy" for i in me.hand)
+    assert dce not in me.hand

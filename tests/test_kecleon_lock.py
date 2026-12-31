@@ -599,6 +599,27 @@ def test_prism_attaches_to_the_basic_fighter_that_needs_the_type():
     assert game._choose_energy_card(me, unpaid, strat) == dce
 
 
+def test_kecleon_attaches_counter_energy_before_prism_when_counter_pays_whip():
+    game = _game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    prism = _idx(me, "Prism Energy")
+    counter = _idx(me, "Counter Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = [prism, counter]
+    me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, prism, counter}]
+    foe.prizes = list(foe.prizes)[: max(0, len(me.prizes) - 1)]
+    strat = StrategySpec.from_dict("kecleon")
+    assert game._prizes_behind(me)
+    assert game._choose_energy_card(me, me.active, strat) == counter
+    game._attach_energy(me, "a")
+    whip = next(atk for atk in me.card(kecleon).attacks if atk.name == "Colorful Whip")
+    assert can_pay_energy(game._energy_pool(me, me.active), game._attack_cost(me, me.active, whip))
+    assert counter in me.active.energy
+    assert prism in me.hand
+
+
 def test_second_counter_catcher_leaves_the_last_counter_gain():
     from data.lab.kecleon_greedy import _leave_last_counter_gain
 
@@ -1071,7 +1092,7 @@ def test_kecleon_doll_hold_allows_boss_past_zero_prize_doll():
     assert foe.active is not None and foe.card(foe.active.card_i).name == "Sableye"
 
 
-def test_kecleon_boss_waits_when_a_low_hp_kecleon_will_retreat():
+def test_kecleon_boss_follows_a_low_hp_kecleon_that_stays_to_whip():
     game = _game()
     game.turn = 4
     me = game.players["a"]
@@ -1095,6 +1116,40 @@ def test_kecleon_boss_waits_when_a_low_hp_kecleon_will_retreat():
     foe.cards[1] = fallback_named("Fezandipiti ex")
     foe.active = Pokemon(card_i=0, played_turn=0)
     foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    # The Benched Kecleon cannot Whip, so the charged Active stays and Boss's
+    # Orders can pull the closing Fezandipiti ex.
+    assert game._kecleon_low_hp_bench_slot(me) is None
+    assert game._kecleon_gust_plan(me, foe) is not None
+    game._play_trainers(me, foe, "a")
+    assert boss in me.discard
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "Fezandipiti ex"
+
+
+def test_kecleon_boss_waits_when_a_low_hp_kecleon_retreats_into_an_unpaid_bench():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.prizes_taken = 4
+    kecleon = _idx(me, "Kecleon")
+    bench_kecleon = _idx(me, "Kecleon", skip=1)
+    latias = _idx(me, "Latias ex")
+    boss = _idx(me, "Boss's Orders")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, *fuel])
+    me.active.damage = 60
+    me.bench = [Pokemon(card_i=bench_kecleon, played_turn=0), Pokemon(card_i=latias, played_turn=0)]
+    foe.cards[0] = fallback_named("M Tyranitar-EX")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    assert game._retreat_cost(me, me.active) == 0
+    assert game._kecleon_low_hp_bench_slot(me) is me.bench[0]
     assert game._kecleon_gust_plan(me, foe) is None
     game._play_trainers(me, foe, "a")
     assert boss in me.hand
@@ -1200,15 +1255,15 @@ def test_kecleon_teammates_can_search_scoop_up_net():
     prism = _idx(me, "Prism Energy")
     latias = _idx(me, "Latias ex")
     jirachi = _idx(me, "Jirachi-EX")
-    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.active = Pokemon(card_i=kecleon, energy=[dce], played_turn=0)
     me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
     me.hand = [teammates, latias, jirachi]
     me.discard = []
-    used = {kecleon, hoopa, teammates, latias, jirachi}
+    used = {kecleon, hoopa, teammates, latias, jirachi, dce}
     me.deck = [i for i in range(len(me.cards)) if i not in used]
     me.ko_since_opp_turn = True
     assert net in me.deck
-    assert dce in me.deck and counter in me.deck and prism in me.deck
+    assert counter in me.deck and prism in me.deck
     assert "Scoop Up Net" in game._kecleon_teammates_prefer(me)
     game._search_if_ko_last_turn(me, teammates, 2)
     assert net in me.hand
@@ -1944,4 +1999,928 @@ def test_jirachi_searches_arven_ahead_of_penny_for_night_stretcher():
     me.deck = [stretcher] + [i for i in range(len(me.cards)) if i not in used]
     order = game._jirachi_supporter_prefer(me, game.players["b"])
     assert order.index("Arven") < order.index("Penny")
+
+
+COLRESS_TENACITY = (
+    "Search your deck for a Stadium card and an Energy card, reveal them, "
+    "and put them into your hand. Then, shuffle your deck."
+)
+
+
+def test_colress_tenacity_sentence_searches_a_stadium_and_an_energy():
+    card = fallback_named("Colress's Tenacity")
+    assert card.is_supporter
+    assert card.text == COLRESS_TENACITY
+    assert parse_trainer_effects(COLRESS_TENACITY) == [{"kind": "search_stadium_and_energy"}]
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    dce = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = [colress]
+    used = {kecleon, colress, zone, dce, prism}
+    me.deck = [zone, prism, dce] + [i for i in range(len(me.cards)) if i not in used]
+    game._play_trainers(me, game.players["b"], "a")
+    assert colress in me.discard
+    assert dce in me.hand
+    assert prism not in me.hand
+    assert zone in me.hand or (game.stadium_name or "") == "Neutralization Zone"
+    assert game.events.get("colress") == 1
+    assert game.events.get("colress_a") == 1
+    game._play_trainers(me, game.players["b"], "a")
+    assert (game.stadium_name or "") == "Neutralization Zone"
+
+
+def test_boss_beats_colress_when_the_gust_raises_this_turns_prizes():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    foe.prizes_taken = 1
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    _script_board(me, kecleon, [boss, colress, *fuel], energy=[dce])
+    me.deck = [zone] + [i for i in me.deck if i != zone]
+    foe.cards[0] = fallback_named("Kecleon")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    assert game._kecleon_gust_plan(me, foe) is not None
+    assert game._kecleon_gust_plan(me, foe)[3] is False
+    assert game._kecleon_zone_missing(me)
+    assert game._kecleon_trainer_score(me, foe, me.card(boss)) > game._kecleon_trainer_score(
+        me, foe, me.card(colress)
+    )
+    game._play_trainers(me, foe, "a")
+    assert boss in me.discard
+    assert colress in me.hand
+    assert foe.active is not None and foe.card(foe.active.card_i).name == "Fezandipiti ex"
+
+
+def test_colress_tenacity_still_takes_double_colorless_when_one_copy_is_in_hand():
+    game = _game()
+    game.turn = 3
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    attached = _idx(me, "Double Colorless Energy")
+    held = _idx(me, "Double Colorless Energy", skip=1)
+    deck_dce = _idx(me, "Double Colorless Energy", skip=2)
+    counter = _idx(me, "Counter Energy")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[attached])
+    me.hand = [colress, held]
+    used = {kecleon, attached, held, deck_dce, counter, colress, zone}
+    me.deck = [zone, deck_dce, counter] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_zone_missing(me)
+    game._play_trainers(me, game.players["b"], "a")
+    assert colress in me.discard
+    assert deck_dce in me.hand
+    assert counter not in me.hand
+    assert game.events.get("colress") == 1
+
+
+def test_colress_tenacity_beats_arven_when_only_neutralization_zone_is_missing():
+    game = _game()
+    game.turn = 3
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    dce = _idx(me, "Double Colorless Energy")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    arven = _idx(me, "Arven")
+    zone = _idx(me, "Neutralization Zone")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[dce])
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = [colress, arven]
+    used = {kecleon, hoopa, dce, colress, arven, zone, net}
+    me.deck = [zone, net] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_zone_missing(me)
+    assert game._kecleon_net_target(me) is not None
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert arven in me.hand
+    assert zone in me.hand or (game.stadium_name or "") == "Neutralization Zone"
+    assert game.events.get("colress") == 1
+
+
+def test_kecleon_plays_colress_tenacity_when_whip_has_no_energy():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    arven = _idx(me, "Arven")
+    dce = _idx(me, "Double Colorless Energy")
+    zone = _idx(me, "Neutralization Zone")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [colress, arven]
+    used = {active, colress, arven, dce, zone}
+    me.deck = [dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    assert me.card(colress).text == COLRESS_TENACITY
+    assert game._kecleon_trainer_score(me, foe, me.card(colress)) > game._kecleon_trainer_score(
+        me, foe, me.card(arven)
+    )
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert dce in me.hand
+    assert zone in me.hand or (game.stadium_name or "") == "Neutralization Zone"
+    assert game.events.get("colress") == 1
+
+
+def test_colress_tenacity_beats_penny_after_jirachi_finds_it():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    jirachi = _idx(me, "Jirachi-EX")
+    penny = _idx(me, "Penny")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    zone = _idx(me, "Neutralization Zone")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
+    me.hand = [jirachi, penny]
+    used = {active, bench, jirachi, penny, colress, dce, zone}
+    me.deck = [colress, dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    game._play_basics(me)
+    assert colress in me.hand
+    assert game._kecleon_penny_target(me) is not None
+    assert game._kecleon_trainer_score(me, foe, me.card(colress)) > game._kecleon_trainer_score(
+        me, foe, me.card(penny)
+    )
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert penny in me.hand
+    assert any(me.card(i).name == "Double Colorless Energy" for i in me.hand)
+    assert game.events.get("colress") == 1
+
+
+def test_penny_waits_while_night_stretcher_can_recover_jirachi_for_colress():
+    game = _game()
+    game.turn = 2
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    jirachi = _idx(me, "Jirachi-EX")
+    penny = _idx(me, "Penny")
+    stretcher = _idx(me, "Night Stretcher")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    zone = _idx(me, "Neutralization Zone")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
+    me.hand = [penny, stretcher]
+    me.discard = [jirachi]
+    used = {active, bench, jirachi, penny, stretcher, colress, dce, zone}
+    me.deck = [colress, dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    assert game._kecleon_penny_target(me) is not None
+    assert game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_trainer_score(me, foe, me.card(penny)) < 0
+    game._play_trainers(me, foe, "a")
+    assert penny in me.hand
+    assert not me.supporter_used
+    assert jirachi in me.hand
+    game._play_basics(me)
+    assert colress in me.hand
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert any(me.card(i).name == "Double Colorless Energy" for i in me.hand)
+    assert game.events.get("colress") == 1
+
+
+def test_jirachi_searches_colress_tenacity_when_energy_or_zone_is_missing():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = []
+    used = {kecleon, colress, zone, dce}
+    me.deck = [colress, zone, dce] + [i for i in range(len(me.cards)) if i not in used]
+    order = game._jirachi_supporter_prefer(me, game.players["b"])
+    assert "Colress's Tenacity" in order
+    assert order.index("Colress's Tenacity") < order.index("Arven")
+
+
+def test_jirachi_searches_boss_before_colress_when_the_gust_raises_prizes():
+    game = _game()
+    game.turn = 4
+    me = game.players["a"]
+    foe = game.players["b"]
+    foe.prizes_taken = 1
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    jirachi = _idx(me, "Jirachi-EX")
+    dce = _idx(me, "Double Colorless Energy")
+    boss = _idx(me, "Boss's Orders")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    fuel = [
+        _idx(me, "M Gardevoir-EX"),
+        _idx(me, "M Steelix-EX"),
+        _idx(me, "Volcanion-EX"),
+        _idx(me, "M Sceptile-EX"),
+    ]
+    me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[dce])
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = [jirachi, *fuel]
+    used = {kecleon, hoopa, jirachi, dce, boss, colress, zone, *fuel}
+    me.deck = [boss, colress, zone] + [i for i in range(len(me.cards)) if i not in used]
+    foe.cards[0] = fallback_named("Kecleon")
+    foe.cards[1] = fallback_named("Fezandipiti ex")
+    foe.active = Pokemon(card_i=0, played_turn=0)
+    foe.bench = [Pokemon(card_i=1, played_turn=0)]
+    assert game._kecleon_gust_plan(me, foe) is not None
+    assert game._kecleon_gust_plan(me, foe)[3] is False
+    assert game._kecleon_zone_missing(me)
+    order = game._jirachi_supporter_prefer(me, foe)
+    assert order.index("Boss's Orders") < order.index("Colress's Tenacity")
+    game._play_basics(me)
+    assert boss in me.hand
+    assert colress not in me.hand
+
+
+def test_teammates_leaves_colress_tenacity_in_the_deck():
+    game = _game()
+    game.stadium_name = "Neutralization Zone"
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    teammates = _idx(me, "Teammates")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    counters = [i for i, card in enumerate(me.cards) if card.name == "Counter Energy"]
+    prisms = [i for i, card in enumerate(me.cards) if card.name == "Prism Energy"]
+    mega = _idx(me, "M Gardevoir-EX")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[dce])
+    me.hand = [teammates, *counters, *prisms]
+    me.ko_since_opp_turn = True
+    used = {kecleon, teammates, colress, dce, mega, *counters, *prisms}
+    me.deck = [colress, mega] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_colress_ready(me) is False
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert colress not in me.hand
+    assert colress in me.deck
+
+
+def test_jirachi_searches_colress_for_neutralization_zone_before_scoop_up_net():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    jirachi = _idx(me, "Jirachi-EX")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    dce = _idx(me, "Double Colorless Energy")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[dce])
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = [jirachi]
+    used = {kecleon, hoopa, jirachi, colress, zone, dce, net}
+    me.deck = [colress, zone, net] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_zone_missing(me)
+    assert game._kecleon_net_target(me) is not None
+    order = game._jirachi_supporter_prefer(me, game.players["b"])
+    assert order.index("Colress's Tenacity") < order.index("Arven")
+    game._play_basics(me)
+    assert colress in me.hand
+    assert net not in me.hand
+
+
+def test_penny_plays_when_flip_the_script_is_the_only_path_to_jirachi():
+    game = _game()
+    game.turn = 3
+    game.stadium_name = "Neutralization Zone"
+    me = game.players["a"]
+    foe = game.players["b"]
+    fez = _idx(me, "Fezandipiti ex")
+    bench = _idx(me, "Kecleon")
+    jirachi = _idx(me, "Jirachi-EX")
+    penny = _idx(me, "Penny")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=fez, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
+    me.hand = [penny]
+    me.ko_since_opp_turn = True
+    used = {fez, bench, jirachi, penny, colress, dce}
+    me.deck = [jirachi, colress, dce] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_penny_target(me) is not None
+    assert game._kecleon_trainer_score(me, foe, me.card(penny)) > 0
+    game._play_trainers(me, foe, "a")
+    assert penny in me.discard
+    assert me.supporter_used
+
+
+def test_colress_tenacity_still_searches_when_prism_energy_cannot_pay_whip():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    prism = _idx(me, "Prism Energy")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = [prism]
+    used = {kecleon, prism, dce}
+    me.deck = [dce] + [i for i in range(len(me.cards)) if i not in used]
+    assert game._kecleon_energy_search_needed(me)
+
+
+def test_teammates_takes_neutralization_zone_and_double_colorless_energy():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    teammates = _idx(me, "Teammates")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    zone = _idx(me, "Neutralization Zone")
+    dce = _idx(me, "Double Colorless Energy")
+    net = _idx(me, "Scoop Up Net")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = [teammates, net]
+    me.ko_since_opp_turn = True
+    used = {kecleon, teammates, colress, zone, dce, net}
+    me.deck = [colress, zone, dce] + [i for i in range(len(me.cards)) if i not in used]
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert zone in me.hand
+    assert any(me.card(i).name == "Double Colorless Energy" for i in me.hand)
+    assert colress not in me.hand
+
+
+def test_teammates_takes_double_colorless_before_scoop_up_net():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    teammates = _idx(me, "Teammates")
+    net = _idx(me, "Scoop Up Net")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0)]
+    me.hand = [teammates]
+    me.ko_since_opp_turn = True
+    used = {kecleon, hoopa, teammates, net, dce}
+    me.deck = [net, dce] + [i for i in range(len(me.cards)) if i not in used]
+    game.stadium_name = "Neutralization Zone"
+    assert game._kecleon_net_target(me) is not None
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert any(me.card(i).name == "Double Colorless Energy" for i in me.hand)
+
+
+def test_teammates_takes_counter_energy_after_double_colorless_is_gone():
+    game = _game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    teammates = _idx(me, "Teammates")
+    counter = _idx(me, "Counter Energy")
+    volcanion = _idx(me, "Volcanion-EX")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = [teammates]
+    me.ko_since_opp_turn = True
+    # Counter Energy provides two Energy only while this player has more
+    # Prize cards remaining. Double Colorless Energy is already gone.
+    me.prizes = list(me.prizes)
+    foe.prizes = list(foe.prizes)[: max(0, len(me.prizes) - 1)]
+    used = {kecleon, teammates, counter, volcanion}
+    me.deck = [volcanion, counter] + [
+        i
+        for i in range(len(me.cards))
+        if i not in used and me.card(i).name != "Double Colorless Energy"
+    ]
+    game.stadium_name = "Neutralization Zone"
+    whip = game._kecleon_whip_attack(me, me.active)
+    assert whip is not None
+    assert game._prizes_behind(me)
+    assert game._kecleon_deck_attach_pays(me, me.active, whip)
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert any(me.card(i).name == "Counter Energy" for i in me.hand)
+    assert volcanion not in me.hand
+
+
+def test_teammates_takes_prism_energy_when_one_energy_already_pays_half_of_whip():
+    game = _game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    kecleon = _idx(me, "Kecleon")
+    teammates = _idx(me, "Teammates")
+    attached = _idx(me, "Prism Energy")
+    prism = _idx(me, "Prism Energy", skip=1)
+    latias = _idx(me, "Latias ex")
+    volcanion = _idx(me, "Volcanion-EX")
+    me.active = Pokemon(card_i=kecleon, energy=[attached], played_turn=0)
+    me.hand = [teammates]
+    me.ko_since_opp_turn = True
+    me.prizes = list(me.prizes)
+    foe.prizes = list(me.prizes)
+    used = {kecleon, teammates, attached, prism, latias, volcanion}
+    me.deck = [latias, volcanion, prism] + [
+        i
+        for i in range(len(me.cards))
+        if i not in used
+        and me.card(i).name not in {"Double Colorless Energy", "Counter Energy"}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    whip = game._kecleon_whip_attack(me, me.active)
+    assert whip is not None
+    assert not can_pay_energy(
+        game._energy_pool(me, me.active), game._attack_cost(me, me.active, whip)
+    )
+    assert game._kecleon_energy_search_needed(me)
+    assert game._kecleon_whip_energy_name(me) == "Prism Energy"
+    game._search_if_ko_last_turn(me, teammates, 2)
+    assert any(me.card(i).name == "Prism Energy" for i in me.hand)
+    assert latias not in me.hand
+    assert volcanion not in me.hand
+
+
+def test_colress_tenacity_does_not_search_when_deck_energy_cannot_pay_whip():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    prism = _idx(me, "Prism Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0)
+    me.hand = []
+    me.deck = [prism] + [
+        i
+        for i in range(len(me.cards))
+        if i not in {kecleon, prism} and not me.card(i).is_energy
+    ]
+    game.stadium_name = "Neutralization Zone"
+    game.players["b"].prizes = list(me.prizes)
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_does_not_search_prism_for_a_healthy_unpaid_active():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    latias = _idx(me, "Latias ex")
+    charged = _idx(me, "Prism Energy")
+    deck_prism = _idx(me, "Prism Energy", skip=1)
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=bench, energy=[charged], played_turn=0),
+        Pokemon(card_i=latias, played_turn=0),
+    ]
+    me.hand = []
+    me.deck = [deck_prism] + [
+        i
+        for i in range(len(me.cards))
+        if i not in {active, bench, latias, charged, deck_prism}
+        and me.card(i).name not in {"Double Colorless Energy", "Counter Energy"}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    game.players["b"].prizes = list(me.prizes)
+    assert game._retreat_cost(me, me.active) == 0
+    assert game._kecleon_whip_attacker(me, deck=True) is me.active
+    assert game._kecleon_energy_target(me) is me.active
+    assert not game._kecleon_energy_search_needed(me)
+    colress = fallback_named("Colress's Tenacity")
+    assert game._kecleon_colress_score(me) < 0
+
+
+def test_colress_tenacity_does_not_search_energy_for_fezandipiti():
+    game = _game()
+    me = game.players["a"]
+    fez = _idx(me, "Fezandipiti ex")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=fez, played_turn=0)
+    me.hand = []
+    me.deck = [dce] + [i for i in range(len(me.cards)) if i not in {fez, dce}]
+    game.stadium_name = "Neutralization Zone"
+    assert not game._kecleon_energy_search_needed(me)
+    colress = fallback_named("Colress's Tenacity")
+    assert game._kecleon_colress_score(me) < 0
+
+
+def test_arven_beats_colress_when_night_stretcher_recovers_kecleon():
+    game = _game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Fezandipiti ex")
+    recovered = _idx(me, "Kecleon")
+    stretcher = _idx(me, "Night Stretcher")
+    arven = _idx(me, "Arven")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [arven, colress]
+    me.discard = [recovered]
+    me.deck = [stretcher] + [
+        i for i in range(len(me.cards)) if i not in {active, recovered, stretcher, arven, colress}
+    ]
+    assert game._kecleon_stretcher_urgent(me)
+    assert game._kecleon_trainer_score(me, foe, me.card(arven)) > game._kecleon_trainer_score(
+        me, foe, me.card(colress)
+    )
+    # Night Stretcher is still in the deck and Arven is gone, so Colress's
+    # Tenacity is the Supporter that can still change this turn.
+    me.hand = [colress]
+    assert game._kecleon_colress_score(me) > 0
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert game.events.get("colress") == 1
+
+
+def test_colress_tenacity_plays_under_item_lock_when_night_stretcher_cannot():
+    game = _game()
+    game.turn = 3
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.item_lock = True
+    active = _idx(me, "Fezandipiti ex")
+    recovered = _idx(me, "Kecleon")
+    stretcher = _idx(me, "Night Stretcher")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    zone = _idx(me, "Neutralization Zone")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [colress, stretcher]
+    me.discard = [recovered]
+    used = {active, recovered, stretcher, colress, dce, zone}
+    me.deck = [dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    assert game._kecleon_stretcher_urgent(me)
+    assert game._kecleon_colress_score(me) > 0
+    game._play_trainers(me, foe, "a")
+    assert colress in me.discard
+    assert stretcher in me.hand
+    assert game.events.get("colress") == 1
+
+
+def test_penny_plays_under_item_lock_when_night_stretcher_cannot_recover_jirachi():
+    game = _game()
+    game.turn = 3
+    game.stadium_name = "Neutralization Zone"
+    me = game.players["a"]
+    foe = game.players["b"]
+    me.item_lock = True
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    jirachi = _idx(me, "Jirachi-EX")
+    penny = _idx(me, "Penny")
+    stretcher = _idx(me, "Night Stretcher")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, played_turn=0, energy=[dce])
+    me.bench = [Pokemon(card_i=bench, played_turn=0, damage=20)]
+    me.hand = [penny, stretcher]
+    me.discard = [jirachi]
+    used = {active, bench, jirachi, penny, stretcher, colress, dce}
+    me.deck = [colress] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_penny_target(me) is not None
+    assert game._kecleon_trainer_score(me, foe, me.card(penny)) > 0
+    game._play_trainers(me, foe, "a")
+    assert penny in me.discard
+    assert stretcher in me.hand
+    assert me.supporter_used
+
+
+def test_penny_still_plays_when_jirachi_has_been_in_play_since_last_turn():
+    game = _game()
+    game.turn = 3
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    jirachi = _idx(me, "Jirachi-EX")
+    penny = _idx(me, "Penny")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=bench, played_turn=0, damage=20),
+        Pokemon(card_i=jirachi, played_turn=1),
+    ]
+    me.hand = [penny]
+    used = {active, bench, jirachi, penny, colress, dce}
+    me.deck = [colress, dce] + [i for i in range(len(me.cards)) if i not in used]
+    game.stadium_name = "Neutralization Zone"
+    assert not game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_penny_target(me) is not None
+    assert game._kecleon_trainer_score(me, foe, me.card(penny)) > 0
+    game._play_trainers(me, foe, "a")
+    assert penny in me.discard
+    assert me.supporter_used
+
+
+def test_arven_recovers_discarded_jirachi_when_night_stretcher_is_still_in_the_deck():
+    game = _game()
+    game.turn = 2
+    game.stadium_name = "Neutralization Zone"
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Kecleon")
+    jirachi = _idx(me, "Jirachi-EX")
+    stretcher = _idx(me, "Night Stretcher")
+    arven = _idx(me, "Arven")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.hand = [arven]
+    me.discard = [jirachi]
+    used = {active, jirachi, stretcher, arven, colress, dce}
+    me.deck = [stretcher, colress, dce] + [i for i in range(len(me.cards)) if i not in used]
+    assert not game._kecleon_stretcher_urgent(me)
+    assert game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_trainer_score(me, foe, me.card(arven)) > 0
+    game._play_trainers(me, foe, "a")
+    assert arven in me.discard
+    assert stretcher in me.hand or jirachi in me.hand
+    game._play_trainers(me, foe, "a")
+    game._play_basics(me)
+    assert jirachi in me.hand or any(me.card(mon.card_i).name == "Jirachi-EX" for mon in me.in_play())
+    assert colress in me.hand or colress in me.discard
+
+
+def test_arven_still_finds_night_stretcher_when_jirachi_can_find_colress():
+    game = _game()
+    me = game.players["a"]
+    foe = game.players["b"]
+    active = _idx(me, "Fezandipiti ex")
+    recovered = _idx(me, "Kecleon")
+    jirachi = _idx(me, "Jirachi-EX")
+    stretcher = _idx(me, "Night Stretcher")
+    arven = _idx(me, "Arven")
+    colress = _idx(me, "Energy Loto")
+    me.cards[colress] = fallback_named("Colress's Tenacity")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, played_turn=0)
+    me.bench = [Pokemon(card_i=jirachi, played_turn=0)]
+    me.hand = [arven]
+    me.discard = [recovered]
+    used = {active, recovered, jirachi, stretcher, arven, colress, dce}
+    me.deck = [stretcher, colress, dce] + [i for i in range(len(me.cards)) if i not in used]
+    assert game._kecleon_stretcher_urgent(me)
+    assert game._kecleon_jirachi_can_find_colress(me)
+    assert game._kecleon_trainer_score(me, foe, me.card(arven)) > 0
+    game._play_trainers(me, foe, "a")
+    assert arven in me.discard
+    assert recovered in me.hand or stretcher in me.hand
+
+
+def test_colress_tenacity_does_not_charge_bench_kecleon_when_active_cannot_retreat():
+    game = _game()
+    me = game.players["a"]
+    fez = _idx(me, "Fezandipiti ex")
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=fez, played_turn=0)
+    me.bench = [Pokemon(card_i=kecleon, played_turn=0)]
+    me.hand = []
+    me.deck = [dce] + [i for i in range(len(me.cards)) if i not in {fez, kecleon, dce}]
+    game.stadium_name = "Neutralization Zone"
+    assert game._retreat_cost(me, me.active) > 0
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_does_not_search_energy_for_a_benched_kecleon():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, energy=[dce], played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = []
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, bench, dce}]
+    game.stadium_name = "Neutralization Zone"
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_searches_energy_when_low_hp_retreats_into_unpaid_kecleon():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    attached = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    deck_dce = _idx(me, "Double Colorless Energy", skip=1)
+    # Two Energy cards pay Kecleon's retreat cost of 2. One Double Colorless
+    # Energy pays Colorful Whip and still leaves the retreat unpaid.
+    me.active = Pokemon(card_i=active, energy=[attached, prism], damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i
+        for i in range(len(me.cards))
+        if i not in {active, bench, attached, prism, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._max_hp(me, me.active) - me.active.damage <= 30
+    assert game._retreat_cost(me, me.active) == 2
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_target(me).card_i == bench
+    assert game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_does_not_search_when_low_hp_retreats_into_hoopa():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    bench = _idx(me, "Kecleon", skip=1)
+    attached = _idx(me, "Double Colorless Energy")
+    prism = _idx(me, "Prism Energy")
+    deck_dce = _idx(me, "Double Colorless Energy", skip=1)
+    me.active = Pokemon(card_i=active, energy=[attached, prism], damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=hoopa, played_turn=0), Pokemon(card_i=bench, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i
+        for i in range(len(me.cards))
+        if i not in {active, hoopa, bench, attached, prism, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._max_hp(me, me.active) - me.active.damage <= 30
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_target(me).card_i == bench
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_searches_energy_when_latias_lets_unpaid_low_hp_kecleon_retreat():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    latias = _idx(me, "Latias ex")
+    deck_dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0), Pokemon(card_i=latias, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i for i in range(len(me.cards)) if i not in {active, bench, latias, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._max_hp(me, me.active) - me.active.damage <= 30
+    assert game._retreat_cost(me, me.active) == 0
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_target(me).card_i == bench
+    assert game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_searches_energy_when_low_hp_kecleon_stays_ahead_of_hoopa():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    hoopa = _idx(me, "Hoopa-EX")
+    bench = _idx(me, "Kecleon", skip=1)
+    latias = _idx(me, "Latias ex")
+    deck_dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, damage=60, played_turn=0)
+    me.bench = [
+        Pokemon(card_i=hoopa, played_turn=0),
+        Pokemon(card_i=bench, played_turn=0),
+        Pokemon(card_i=latias, played_turn=0),
+    ]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i
+        for i in range(len(me.cards))
+        if i not in {active, hoopa, bench, latias, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._retreat_cost(me, me.active) == 0
+    assert game._kecleon_can_retreat(me)
+    # Hoopa-EX cannot use Colorful Whip, so the charged Kecleon stays Active.
+    assert game._kecleon_low_hp_bench_slot(me, deck=True) is None
+    assert game._kecleon_energy_target(me).card_i == active
+    assert game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_still_searches_when_unpaid_low_hp_kecleon_cannot_retreat():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    deck_dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i for i in range(len(me.cards)) if i not in {active, bench, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._retreat_cost(me, me.active) == 2
+    assert not game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_target(me).card_i == active
+    assert game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_does_not_search_when_low_hp_kecleon_cannot_retreat():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    attached = _idx(me, "Double Colorless Energy")
+    deck_dce = _idx(me, "Double Colorless Energy", skip=1)
+    me.active = Pokemon(card_i=active, energy=[attached], damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i for i in range(len(me.cards)) if i not in {active, bench, attached, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._max_hp(me, me.active) - me.active.damage <= 30
+    assert game._retreat_cost(me, me.active) == 2
+    assert not game._kecleon_can_retreat(me)
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_low_hp_kecleon_stays_when_the_second_energy_pays_whip_and_retreat():
+    game = _game()
+    me = game.players["a"]
+    active = _idx(me, "Kecleon")
+    bench = _idx(me, "Kecleon", skip=1)
+    attached = _idx(me, "Prism Energy")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=active, energy=[attached], damage=60, played_turn=0)
+    me.bench = [Pokemon(card_i=bench, played_turn=0)]
+    me.hand = [dce]
+    me.deck = [i for i in range(len(me.cards)) if i not in {active, bench, attached, dce}]
+    game.stadium_name = "Neutralization Zone"
+    assert game._retreat_cost(me, me.active) == 2
+    assert not game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_target(me).card_i == active
+    game._attach_energy(me, "a")
+    assert dce in me.active.energy
+    game._maybe_retreat(me, game.players["b"], "a")
+    assert me.active is not None and me.active.card_i == active
+    game._maybe_retreat(me, game.players["b"], "a")
+    whip = game._kecleon_whip_attack(me, me.active)
+    assert whip is not None
+    assert can_pay_energy(game._energy_pool(me, me.active), game._attack_cost(me, me.active, whip))
+
+
+def test_colress_tenacity_does_not_search_energy_for_an_asleep_active_kecleon():
+    game = _game()
+    me = game.players["a"]
+    kecleon = _idx(me, "Kecleon")
+    dce = _idx(me, "Double Colorless Energy")
+    me.active = Pokemon(card_i=kecleon, played_turn=0, status=ST_ASLEEP)
+    me.hand = []
+    me.deck = [dce] + [i for i in range(len(me.cards)) if i not in {kecleon, dce}]
+    game.stadium_name = "Neutralization Zone"
+    assert not game._kecleon_energy_search_needed(me)
+
+
+def test_colress_tenacity_does_not_treat_double_colorless_as_two_retreat_cards():
+    game = _game()
+    me = game.players["a"]
+    hoopa = _idx(me, "Hoopa-EX")
+    kecleon = _idx(me, "Kecleon")
+    attached = _idx(me, "Double Colorless Energy")
+    deck_dce = _idx(me, "Double Colorless Energy", skip=1)
+    me.active = Pokemon(card_i=hoopa, energy=[attached], played_turn=0)
+    me.bench = [Pokemon(card_i=kecleon, played_turn=0)]
+    me.hand = []
+    me.deck = [deck_dce] + [
+        i for i in range(len(me.cards)) if i not in {hoopa, kecleon, attached, deck_dce}
+    ]
+    game.stadium_name = "Neutralization Zone"
+    assert game._retreat_cost(me, me.active) == 2
+    assert not game._kecleon_can_retreat(me)
+    assert not game._kecleon_energy_search_needed(me)
 

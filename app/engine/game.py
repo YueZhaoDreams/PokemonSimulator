@@ -5104,20 +5104,35 @@ class Game:
 
     def _kecleon_strikers(self, me: Player) -> list[Pokemon]:
         """Return the Pokémon Kecleon would attack with this turn."""
+        attacker = self._kecleon_whip_attacker(me)
+        return [attacker] if attacker is not None else []
+
+    def _kecleon_whip_attacker(self, me: Player, deck: bool = False) -> Pokemon | None:
+        """The Pokémon that attacks after this turn's retreat."""
         if not me.active:
-            return []
+            return None
         if me.active.status & (ST_PARALYZED | ST_ASLEEP):
-            return []
+            return None
         if me.card(me.active.card_i).name.lower() != "kecleon" and self._kecleon_retreat_payable(me):
             for mon in me.bench:
                 if me.card(mon.card_i).name.lower() == "kecleon":
-                    return [mon]
-        # Any Active with 30 HP or less retreats into the first Benched Pokémon
+                    return mon
+        # A Kecleon at 30 HP or less retreats into Bench slot 0 only when that
+        # incoming Pokémon can use Colorful Whip. A charged Kecleon stays and
+        # attacks. Any other Active at 30 HP or less still retreats into slot 0
         # once the retreat is paid. Boss's Orders has to follow that attacker.
+        incoming = self._kecleon_low_hp_bench_slot(me, deck=deck)
+        if incoming is not None:
+            return incoming
         hp_left = self._max_hp(me, me.active) - me.active.damage
-        if hp_left <= 30 and self._kecleon_low_hp_retreats(me):
-            return [me.bench[0]]
-        return [me.active]
+        if (
+            me.card(me.active.card_i).name.lower() != "kecleon"
+            and hp_left <= 30
+            and self._kecleon_low_hp_retreats(me)
+            and me.bench
+        ):
+            return me.bench[0]
+        return me.active
 
     def _kecleon_retreat_payable(self, me: Player) -> bool:
         if not me.active or not me.bench:
@@ -5141,7 +5156,11 @@ class Game:
         return self._kecleon_energy_target(me) is me.active
 
     def _kecleon_low_hp_retreats(self, me: Player) -> bool:
-        return self._kecleon_retreat_payable(me)
+        if not me.active or not me.bench:
+            return False
+        if me.card(me.active.card_i).name.lower() != "kecleon":
+            return self._kecleon_retreat_payable(me)
+        return self._kecleon_low_hp_bench_slot(me) is not None
 
     def _kecleon_seeker_takes_boss(self, me: Player, foe: Player) -> bool:
         if me.supporter_used:
@@ -5349,6 +5368,59 @@ class Game:
             return False
         return len(me.active.energy) >= self._retreat_cost(me, me.active)
 
+    def _kecleon_whip_paid(self, me: Player, mon: Pokemon) -> bool:
+        whip = self._kecleon_whip_attack(me, mon)
+        if whip is None:
+            return False
+        return can_pay_energy(self._energy_pool(me, mon), self._attack_cost(me, mon, whip))
+
+    def _kecleon_whip_this_turn(self, me: Player, mon: Pokemon, deck: bool = False) -> bool:
+        """Colorful Whip is paid, or this turn's attach can still pay it."""
+        if self._kecleon_whip_paid(me, mon):
+            return True
+        if me.energy_attached:
+            return False
+        whip = self._kecleon_whip_attack(me, mon)
+        if whip is None:
+            return False
+        cost = self._attack_cost(me, mon, whip)
+        if self._kecleon_one_attach_pays(me, mon, cost):
+            return True
+        return deck and self._kecleon_deck_attach_pays(me, mon, whip)
+
+    def _kecleon_low_hp_bench_slot(self, me: Player, deck: bool = False) -> Pokemon | None:
+        """Bench slot 0 when a low-HP Kecleon will retreat into a Whip attacker."""
+        if not me.active or not me.bench:
+            return None
+        if me.card(me.active.card_i).name.lower() != "kecleon":
+            return None
+        if me.active.status & (ST_ASLEEP | ST_PARALYZED):
+            return None
+        if self._max_hp(me, me.active) - me.active.damage > 30:
+            return None
+        incoming = me.bench[0]
+        retreat_now = self._kecleon_can_retreat(me)
+        incoming_whips = (
+            me.card(incoming.card_i).name.lower() == "kecleon"
+            and self._kecleon_whip_this_turn(me, incoming, deck=deck)
+        )
+        # Retreat now, then attach to the incoming Kecleon. Charging the Active
+        # and then retreating discards that Energy and leaves Whip unpaid.
+        if retreat_now and incoming_whips:
+            return incoming
+        if self._kecleon_whip_this_turn(me, me.active, deck=deck):
+            return None
+        cost = self._retreat_cost(me, me.active)
+        have = len(me.active.energy)
+        retreat_after_attach = retreat_now or (
+            not me.energy_attached
+            and have + 1 >= cost
+            and any(me.card(i).is_energy and not me.card(i).is_pokemon for i in me.hand)
+        )
+        if retreat_after_attach:
+            return incoming
+        return None
+
     def _mark_doll_hold(self, who: str) -> None:
         mark = (self.turn, who)
         if self._doll_hold_mark == mark:
@@ -5442,13 +5514,18 @@ class Game:
             prefer.append("Counter Energy")
         if "prism energy" not in have:
             prefer.append("Prism Energy")
+        # Teammates searches two cards. `_search` still ranks a missing
+        # Hoopa-EX or Mega above a late prefer name, so Neutralization Zone
+        # sits with the Energy, ahead of that Pokémon list. Colress's Tenacity
+        # is a Supporter, and Teammates has already spent this turn's Supporter.
+        if self._kecleon_zone_missing(me) and "neutralization zone" not in have:
+            prefer.append("Neutralization Zone")
         if "latias ex" not in have and "latias ex" not in play:
             prefer.append("Latias ex")
         if "jirachi-ex" not in have and "jirachi-ex" not in play:
             prefer.append("Jirachi-EX")
-        # Teammates searches two cards. `_search` still ranks a duplicate
-        # Hoopa-EX or Mega above a late prefer name, so the Net has to sit
-        # ahead of that hand list when the printed Item has a target.
+        # The Net has to sit ahead of that hand list when the printed Item
+        # has a target.
         if "night stretcher" not in have and self._kecleon_stretcher_urgent(me):
             prefer.append("Night Stretcher")
         if "scoop up net" not in have and self._kecleon_net_target(me) is not None:
@@ -5472,6 +5549,21 @@ class Game:
                 continue
             if not can_pay_energy(self._energy_pool(me, mon), self._attack_cost(me, mon, whip)):
                 unpaid.append(mon)
+        attacker = None
+        if me.card(me.active.card_i).name.lower() == "kecleon":
+            attacker = self._kecleon_low_hp_bench_slot(me) or me.active
+        elif self._kecleon_can_retreat(me):
+            attacker = next(
+                (
+                    mon
+                    for mon in me.bench
+                    if me.card(mon.card_i).name.lower() == "kecleon"
+                ),
+                None,
+            )
+        if attacker is not None and attacker in unpaid:
+            # The attach lands on the Kecleon that attacks this turn.
+            return attacker
         if me.active in unpaid:
             return me.active
         if unpaid:
@@ -5494,6 +5586,80 @@ class Game:
             return waiting[0]
         return me.active
 
+    def _kecleon_jirachi_can_find_colress(self, me: Player) -> bool:
+        """Jirachi-EX can still put Colress's Tenacity into the hand this turn."""
+        if not any(me.card(i).name.lower() == "colress's tenacity" for i in me.deck):
+            return False
+        if any(me.card(i).name.lower() == "colress's tenacity" for i in me.hand):
+            return False
+        # Stellar Guidance searches only when Jirachi-EX is played from the
+        # hand onto the Bench. A Jirachi-EX that has been in play since last
+        # turn does not search again, even though ability_used resets.
+        # Initialization and a Rule Box stadium shut Stellar Guidance off.
+        # Flip the Script only draws 3 cards, so Fezandipiti ex is not a path
+        # that puts Jirachi-EX into the hand.
+        if self._rulebox_lock_on_opponent(me):
+            return False
+        for mon in me.in_play():
+            if (
+                me.card(mon.card_i).name.lower() == "jirachi-ex"
+                and mon.played_turn == self.turn
+                and not mon.ability_used
+                and not self._abilities_suppressed(me, mon)
+            ):
+                return True
+        bench_room = len(me.bench) < self._bench_limit(me)
+        hand_names = {me.card(i).name.lower() for i in me.hand}
+        deck_names = {me.card(i).name.lower() for i in me.deck}
+        discard_names = {me.card(i).name.lower() for i in me.discard}
+        if not bench_room:
+            return False
+        if "jirachi-ex" in hand_names:
+            return True
+        if "jirachi-ex" in deck_names and "hoopa-ex" in hand_names:
+            return True
+        if (
+            not me.item_lock
+            and "jirachi-ex" in discard_names
+            and (
+                "night stretcher" in hand_names
+                or ("night stretcher" in deck_names and "arven" in hand_names)
+            )
+        ):
+            return True
+        return False
+
+    def _kecleon_hold_supporter_for_colress(self, me: Player, foe: Player, card: Card) -> bool:
+        """Keep the Supporter open until Jirachi-EX can find Colress's Tenacity."""
+        if not card.is_supporter or me.supporter_used:
+            return False
+        name = card.name.lower()
+        if name in {"colress's tenacity", "teammates"}:
+            return False
+        if not self._kecleon_colress_ready(me):
+            return False
+        if not self._kecleon_jirachi_can_find_colress(me):
+            return False
+        if "boss" in name:
+            # A gust that raises this turn's prizes stays ahead of waiting
+            # for Jirachi-EX. Colress's Tenacity would spend the same Supporter.
+            return False
+        hand_names = {me.card(i).name.lower() for i in me.hand}
+        deck_names = {me.card(i).name.lower() for i in me.deck}
+        discard_names = {me.card(i).name.lower() for i in me.discard}
+        stretcher_in_hand = "night stretcher" in hand_names
+        stretcher_in_deck = "night stretcher" in deck_names
+        if name == "arven" and not me.item_lock and not stretcher_in_hand and stretcher_in_deck:
+            # Arven is the path that recovers a discarded Jirachi-EX. Holding
+            # Arven would leave that Jirachi-EX in the discard pile and
+            # Colress's Tenacity in the deck. Night Stretcher already in hand
+            # recovers Jirachi-EX without spending this Supporter.
+            if "jirachi-ex" in discard_names:
+                return False
+            if self._kecleon_stretcher_urgent(me):
+                return False
+        return True
+
     def _kecleon_trainer_score(self, me: Player, foe: Player, card: Card) -> float:
         name = card.name.lower()
         ko = me.ko_since_opp_turn
@@ -5501,6 +5667,8 @@ class Game:
         hand_names = {me.card(i).name.lower() for i in me.hand}
         discard_names = {me.card(i).name.lower() for i in me.discard}
         play_names = {me.card(m.card_i).name.lower() for m in me.in_play()}
+        if self._kecleon_hold_supporter_for_colress(me, foe, card):
+            return -20.0
         if any(e.get("kind") == "coin_search_basic_to_hand" for e in parse_trainer_effects(card.text or "")):
             # The sentence puts Basics into the hand. Kecleon is the attacker.
             # Hoopa-EX and Jirachi-EX search only when played from the hand.
@@ -5650,7 +5818,158 @@ class Game:
             ):
                 return 16.0
             return -12.0
+        if (card.trainer_kind or "").lower() == "stadium" or name == "neutralization zone":
+            # Neutralization Zone is the one ACE SPEC Stadium. Play it when it
+            # is not already in play. Colress's Tenacity is the search that
+            # finds it.
+            if (self.stadium_name or "").lower() == name:
+                return -20.0
+            return 26.0
+        if any(eff.get("kind") == "search_stadium_and_energy" for eff in parse_trainer_effects(card.text or "")):
+            score = self._kecleon_colress_score(me)
+            # A gust that raises this turn's prizes spends the same Supporter.
+            # Colress's Tenacity stays in hand for the next turn.
+            if (
+                score > 0
+                and "boss's orders" in hand_names
+                and self._kecleon_gust_plan(me, foe) is not None
+            ):
+                return -12.0
+            return score
         return 0.0
+
+    def _kecleon_zone_missing(self, me: Player) -> bool:
+        """Neutralization Zone is still in the deck, not in hand, and not in play."""
+        if (self.stadium_name or "").lower() == "neutralization zone":
+            return False
+        if any(me.card(i).name.lower() == "neutralization zone" for i in me.hand):
+            return False
+        return any(me.card(i).name.lower() == "neutralization zone" for i in me.deck)
+
+    def _kecleon_whip_attack(self, me: Player, mon: Pokemon):
+        return next(
+            (atk for atk in me.card(mon.card_i).attacks if "colorful whip" in atk.name.lower()),
+            None,
+        )
+
+    def _kecleon_energy_search_needed(self, me: Player) -> bool:
+        """A Kecleon in play still cannot pay Colorful Whip after this attach.
+
+        Prism Energy and a Basic Energy each provide one Energy. Counter Energy
+        provides two only while this player has more Prize cards remaining and
+        the host is not a Pokémon-EX. Colorful Whip costs two Colorless, so a
+        one-Energy card in hand does not replace Double Colorless Energy while
+        that copy is still in the deck.
+        Fezandipiti ex, Latias ex, Jirachi-EX, and Hoopa-EX do not spend this
+        search: one Double Colorless Energy does not pay those attacks.
+        """
+        if not any(me.card(i).is_energy for i in me.deck):
+            return False
+        attacker = self._kecleon_whip_attacker(me, deck=True)
+        if attacker is None or me.card(attacker.card_i).name.lower() != "kecleon":
+            return False
+        whip = self._kecleon_whip_attack(me, attacker)
+        if whip is None:
+            return False
+        if can_pay_energy(self._energy_pool(me, attacker), self._attack_cost(me, attacker, whip)):
+            return False
+        if not self._kecleon_deck_attach_pays(me, attacker, whip):
+            return False
+        if me.energy_attached:
+            return True
+        return not self._kecleon_one_attach_pays(
+            me, attacker, self._attack_cost(me, attacker, whip)
+        )
+
+    def _kecleon_whip_energy_name(self, me: Player) -> str | None:
+        """The deck Energy Teammates takes so Colorful Whip can be paid."""
+        if not me.active:
+            return None
+        target = self._kecleon_energy_target(me)
+        whip = self._kecleon_whip_attack(me, target)
+        if whip is None:
+            return None
+        behind, host = self._energy_context(me, target)
+        pool = self._energy_pool(me, target)
+        cost = self._attack_cost(me, target, whip)
+        prefer = [
+            "Double Colorless Energy",
+            "Counter Energy",
+            "Prism Energy",
+            "Fire Energy",
+            "Psychic Energy",
+        ]
+        for name in prefer:
+            for idx in me.deck:
+                card = me.card(idx)
+                if card.name.lower() != name.lower():
+                    continue
+                extra = energy_provided(card, prizes_behind=behind, host=host)
+                if can_pay_energy([*pool, *extra], cost):
+                    return name
+        for idx in me.deck:
+            card = me.card(idx)
+            if not card.is_energy:
+                continue
+            extra = energy_provided(card, prizes_behind=behind, host=host)
+            if can_pay_energy([*pool, *extra], cost):
+                return card.name
+        return None
+
+    def _kecleon_deck_attach_pays(self, me: Player, mon: Pokemon, whip) -> bool:
+        """True when one Energy still in the deck pays Colorful Whip on attach."""
+        behind, host = self._energy_context(me, mon)
+        pool = self._energy_pool(me, mon)
+        cost = self._attack_cost(me, mon, whip)
+        for idx in me.deck:
+            card = me.card(idx)
+            if not card.is_energy:
+                continue
+            extra = energy_provided(card, prizes_behind=behind, host=host)
+            if can_pay_energy([*pool, *extra], cost):
+                return True
+        return False
+
+    def _kecleon_colress_ready(self, me: Player) -> bool:
+        """Colress's Tenacity can still find the missing Stadium or Energy."""
+        deck_stadium = any((me.card(i).trainer_kind or "").lower() == "stadium" for i in me.deck)
+        deck_energy = any(me.card(i).is_energy for i in me.deck)
+        if not deck_stadium and not deck_energy:
+            return False
+        return self._kecleon_zone_missing(me) or self._kecleon_energy_search_needed(me)
+
+    def _kecleon_colress_score(self, me: Player) -> float:
+        """Play Colress's Tenacity for Neutralization Zone or the missing Energy.
+
+        Colorful Whip costs two Colorless. Double Colorless Energy pays that
+        in one attach. The Stadium is the one ACE SPEC, and this Supporter is
+        the search that finds it. Teammates after a Knock Out stays ahead.
+        """
+        deck_stadium = any((me.card(i).trainer_kind or "").lower() == "stadium" for i in me.deck)
+        deck_energy = any(me.card(i).is_energy for i in me.deck)
+        if not deck_stadium and not deck_energy:
+            return -20.0
+        zone_missing = self._kecleon_zone_missing(me)
+        energy_need = self._kecleon_energy_search_needed(me)
+        # Night Stretcher recovers the attacker. Yield only when that Item
+        # can still be played this turn: it is in hand, or Arven can find it.
+        hand_names = {me.card(i).name.lower() for i in me.hand}
+        deck_names = {me.card(i).name.lower() for i in me.deck}
+        stretcher_available = not me.item_lock and (
+            "night stretcher" in hand_names
+            or ("night stretcher" in deck_names and "arven" in hand_names)
+        )
+        if self._kecleon_stretcher_urgent(me) and stretcher_available:
+            return -12.0
+        if zone_missing and energy_need:
+            return 36.0
+        if energy_need:
+            return 34.0
+        if zone_missing:
+            # Arven scores 28 for Scoop Up Net, and `_pick_trainer` adds 6.
+            # 35 keeps Neutralization Zone ahead of that Item search.
+            return 35.0
+        return -12.0
 
     def _kecleon_penny_target(self, me: Player) -> Pokemon | None:
         """Basic Penny returns. Replay Hoopa-EX while the deck still has Pokémon-EX.
@@ -5955,12 +6274,10 @@ class Game:
         hand_names = {me.card(i).name.lower() for i in me.hand}
         if not me.supporter_used and "boss's orders" in deck and "boss's orders" not in hand_names:
             plan = self._kecleon_gust_plan(me, foe)
-            if plan is not None and plan[3]:
+            # A gust that raises this turn's prizes stays ahead of Colress's
+            # Tenacity. Both cards spend the same Supporter.
+            if plan is not None:
                 add("Boss's Orders")
-            else:
-                active_prizes = self._kecleon_prizes_from_mon(foe, foe.active) if foe.active else 1
-                if plan is not None and active_prizes == 0 and not me.ko_since_opp_turn:
-                    add("Boss's Orders")
         if me.ko_since_opp_turn and "teammates" in discard and "teammates" not in deck:
             add("VS Seeker")
         if me.ko_since_opp_turn:
@@ -5968,11 +6285,20 @@ class Game:
         # Arven finds Scoop Up Net and a Tool. Penny finds neither, and it spends
         # the same Supporter. Prefer Arven while the Net is still in the deck.
         if (
-            "night stretcher" in deck
+            not me.item_lock
+            and "night stretcher" in deck
             and "night stretcher" not in hand_names
             and self._kecleon_stretcher_urgent(me)
         ):
             add("Arven")
+        # Colorful Whip needs the Energy this turn. Neutralization Zone is the
+        # one ACE SPEC Stadium, and Colress's Tenacity is the search that finds
+        # it. Jirachi-EX takes that Supporter before Arven takes Scoop Up Net
+        # or a Night Stretcher that is not recovering the attacker.
+        if "colress's tenacity" not in hand_names and (
+            self._kecleon_energy_search_needed(me) or self._kecleon_zone_missing(me)
+        ):
+            add("Colress's Tenacity")
         if (
             "scoop up net" in deck
             and "scoop up net" not in hand_names
@@ -5995,7 +6321,8 @@ class Game:
         add("VS Seeker")
         add("Penny")
         add("Teammates")
-        return order or ["Arven", "Teammates", "Penny", "Boss's Orders", "VS Seeker"]
+        add("Colress's Tenacity")
+        return order or ["Arven", "Teammates", "Penny", "Boss's Orders", "VS Seeker", "Colress's Tenacity"]
 
     def _look_top_pokemon(self, me: Player, look: int) -> None:
         n = min(int(look or 0), len(me.deck))
@@ -6036,6 +6363,42 @@ class Game:
                 me,
                 lambda card: card.name.lower() == "night stretcher",
                 prefer=["Night Stretcher"],
+                n=1,
+                source="teammates",
+            )
+            if found is not None:
+                left -= 1
+        # Same Mega rank problem as Scoop Up Net. The Energy that pays
+        # Colorful Whip is taken first: Double Colorless Energy, then Counter
+        # Energy when that card provides two. Neutralization Zone follows
+        # while that Stadium is missing. Colress's Tenacity is a Supporter, so
+        # Teammates leaves it in the deck for the next turn.
+        if (
+            left
+            and self.strats[who].name == "kecleon"
+            and self._kecleon_energy_search_needed(me)
+        ):
+            energy_name = self._kecleon_whip_energy_name(me)
+            if energy_name is not None:
+                found = self._search(
+                    me,
+                    lambda card, want=energy_name: card.name.lower() == want.lower(),
+                    prefer=[energy_name],
+                    n=1,
+                    source="teammates",
+                )
+                if found is not None:
+                    left -= 1
+        if (
+            left
+            and self.strats[who].name == "kecleon"
+            and "Neutralization Zone" in prefer
+            and self._kecleon_zone_missing(me)
+        ):
+            found = self._search(
+                me,
+                lambda card: card.name.lower() == "neutralization zone",
+                prefer=["Neutralization Zone"],
                 n=1,
                 source="teammates",
             )
@@ -7940,6 +8303,10 @@ class Game:
             return self._electro_energy_card(me, target)
         if strat.name == "regidrago":
             return self._regidrago_energy_card(me, target)
+        if strat.name == "kecleon":
+            chosen = self._kecleon_energy_card(me, target)
+            if chosen is not None:
+                return chosen
         if strat.name in {"mew_baby", "baby"} and "radiant charizard" not in me.card(target.card_i).name.lower():
             counters = self._attacker_counter_energies(me)
             if counters:
@@ -8010,6 +8377,39 @@ class Game:
         if candidates[0][0] >= 0 or need:
             return candidates[0][1]
         return energies[0] if energies else None
+
+    def _kecleon_energy_card(self, me: Player, target: Pokemon) -> int | None:
+        """Attach the Energy that pays Colorful Whip when one card in hand does."""
+        whip = self._kecleon_whip_attack(me, target)
+        if whip is None:
+            return None
+        if can_pay_energy(self._energy_pool(me, target), self._attack_cost(me, target, whip)):
+            return None
+        behind, host = self._energy_context(me, target)
+        pool = self._energy_pool(me, target)
+        cost = self._attack_cost(me, target, whip)
+        prefer = [
+            "double colorless energy",
+            "counter energy",
+            "prism energy",
+            "fire energy",
+            "psychic energy",
+        ]
+        ranked: list[tuple[int, int]] = []
+        for idx in me.hand:
+            card = me.card(idx)
+            if not card.is_energy or card.is_pokemon:
+                continue
+            extra = energy_provided(card, prizes_behind=behind, host=host)
+            if not can_pay_energy([*pool, *extra], cost):
+                continue
+            name = card.name.lower()
+            rank = prefer.index(name) if name in prefer else len(prefer)
+            ranked.append((rank, idx))
+        if not ranked:
+            return None
+        ranked.sort()
+        return ranked[0][1]
 
     def _kecleon_prism_choice(
         self, me: Player, target: Pokemon, strat: StrategySpec, need: set[str], pool: list[str]
@@ -8120,6 +8520,9 @@ class Game:
         if strat.name in {"mew_baby", "baby"}:
             self._retreat_baby(me, foe, who)
             return
+        if strat.name == "kecleon" and me.card(me.active.card_i).name.lower() == "kecleon":
+            self._retreat_kecleon(me)
+            return
         incoming_idx = None
         aces = {n.lower() for n in strat.search_aces}
         active_is_ace = me.card(me.active.card_i).name.lower() in aces
@@ -8161,6 +8564,27 @@ class Game:
         if incoming_idx is None:
             incoming_idx = 0
         self._do_retreat_into(me, incoming_idx)
+
+    def _retreat_kecleon(self, me: Player) -> None:
+        """A low-HP Kecleon retreats only into a Benched Kecleon that can Whip."""
+        if not me.active or not me.bench:
+            return
+        hp_left = self._max_hp(me, me.active) - me.active.damage
+        if hp_left > 30:
+            return
+        cost = self._retreat_cost(me, me.active)
+        if len(me.active.energy) < cost:
+            return
+        incoming = me.bench[0]
+        if (
+            me.card(incoming.card_i).name.lower() == "kecleon"
+            and self._kecleon_whip_paid(me, incoming)
+        ):
+            self._do_retreat_into(me, 0)
+            return
+        if self._kecleon_whip_paid(me, me.active):
+            return
+        self._do_retreat_into(me, 0)
 
     def _attack(self, me: Player, foe: Player, who: str) -> None:
         if not me.active or not foe.active:
@@ -13918,7 +14342,18 @@ class Game:
                 else ["Neutralization Zone", "Slumbering Forest"]
             )
         else:
-            stadium_prefer = ["Lost City"]
+            # Prefer the Stadium that is still in this deck. Neutralization
+            # Zone is the ACE SPEC Kecleon plays. Lost City stays the Iron
+            # Thorns Stadium when that is the copy in the deck.
+            deck_stadiums = {
+                me.card(i).name.lower()
+                for i in me.deck
+                if (me.card(i).trainer_kind or "").lower() == "stadium"
+            }
+            stadium_prefer = []
+            if "neutralization zone" in deck_stadiums:
+                stadium_prefer.append("Neutralization Zone")
+            stadium_prefer.append("Lost City")
         self._search(
             me,
             lambda c: (c.trainer_kind or "").lower() == "stadium",
@@ -13932,15 +14367,44 @@ class Game:
             # DTE stays ahead of Ignition and Reversal. Water and Fighting keep
             # the same unlisted score they had before those two existed.
             energy_prefer = ["Double Turbo Energy", "Ignition Energy", "Reversal Energy"]
+        elif self.strats[who].name == "kecleon":
+            # Colorful Whip costs two Colorless. Double Colorless Energy pays
+            # that attach. Counter Energy and Prism Energy follow, then the
+            # Basic Energy still in the deck. The prefer list stays after the
+            # last Double Colorless Energy has left the deck.
+            energy_prefer = [
+                "Double Colorless Energy",
+                "Counter Energy",
+                "Prism Energy",
+                "Fire Energy",
+                "Psychic Energy",
+            ]
         else:
             energy_prefer = ["Lightning Energy", "Double Turbo Energy"]
-        self._search(
-            me,
-            lambda c: c.is_energy,
-            prefer=energy_prefer,
-            source="colress",
-        )
+        found_energy = False
+        if self.strats[who].name == "kecleon":
+            # `_search` subtracts 8 when that Energy name is already in hand.
+            # A second Double Colorless Energy still pays the next Colorful
+            # Whip, so take the first remaining prefer name from the deck.
+            for name in energy_prefer:
+                if any(me.card(i).name.lower() == name.lower() for i in me.deck):
+                    self._search(
+                        me,
+                        lambda card, want=name: card.name.lower() == want.lower(),
+                        prefer=[name],
+                        source="colress",
+                    )
+                    found_energy = True
+                    break
+        if not found_energy:
+            self._search(
+                me,
+                lambda c: c.is_energy,
+                prefer=energy_prefer,
+                source="colress",
+            )
         self._bump("colress")
+        self._bump(f"colress_{me.name.lower()}")
 
     def _swap_active_energy_with_hand(self, me: Player, foe: Player) -> None:
         if not foe.active or not foe.active.energy:
