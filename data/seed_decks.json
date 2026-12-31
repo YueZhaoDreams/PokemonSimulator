@@ -34727,10 +34727,10 @@
         "traits": []
       },
       {
-        "catalog_id": "swsh10-140",
-        "name": "Energy Loto",
+        "catalog_id": "sv06.5-057",
+        "name": "Colress's Tenacity",
         "category": "Trainer",
-        "stage": "Item",
+        "stage": "Supporter",
         "types": [],
         "hp": 0,
         "attacks": [],
@@ -34739,11 +34739,11 @@
         "resistances": [],
         "retreat": 0,
         "evolves_from": null,
-        "trainer_kind": "item",
+        "trainer_kind": "supporter",
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh10/140/low.webp",
+        "image": "https://assets.tcgdex.net/en/sv/sv06.5/057/low.webp",
         "set_name": null,
-        "text": "Look at the top 7 cards of your deck. You may reveal an Energy card you find there and put it into your hand. Shuffle the other cards back into your deck.",
+        "text": "Search your deck for a Stadium card and an Energy card, reveal them, and put them into your hand. Then, shuffle your deck.",
         "dex_id": null,
         "traits": []
       },
