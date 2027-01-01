@@ -472,8 +472,22 @@ def parse_ability_effects(text: str) -> list[dict[str, Any]]:
                 "kind": "stadium_bench_limit",
                 "limit": int(bench_cap.group(1)),
                 "opponent_discards_first": "opponent discards first" in t,
+                **({"one_side": True} if "choose which way this card faces" in t else {}),
             }
         )
+    if "choose which way this card faces" in t and "grass, fire, or water" in t:
+        reduction = re.search(r"reduced by (\d+)", t)
+        if reduction:
+            effects.append({"kind": "stadium_parallel_damage", "amount": int(reduction.group(1))})
+    basic_hp = re.search(r"each basic pokemon in play .*gets \+(\d+) hp", t)
+    if basic_hp:
+        effects.append({"kind": "stadium_basic_hp", "amount": int(basic_hp.group(1))})
+    if (
+        "once during each player's turn" in t
+        and re.search(r"search their deck for a pokemon tool", t)
+        and "put it into their hand" in t
+    ):
+        effects.append({"kind": "stadium_search_tool"})
 
     # Dimension Valley: attacks of each Psychic Pokémon in play cost [C] less
     if (

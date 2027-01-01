@@ -69,6 +69,7 @@ _KECLEON_WHIP_SPECIAL_ENERGY = (
 )
 _KECLEON_WHIP_ENERGY = (*_KECLEON_WHIP_SPECIAL_ENERGY, "Fire Energy", "Psychic Energy")
 _KECLEON_WHIP_ENERGY_KEYS = tuple(name.lower() for name in _KECLEON_WHIP_ENERGY)
+_KECLEON_STADIUMS = {"lively stadium", "parallel city", "town store"}
 
 
 @dataclass
@@ -89,6 +90,7 @@ class Pokemon:
     disabled_attack: str | None = None
     retreat_locked: bool = False
     cannot_evolve_turn: int = -1
+    brace_saved_turn: int | None = None
 
     @property
     def remaining(self) -> int:
@@ -135,6 +137,9 @@ class Player:
     victory_star_used: bool = False
     glimwood_used: bool = False
     hilda_whip_search: tuple[int, int, int] | None = None  # turn, Evolution, Energy
+    brace_blocker_whip_turn: int | None = None
+    stadium_played_turn: int | None = None
+    town_store_turn: int | None = None
 
     def in_play(self) -> list[Pokemon]:
         mons = []
@@ -189,6 +194,10 @@ class Game:
         self.stadium_name: str | None = None
         self.stadium_effects: list[dict[str, Any]] = []
         self.stadium_owner: Player | None = None
+        self.stadium_limits_owner = False
+        self._stadium_hp_removed = False
+        self._stadium_basic_hp_bonus = 0
+        self._stadium_parallel_reduction = 0
         self.strats = {"a": strat_a, "b": strat_b}
         # Opening runs inside _deal, before self.players exists. The lists let
         # that setup see whether the opponent has bench-damage attacks.
@@ -1315,6 +1324,11 @@ class Game:
         self._between_turns(me)
         if self._check_ko(me, foe, who):
             return True
+        if self.strats[who].name == "kecleon" and any(
+            mon.brace_saved_turn == self.turn - 1 and me.card(mon.card_i).name != "Kecleon"
+            for mon in me.in_play()
+        ):
+            me.brace_blocker_whip_turn = self.turn
 
         first_turn = self.turn == 1
         skip_draw = first_turn and who == self.first and self.rules.first_player_no_draw
@@ -1363,6 +1377,8 @@ class Game:
                 self._play_basics(me)
                 self._play_trainers(me, foe, who)
             self._play_basics(me)
+        if getattr(self, "winner", None):
+            return True
         if self.strats[who].name == "celebration":
             self._evolve(me, foe, who)
         if self._use_abilities(me, foe, who):
@@ -1401,6 +1417,8 @@ class Game:
             if self.strats[who].name == "mill":
                 self._mill_proxy_turn(me, foe)
 
+        if self.strats[who].name == "kecleon":
+            self._kecleon_finish_tools(me, foe, who)
         if self.strats[who].name == "party":
             # After attach, Mewtwo/Mega can pay retreat and Party again, then return to the tank.
             if not (self._want_storm_line(me, foe, who)):
@@ -1982,6 +2000,9 @@ class Game:
         # Greedy AI dumps every Item. Thrifty family play holds them unless needed.
         max_plays = 10 if strat.item_spend >= 0.75 else 1
         for _ in range(max_plays):
+            if getattr(self, "winner", None):
+                return
+            self._town_store(me, who)
             found = self._pick_trainer(me)
             if found is None:
                 return
@@ -2052,6 +2073,7 @@ class Game:
             finally:
                 if forced_bounce:
                     self._forced_bounce_target = None
+            self._resolve_stadium_hp_loss(me, foe, who)
             self._log(f"{me.name} plays {card.name}")
             if strat.name == "doll" and name == "lillie's determination":
                 self._bump("doll_determination")
@@ -2081,6 +2103,12 @@ class Game:
         self._junk_pick = None
         self._junk_pick_ready = False
         hold_for_bounce = strat.name == "party" and self._save_supporter_for_bounce(me, foe)
+        # With Brace available, choose the wearers after the Energy attach,
+        # the retreat and any gust or pickup. Scarf must leave the best slot open.
+        defer_kecleon_tools = strat.name == "kecleon" and (
+            "survival brace" in in_hand
+            or ("rescue scarf" in in_hand and self._kecleon_brace_in_deck(me))
+        )
         for card_i in me.hand:
             card = me.card(card_i)
             if not card.is_trainer or card.name.lower() == "rare candy":
@@ -2091,9 +2119,13 @@ class Game:
                 continue
             if (card.is_item or self._is_tool_card(card)) and me.item_lock:
                 continue
+            if (card.trainer_kind or "").lower() == "stadium" and not self._stadium_playable(me, card):
+                continue
             if self._trainer_blocked_by_discard(me, card):
                 continue
             name = card.name.lower()
+            if defer_kecleon_tools and name in {"rescue scarf", "survival brace"}:
+                continue
             if name == "ultra ball" and len(me.hand) < 3:
                 # Printed cost is discard 2 other cards. Without them the card cannot be played.
                 continue
@@ -2733,6 +2765,14 @@ class Game:
                 score += doll_ai.trainer_score(self, me, foe, card)
             if strat.name == "kecleon":
                 score += self._kecleon_trainer_score(me, foe, card)
+            if (
+                (card.trainer_kind or "").lower() == "stadium"
+                and strat.name in {"mew_baby", "baby"}
+                and self._stadium_basic_hp()
+                and any((me.card(mon.card_i).hp or 0) == 30 for mon in me.bench)
+            ):
+                # Removing the HP bonus restores Bouncy Circle's eligible Bench.
+                score += 40
             if card.is_supporter and hold_for_bounce:
                 # The scripted Penny, Prankish, and Seeker lines play the
                 # supporter themselves. A generic play spends it on the
@@ -3141,9 +3181,10 @@ class Game:
             self._bump("tool_box_miss")
             self._log(f"{me.name} Tool Box finds no Tools")
 
-    def _set_stadium(self, card: Card, owner: Player | None = None) -> None:
+    def _set_stadium(self, card: Card, owner: Player | None = None, *, limits_owner: bool = False) -> None:
         old = list(self.stadium_effects or [])
         old_owner = self.stadium_owner
+        old_bonus = self._stadium_basic_hp_bonus
         self.stadium_name = None
         self.stadium_effects = []
         self.stadium_owner = None
@@ -3151,6 +3192,15 @@ class Game:
         self.stadium_name = card.name
         self.stadium_effects = parse_ability_effects(card.text)
         self.stadium_owner = owner
+        self.stadium_limits_owner = limits_owner
+        self._stadium_basic_hp_bonus = next(
+            (e["amount"] for e in self.stadium_effects if e["kind"] == "stadium_basic_hp"), 0,
+        )
+        self._stadium_parallel_reduction = next(
+            (e["amount"] for e in self.stadium_effects if e["kind"] == "stadium_parallel_damage"), 0,
+        )
+        if old_bonus > self._stadium_basic_hp_bonus:
+            self._stadium_hp_removed = True
         self._bump(f"stadium:{card.name}")
 
     def _clear_stadium(self) -> None:
@@ -3159,7 +3209,119 @@ class Game:
         self.stadium_name = None
         self.stadium_effects = []
         self.stadium_owner = None
+        if self._stadium_basic_hp_bonus:
+            self._stadium_hp_removed = True
+        self._stadium_basic_hp_bonus = 0
+        self._stadium_parallel_reduction = 0
         self._leave_raising_stadium(old, old_owner)
+
+    def _stadium_playable(self, me: Player, card: Card) -> bool:
+        return me.stadium_played_turn != self.turn and (self.stadium_name or "").lower() != card.name.lower()
+
+    def _stadium_basic_hp(self) -> int:
+        return self._stadium_basic_hp_bonus
+
+    def _stadium_limited_player(self, player: Player | None) -> bool:
+        return (
+            player is not None and self.stadium_owner is not None
+            and (player is self.stadium_owner) == self.stadium_limits_owner
+        )
+
+    def _stadium_attack_damage(self, me: Player, attacker: Card, damage: int) -> int:
+        if (
+            self._stadium_parallel_reduction and self.stadium_owner is not None
+            and not self._stadium_limited_player(me)
+            and any(typ in {"Grass", "Fire", "Water"} for typ in attacker.types)
+        ):
+            return max(0, damage - self._stadium_parallel_reduction)
+        return damage
+
+    def _parallel_limits_own_bench(self, me: Player, foe: Player, card: Card) -> bool:
+        """Use the damage-reducing side when it saves the Active without discarding our Bench."""
+        if not me.active or not foe.active or len(me.bench) > 3:
+            return False
+        if not any(
+            set(foe.card(mon.card_i).types) & {"Grass", "Fire", "Water"} for mon in foe.in_play()
+        ):
+            return False
+        rng = self.rng.getstate()
+        original = self.stadium_effects, self.stadium_owner, self.stadium_limits_owner, self.events
+        original_modifiers = self._stadium_basic_hp_bonus, self._stadium_parallel_reduction
+        try:
+            self.events = {}
+            hp = self._max_hp(me, me.active) - me.active.damage
+            if self._compute_next_turn_damage(foe, me) < hp:
+                return False
+            self.rng.setstate(rng)
+            self.stadium_effects = parse_ability_effects(card.text)
+            self._stadium_basic_hp_bonus = 0
+            self._stadium_parallel_reduction = next(
+                e["amount"] for e in self.stadium_effects if e["kind"] == "stadium_parallel_damage"
+            )
+            # The player with the three-slot Bench is our side, so the damage
+            # reduction lands on the opponent.
+            self.stadium_owner, self.stadium_limits_owner = me, True
+            return self._compute_next_turn_damage(foe, me) < self._max_hp(me, me.active) - me.active.damage
+        finally:
+            self.stadium_effects, self.stadium_owner, self.stadium_limits_owner, self.events = original
+            self._stadium_basic_hp_bonus, self._stadium_parallel_reduction = original_modifiers
+            self.rng.setstate(rng)
+
+    def _town_store_pick(self, me: Player) -> int | None:
+        who = me.name.lower()
+        held = {me.card(i).name for i in me.hand}
+        picks = []
+        for idx in me.deck:
+            card = me.card(idx)
+            if card.name in held or not self._is_tool_card(card):
+                continue
+            host = self._tool_target(me, who, card)
+            if host is None:
+                continue
+            hp = self._printed_hp_bonus(card, me.card(host.card_i).is_basic)
+            counter = any(e["kind"] == "counters_on_attacker" for e in parse_trainer_effects(card.text))
+            if card.name == "Survival Brace":
+                score = 35
+            elif hp:
+                score = 15 + hp / 5
+            elif counter:
+                score = 23 if host is me.active else 14
+            else:
+                score = 16
+            picks.append((score, idx))
+        return max(picks, default=(0, None))[1]
+
+    def _town_store(self, me: Player, who: str) -> None:
+        if me.town_store_turn == self.turn or not any(
+            eff["kind"] == "stadium_search_tool" for eff in self.stadium_effects
+        ):
+            return
+        idx = self._town_store_pick(me)
+        if idx is None:
+            return
+        name = me.card(idx).name
+        if self._search(me, lambda c: c.name == name, source="town store") is not None:
+            me.town_store_turn = self.turn
+            self._bump(f"town_store_{who}")
+
+    def _resolve_stadium_hp_loss(self, me: Player, foe: Player, who: str) -> bool:
+        if not self._stadium_hp_removed:
+            return False
+        self._stadium_hp_removed = False
+        other = "b" if who == "a" else "a"
+        own_win = self._check_ko(foe, me, other)
+        own_result = (self.winner, self.reason) if own_win else None
+        foe_win = self._check_ko(me, foe, who)
+        if own_win and foe_win:
+            own_conditions = int(not me.prizes) + int(not foe.in_play())
+            foe_conditions = int(not foe.prizes) + int(not me.in_play())
+            if own_conditions == foe_conditions:
+                self.winner, self.reason = "tie", "simultaneous Knock Outs"
+            elif own_conditions > foe_conditions:
+                self.winner, self.reason = own_result
+        elif own_win:
+            self.winner, self.reason = own_result
+        return own_win or foe_win
 
     def _leave_raising_stadium(self, effects: list[dict[str, Any]], owner: Player | None) -> None:
         """When a raising bench stadium leaves, discard down to its printed leave size."""
@@ -3317,21 +3479,33 @@ class Game:
                 continue
             if eff.get("require_tera") and (player is None or not self._player_has_tera(player)):
                 continue
+            if eff.get("one_side") and not self._stadium_limited_player(player):
+                continue
             limit = int(eff["limit"])
             cap = limit if eff.get("raises") else min(cap, limit)
         return cap
 
     def _play_stadium(self, me: Player, foe: Player, card: Card) -> None:
-        self._set_stadium(card, owner=me)
+        limits_owner = card.name == "Parallel City" and self._parallel_limits_own_bench(me, foe, card)
+        self._set_stadium(card, owner=me, limits_owner=limits_owner)
+        me.stadium_played_turn = self.turn
+        self._bump(f"stadium_{me.name.lower()}:{card.name}")
         for eff in self.stadium_effects:
             if eff.get("kind") != "stadium_bench_limit" or eff.get("raises"):
                 continue
             if eff.get("limit") is None:
                 continue
             limit = int(eff["limit"])
+            if eff.get("one_side"):
+                limited = me if limits_owner else foe
+                discarded = self._discard_bench_down_to(limited, limit, protect_energy=True)
+                self._bump(f"parallel_city_discards_{me.name.lower()}", len(discarded))
+                continue
             first, second = (foe, me) if eff.get("opponent_discards_first") else (me, foe)
             self._discard_bench_down_to(first, limit)
             self._discard_bench_down_to(second, limit)
+        if not self._resolve_stadium_hp_loss(me, foe, me.name.lower()):
+            self._town_store(me, me.name.lower())
 
     def _enforce_tera_bench(self, player: Player) -> list[int]:
         """Losing the last Tera Pokémon drops that player to the printed bench size."""
@@ -3373,7 +3547,7 @@ class Game:
     def _stadium_item_safe(self) -> bool:
         return any(eff.get("kind") == "stadium_item_safe" for eff in (self.stadium_effects or []))
 
-    def _discard_bench_down_to(self, player: Player, limit: int) -> list[int]:
+    def _discard_bench_down_to(self, player: Player, limit: int, *, protect_energy: bool = False) -> list[int]:
         who = "a" if player.name == "A" else "b"
         spare_non_babies = self.strats[who].name in {"mew_baby", "baby"}
         discarded: list[int] = []
@@ -3383,6 +3557,7 @@ class Game:
                 idx = max(
                     range(len(player.bench)),
                     key=lambda i: (
+                        int(not player.bench[i].energy) if protect_energy else 0,
                         0 if (player.card(player.bench[i].card_i).hp or 0) == 30 else 1,
                         1 if self._is_tera_card(player.card(player.bench[i].card_i)) else 0,
                         player.card(player.bench[i].card_i).hp or 0,
@@ -3392,7 +3567,10 @@ class Game:
             else:
                 idx = min(
                     range(len(player.bench)),
-                    key=lambda i: (player.card(player.bench[i].card_i).hp or 0, i),
+                    key=lambda i: (
+                        int(bool(player.bench[i].energy)) if protect_energy else 0,
+                        player.card(player.bench[i].card_i).hp or 0, i,
+                    ),
                 )
             mon = player.bench.pop(idx)
             player.discard.extend(self._pokemon_stack(mon))
@@ -3533,11 +3711,14 @@ class Game:
             return False
         if card.is_item and me.item_lock:
             return False
+        if (card.trainer_kind or "").lower() == "stadium" and not self._stadium_playable(me, card):
+            return False
         if card.is_supporter:
             me.supporter_used = True
         me.hand.remove(card_i)
         me.discard.append(card_i)
         self._resolve_trainer(me, foe, card, who=who, card_i=card_i)
+        self._resolve_stadium_hp_loss(me, foe, who)
         self._log(f"{me.name} plays {card.name}")
         return True
 
@@ -4006,7 +4187,10 @@ class Game:
         if can_attack and me.active and not status_locked and not fangs:
             self._play_attack_seeker_lines(me, foe, who)
             self._attack(me, foe, who)
-            if getattr(self, "winner", None) or self._check_ko(foe, me, "b" if who == "a" else "a") or self._check_ko(me, foe, who):
+            if (
+                getattr(self, "winner", None) or self._resolve_stadium_hp_loss(me, foe, who)
+                or self._check_ko(foe, me, "b" if who == "a" else "a") or self._check_ko(me, foe, who)
+            ):
                 self._expire_disabled_attacks(me)
                 self.energy_attack_lock.pop(who, None)
                 return True
@@ -5414,6 +5598,218 @@ class Game:
             return True
         return deck and self._kecleon_deck_attach_pays(me, mon, whip)
 
+    def _kecleon_whip_ready(self, me: Player, mon: Pokemon) -> bool:
+        whip = self._kecleon_whip_attack(me, mon)
+        if whip is None or whip.name in {mon.disabled_attack, getattr(mon, "disabled_self", None)}:
+            return False
+        return self._kecleon_whip_this_turn(me, mon) and not self._energy_attack_blocked(
+            me, me.name.lower(), mon=mon, extra_cards=int(not self._kecleon_whip_paid(me, mon)),
+        )
+
+    def _kecleon_brace_in_deck(self, me: Player) -> bool:
+        return any(me.card(i).name == "Survival Brace" for i in me.deck)
+
+    def _kecleon_attack_takes_counters(
+        self, me: Player, foe: Player, attacker: Pokemon, *, after_retreat: bool = False,
+    ) -> bool:
+        """Check whether this turn's attack will take counters from the opposing Active."""
+        defender = foe.active
+        if defender is None or not any(
+            counters > 0 for _, counters, _ in self._attack_counter_sources(foe, defender)
+        ):
+            return False
+        who = me.name.lower()
+        if self.turn == 1 and who == self.first and self.rules.first_player_no_attack:
+            return False
+        if attacker.status & (ST_ASLEEP | ST_PARALYZED):
+            return False
+        whip = self._kecleon_whip_attack(me, attacker)
+        if whip is not None:
+            if not self._kecleon_whip_ready(me, attacker):
+                return False
+            if after_retreat and not self._kecleon_whip_paid(me, attacker):
+                return False
+            types = self._hand_pokemon_type_count(me) if after_retreat else self._kecleon_types_left_in_hand(me)
+            # Recoil lands whenever the hit deals damage, including a Knock Out.
+            return self._kecleon_add_damage_prevention(foe, whip, defender, types) > 0
+
+        if attacker is not me.active or self._energy_attack_blocked(me, who):
+            return False
+        rng_state, events = self.rng.getstate(), self.events
+        self.events = {}
+        try:
+            attack = self._choose_attack(me, foe, self.strats[who])
+            if attack is None:
+                return False
+            attack = self._resolved_attack(me, foe, attack)
+            if any(e["kind"] == "ignore_active_effects" for e in attack.effects):
+                return False
+            if self._raw_attack_damage(me, foe, attacker, attack) > 0:
+                return True
+            # Hoopa and Fezandipiti can hit the Bench. That does not set off
+            # the defending Active's Tool or Energy.
+            shot = next((e for e in attack.effects if e["kind"] == "damage_one_pokemon"), None)
+            if not shot or shot.get("bench_only"):
+                return False
+            amount = self._snipe_damage_on(me, foe, defender, int(shot["amount"]))
+            if self._kecleon_add_damage_prevention(foe, attack, defender, amount) == 0:
+                return False
+            if amount >= self._max_hp(foe, defender) - defender.damage:
+                return True
+            if not foe.bench or self._bench_attack_damage_prevented(foe):
+                return True
+            if self._has_bench_shield(foe, "prevent_bench_damage_and_attack_effects"):
+                return True
+            return self._has_bench_shield(foe, "prevent_bench_attack_damage_no_rulebox") and not any(
+                self._has_rule_box(foe.card(mon.card_i)) for mon in foe.bench
+            )
+        finally:
+            self.events = events
+            self.rng.setstate(rng_state)
+
+    def _kecleon_brace_blocker(
+        self, me: Player, foe: Player, *, after_retreat: bool = False,
+    ) -> Pokemon | None:
+        active = me.active
+        if (
+            active is None or active.damage != 0 or active.status & (ST_POISONED | ST_BURNED)
+            or (active.tool is not None and not self._is_survival_brace(me, active))
+            or self._kecleon_whip_attack(me, active) is not None
+        ):
+            return None
+        attacker = self._kecleon_whip_attacker(me)
+        if (
+            attacker is not None and self._kecleon_whip_ready(me, attacker)
+            and self._kecleon_types_left_in_hand(me) > 0
+        ):
+            return None
+        if not self._kecleon_brace_threatened(me, foe, active):
+            return None
+        return None if self._kecleon_attack_takes_counters(me, foe, active, after_retreat=after_retreat) else active
+
+    def _kecleon_brace_host(
+        self, me: Player, foe: Player, *, after_retreat: bool = False,
+    ) -> Pokemon | None:
+        if me.item_lock:
+            return None
+        blocker = self._kecleon_brace_blocker(me, foe, after_retreat=after_retreat)
+        if blocker is not None and blocker.tool is None:
+            return blocker
+        hosts = [
+            mon for mon in me.in_play()
+            if mon.tool is None and mon.damage == 0 and mon.status == 0
+            and self._kecleon_whip_attack(me, mon) is not None
+        ]
+        if not hosts:
+            return None
+        attacker = self._kecleon_whip_attacker(me)
+        recoil_target = me.active if after_retreat else attacker
+        if (
+            recoil_target is not None and recoil_target in hosts
+            and self._kecleon_attack_takes_counters(me, foe, recoil_target, after_retreat=after_retreat)
+        ):
+            hosts.remove(recoil_target)
+        return max(hosts, key=lambda mon: (
+            mon is attacker and self._kecleon_whip_ready(me, mon),
+            self._kecleon_whip_paid(me, mon),
+            mon is attacker,
+            bool(mon.energy),
+        ), default=None)
+
+    def _kecleon_brace_threatened(self, me: Player, foe: Player, host: Pokemon) -> bool:
+        """Look for a lethal hit Brace can absorb without spending a coin flip."""
+        rng_state, events = self.rng.getstate(), self.events
+        self.events = {}
+        restore = self._view_as_active(me, host)
+        try:
+            return self._compute_next_turn_damage(foe, me, brace_check=True) >= self._max_hp(me, host)
+        finally:
+            restore()
+            self.events = events
+            self.rng.setstate(rng_state)
+
+    def _kecleon_brace_arven_urgent(self, me: Player, foe: Player) -> bool:
+        host = self._kecleon_brace_host(me, foe)
+        if host is None or foe.active is None:
+            return False
+        hilda = self._first_named(me, "Hilda") is not None or any(me.card(i).name == "Hilda" for i in me.deck)
+        whip = self._kecleon_whip_attack(me, host)
+        if whip is None:
+            # The blocker already has a lethal hit lined up. Find the Brace
+            # unless Hilda can turn this into an attacking turn instead.
+            return not hilda or self._kecleon_hilda_score(me) < 34.0
+        if (
+            host is not self._kecleon_whip_attacker(me) or not self._kecleon_whip_ready(me, host)
+        ):
+            return False
+        per_type = next(
+            effect["per"] for effect in whip.effects if effect["kind"] == "reveal_hand_types"
+        )
+        damage = self._kecleon_types_left_in_hand(me) * per_type
+        if damage == 0:
+            return False
+        hp = self._max_hp(foe, foe.active) - foe.active.damage
+        if hilda and damage < hp:
+            _, types = self._hilda_whip_evolution(me)
+            if damage + per_type * types >= hp:
+                return False  # Let Hilda supply today's Knock Out.
+        return self._kecleon_brace_threatened(me, foe, host)
+
+    def _kecleon_scarf_host(self, me: Player, reserve: Pokemon | None = None) -> Pokemon | None:
+        return next((
+            mon for mon in me.in_play()
+            if mon is not reserve and mon.tool is None and me.card(mon.card_i).name.lower() == "kecleon"
+        ), None)
+
+    def _kecleon_finish_tools(self, me: Player, foe: Player, who: str) -> None:
+        if me.item_lock or self._kecleon_holding_doll(me):
+            return
+        brace = self._first_named(me, "Survival Brace")
+        scarf = self._first_named(me, "Rescue Scarf")
+        if brace is None and (scarf is None or not self._kecleon_brace_in_deck(me)):
+            return
+        host = self._kecleon_brace_host(me, foe, after_retreat=True)
+        reserve = None
+        if brace is not None:
+            if host is not None:
+                me.hand.remove(brace)
+                self._attach_tool(me, who, brace, target=host)
+        elif host is not None and not self._kecleon_brace_threatened(me, foe, host):
+            # Reserve a slot for a future search if we can afford to wait.
+            reserve = host
+        for card_i in list(me.hand):
+            if me.card(card_i).name == "Rescue Scarf":
+                target = self._kecleon_scarf_host(me, reserve)
+                if target is None:
+                    break
+                me.hand.remove(card_i)
+                self._attach_tool(me, who, card_i, target=target)
+
+    def _kecleon_teammates_brace(self, me: Player, foe: Player, left: int) -> int:
+        if not self._kecleon_brace_in_deck(me) or self._first_named(me, "Survival Brace") is not None:
+            return left
+        host = self._kecleon_brace_host(me, foe)
+        if host is None:
+            return left
+        if self._kecleon_whip_attack(me, host) is None:
+            if left >= 2 and not self._kecleon_named_in_hand_or_play(me, "Kecleon"):
+                if self._search(me, lambda card: card.name == "Kecleon", source="teammates") is not None:
+                    left -= 1
+        else:
+            if host is not self._kecleon_whip_attacker(me) or not self._kecleon_whip_ready(me, host):
+                return left
+            if left >= 2 and self._kecleon_types_left_in_hand(me) == 0:
+                evo_i, gain = self._hilda_whip_evolution(me)
+                if evo_i is not None and gain:
+                    self._search(me, lambda card: card is me.card(evo_i), source="teammates")
+                    left -= 1
+            # The new Evolution can make a previously harmless Whip land and
+            # trigger the defending Pokémon's recoil.
+            if self._kecleon_types_left_in_hand(me) == 0 or self._kecleon_attack_takes_counters(me, foe, host):
+                return left
+        self._search(me, lambda card: card.name == "Survival Brace", source="teammates")
+        return left - 1
+
     def _kecleon_low_hp_bench_slot(self, me: Player, deck: bool = False) -> Pokemon | None:
         """Bench slot 0 when a low-HP Kecleon will retreat into a Whip attacker."""
         if not me.active or not me.bench:
@@ -5542,8 +5938,9 @@ class Game:
         # Hoopa-EX or Mega above a late prefer name, so Neutralization Zone
         # sits with the Energy, ahead of that Pokémon list. Colress's Tenacity
         # is a Supporter, and Teammates has already spent this turn's Supporter.
-        if self._kecleon_zone_missing(me) and "neutralization zone" not in have:
-            prefer.append("Neutralization Zone")
+        stadium = self._kecleon_stadium_to_search(me)
+        if stadium is not None:
+            prefer.append(stadium.name)
         if "latias ex" not in have and "latias ex" not in play:
             prefer.append("Latias ex")
         if "jirachi-ex" not in have and "jirachi-ex" not in play:
@@ -5725,6 +6122,13 @@ class Game:
         if name == "teammates":
             return 40.0 if ko else -50.0
         if name == "arven":
+            if (
+                "survival brace" in deck_names
+                and "survival brace" not in hand_names
+                and ("boss's orders" not in hand_names or self._kecleon_gust_plan(me, foe) is None)
+                and self._kecleon_brace_arven_urgent(me, foe)
+            ):
+                return 33.5  # With Arven's base 6, below a live Teammates (40).
             # Finding Scoop Up Net also finds a Tool, and the Item does not spend
             # the Supporter the way Penny does. Above Penny, below Teammates.
             if (
@@ -5857,6 +6261,8 @@ class Game:
             ):
                 return 16.0
             return -12.0
+        if name in _KECLEON_STADIUMS:
+            return self._kecleon_stadium_value(me, foe, card)
         if (card.trainer_kind or "").lower() == "stadium" or name == "neutralization zone":
             # Neutralization Zone is the one ACE SPEC Stadium. Play it when it
             # is not already in play. Colress's Tenacity is the search that
@@ -5884,6 +6290,72 @@ class Game:
         if any(me.card(i).name.lower() == "neutralization zone" for i in me.hand):
             return False
         return any(me.card(i).name.lower() == "neutralization zone" for i in me.deck)
+
+    def _kecleon_stadium_to_search(self, me: Player) -> Card | None:
+        if me.stadium_played_turn == self.turn:
+            return None
+        foe = self.players["b" if me.name == "A" else "a"]
+        held = {me.card(i).name.lower() for i in me.hand}
+        choices = []
+        for idx in me.deck:
+            card = me.card(idx)
+            if card.trainer_kind != "stadium" or card.name.lower() in held or not self._stadium_playable(me, card):
+                continue
+            if card.name == "Neutralization Zone":
+                choices.append((35.0, idx))
+            elif card.name.lower() in _KECLEON_STADIUMS:
+                value = self._kecleon_stadium_value(me, foe, card)
+                if value >= 24:
+                    choices.append((value, idx))
+        return me.card(max(choices)[1]) if choices else None
+
+    def _kecleon_stadium_value(self, me: Player, foe: Player, card: Card) -> float:
+        if not self._stadium_playable(me, card) or foe.active is None:
+            return -25.0
+        if card.name == "Town Store":
+            tool = self._town_store_pick(me)
+            if tool is None:
+                return -15.0
+            if me.card(tool).name == "Survival Brace" and self._kecleon_brace_arven_urgent(me, foe):
+                return 39.0
+            return 25.0 if me.card(tool).name == "Survival Brace" else 16.0
+        if card.name == "Parallel City":
+            if self._parallel_limits_own_bench(me, foe, card):
+                return 36.0
+            return 31.0 if len(foe.bench) >= 4 else 22.0 if len(foe.bench) == 3 else -8.0
+        # Lively shares the extra HP with the opponent. Take today's prize if
+        # the field would instead put the Active out of Whip range.
+        attacker = self._kecleon_whip_attacker(me)
+        target = foe.card(foe.active.card_i)
+        lively_hp = next(eff["amount"] for eff in parse_ability_effects(card.text) if eff["kind"] == "stadium_basic_hp")
+        if attacker is not None and target.is_basic and self._kecleon_whip_ready(me, attacker):
+            whip = self._kecleon_whip_attack(me, attacker)
+            per = next(eff["per"] for eff in whip.effects if eff["kind"] == "reveal_hand_types")
+            damage = self._kecleon_types_left_in_hand(me) * per
+            remain = self._max_hp(foe, foe.active) - foe.active.damage
+            if remain <= damage < remain + lively_hp and self._kecleon_add_damage_prevention(
+                foe, whip, foe.active, damage,
+            ):
+                return -12.0
+        if any(
+            any(eff["kind"] == "benched_30hp_pokemon_times" for eff in atk.effects)
+            for mon in foe.in_play() for atk in foe.card(mon.card_i).attacks
+        ):
+            babies = sum(
+                foe.card(mon.card_i).is_basic and self._max_hp(foe, mon) == 30 for mon in foe.bench
+            )
+            if babies >= 3:
+                return 42.0
+            if babies:
+                return 29.0
+        if attacker is not None and me.card(attacker.card_i).is_basic:
+            if any(
+                self._max_hp(me, attacker) - attacker.damage <= atk.damage
+                < self._max_hp(me, attacker) - attacker.damage + lively_hp
+                for atk in foe.card(foe.active.card_i).attacks
+            ):
+                return 28.0
+        return 12.0 if self.stadium_owner is foe else -8.0
 
     def _kecleon_whip_attack(self, me: Player, mon: Pokemon):
         return next(
@@ -6039,7 +6511,7 @@ class Game:
         deck_energy = any(me.card(i).is_energy for i in me.deck)
         if not deck_stadium and not deck_energy:
             return False
-        return self._kecleon_zone_missing(me) or self._kecleon_energy_search_needed(me)
+        return self._kecleon_stadium_to_search(me) is not None or self._kecleon_energy_search_needed(me)
 
     def _kecleon_colress_score(self, me: Player) -> float:
         """Play Colress's Tenacity for Neutralization Zone or the missing Energy.
@@ -6053,7 +6525,11 @@ class Game:
         deck_energy = any(me.card(i).is_energy for i in me.deck)
         if not deck_stadium and not deck_energy:
             return -20.0
-        zone_missing = self._kecleon_zone_missing(me)
+        stadium = self._kecleon_stadium_to_search(me)
+        stadium_score = 35.0
+        if stadium is not None and stadium.name != "Neutralization Zone":
+            foe = self.players["b" if me.name == "A" else "a"]
+            stadium_score = min(39.5, self._kecleon_stadium_value(me, foe, stadium))
         energy_need = self._kecleon_energy_search_needed(me)
         # Night Stretcher recovers the attacker. Yield only when that Item
         # can still be played this turn: it is in hand, or Arven can find it.
@@ -6065,14 +6541,14 @@ class Game:
         )
         if self._kecleon_stretcher_urgent(me) and stretcher_available:
             return -12.0
-        if zone_missing and energy_need:
-            return 36.0
+        if stadium is not None and energy_need:
+            return max(36.0, stadium_score)
         if energy_need:
             return 34.0
-        if zone_missing:
+        if stadium is not None:
             # Arven scores 28 for Scoop Up Net, and `_pick_trainer` adds 6.
             # 35 keeps Neutralization Zone ahead of that Item search.
-            return 35.0
+            return stadium_score
         return -12.0
 
     def _kecleon_penny_target(self, me: Player) -> Pokemon | None:
@@ -6091,7 +6567,15 @@ class Game:
         )
         if hoopas and deck_ex:
             return max(hoopas, key=lambda mon: mon.damage)
-        damaged = [mon for mon in basics if mon.damage > 0]
+        damaged = [
+            mon for mon in basics
+            if mon.damage > 0 and not (
+                mon.brace_saved_turn == self.turn - 1
+                and self._kecleon_whip_attacker(me) is mon
+                and self._kecleon_whip_paid(me, mon)
+                and not self._energy_attack_blocked(me, me.name.lower(), mon=mon)
+            )
+        ]
         if not damaged:
             return None
         hand_types: set[str] = set()
@@ -6395,6 +6879,17 @@ class Game:
             and self._kecleon_stretcher_urgent(me)
         ):
             add("Arven")
+        if (
+            not me.supporter_used
+            and "arven" not in hand_names and "arven" in deck
+            and "survival brace" in deck and "survival brace" not in hand_names
+            and self._kecleon_brace_arven_urgent(me, foe)
+        ):
+            add("Arven")
+        stadium = self._kecleon_stadium_to_search(me)
+        if stadium is not None and stadium.name.lower() in _KECLEON_STADIUMS:
+            if self._kecleon_colress_score(me) >= 38 and "colress's tenacity" not in hand_names:
+                add("Colress's Tenacity")
         # With both halves live, Hilda can fund the attack and supply its damage.
         hilda_score = (
             self._kecleon_hilda_score(me)
@@ -6408,7 +6903,7 @@ class Game:
         # it. Jirachi-EX takes that Supporter before Arven takes Scoop Up Net
         # or a Night Stretcher that is not recovering the attacker.
         if "colress's tenacity" not in hand_names and (
-            self._kecleon_energy_search_needed(me) or self._kecleon_zone_missing(me)
+            self._kecleon_energy_search_needed(me) or stadium is not None
         ):
             add("Colress's Tenacity")
         if (
@@ -6465,6 +6960,7 @@ class Game:
         prefer = self._kecleon_teammates_prefer(me)
         left = max(0, count)
         who = "a" if me.name == "A" else "b"
+        kecleon = self.strats[who].name == "kecleon"
         # Prefer adds at most 20. A Mega's printed damage and HP still outrank
         # Scoop Up Net, so the Net is taken first when the Item has a target.
         if (
@@ -6503,21 +6999,20 @@ class Game:
                 )
                 if found is not None:
                     left -= 1
-        if (
-            left
-            and self.strats[who].name == "kecleon"
-            and "Neutralization Zone" in prefer
-            and self._kecleon_zone_missing(me)
-        ):
+        stadium = self._kecleon_stadium_to_search(me) if left and kecleon else None
+        if stadium is not None:
             found = self._search(
                 me,
-                lambda card: card.name.lower() == "neutralization zone",
-                prefer=["Neutralization Zone"],
+                lambda card: card.name == stadium.name,
+                prefer=[stadium.name],
                 n=1,
                 source="teammates",
             )
             if found is not None:
                 left -= 1
+        if left and kecleon:
+            foe = self.players["b" if who == "a" else "a"]
+            left = self._kecleon_teammates_brace(me, foe, left)
         if (
             left
             and self.strats[who].name == "kecleon"
@@ -6553,7 +7048,7 @@ class Game:
         if left:
             self._search(
                 me,
-                lambda _card: True,
+                lambda card: not kecleon or card.name != "Survival Brace",
                 prefer=prefer,
                 n=left,
                 source="teammates",
@@ -8462,6 +8957,11 @@ class Game:
         if strat.name == "regidrago":
             return self._regidrago_energy_card(me, target)
         if strat.name == "kecleon":
+            if (
+                target.brace_saved_turn == self.turn - 1 and self._kecleon_whip_paid(me, target)
+                and not self._energy_attack_blocked(me, me.name.lower(), mon=target)
+            ):
+                return None  # Leave spare Energy for the next attacker.
             chosen = self._kecleon_energy_card(me, target)
             if chosen is not None:
                 return chosen
@@ -8708,9 +9208,15 @@ class Game:
         if strat.name in {"mew_baby", "baby"}:
             self._retreat_baby(me, foe, who)
             return
-        if strat.name == "kecleon" and me.card(me.active.card_i).name.lower() == "kecleon":
-            self._retreat_kecleon(me)
-            return
+        if strat.name == "kecleon":
+            if me.card(me.active.card_i).name.lower() == "kecleon":
+                self._retreat_kecleon(me)
+                return
+            if (
+                self._is_survival_brace(me, me.active)
+                or (not me.item_lock and self._first_named(me, "Survival Brace") is not None)
+            ) and self._kecleon_brace_blocker(me, foe) is not None:
+                return
         incoming_idx = None
         aces = {n.lower() for n in strat.search_aces}
         active_is_ace = me.card(me.active.card_i).name.lower() in aces
@@ -8867,7 +9373,18 @@ class Game:
                 self._bump("scrap_short", dumped_tools)
                 self._log(f"{attacker.name} puts {dumped_tools} Tools in the Lost Zone")
         was_undamaged = foe.active.damage == 0
-        self._add_attack_damage(foe, foe.active, dmg, ignore_effects=ignore_effects)
+        previous_damage = foe.active.damage
+        self._add_attack_damage(foe, foe.active, dmg, ignore_effects=ignore_effects, stadium_adjusted=True)
+        if is_whip and foe.active.damage > previous_damage:
+            follow_up = None
+            if me.active.brace_saved_turn == self.turn - 1:
+                follow_up = "kecleon_brace_whip"
+            elif me.brace_blocker_whip_turn == self.turn:
+                follow_up = "kecleon_brace_blocker_whip"
+            if follow_up:
+                self._bump(f"{follow_up}_{who}")
+                if foe.active.damage >= self._max_hp(foe, foe.active):
+                    self._bump(f"{follow_up}_ko_{who}")
         self._bump("damage_dealt", dmg)
         if dmg > 0 and any(e.get("kind") == "require_equal_hands" for e in atk.effects):
             self._bump("adjusted_horn")
@@ -11230,6 +11747,8 @@ class Game:
     def _damage_one_pokemon(
         self, me: Player, foe: Player, amount: int, bench_only: bool = False, finisher: bool = False
     ) -> None:
+        if me.active is not None:
+            amount = self._stadium_attack_damage(me, me.card(me.active.card_i), amount)
         if amount <= 0 or not foe.active:
             return
         if bench_only:
@@ -11252,7 +11771,7 @@ class Game:
                     return
                 candidates = rulebox
             target = min(candidates, key=lambda m: self._max_hp(foe, m) - m.damage)
-            self._add_attack_damage(foe, target, amount)
+            self._add_attack_damage(foe, target, amount, stadium_adjusted=True)
             self._bump("bench_damage", amount)
             self._bump("damage_dealt", amount)
             self._log(f"Bench hit {foe.card(target.card_i).name} for {amount}")
@@ -11265,7 +11784,7 @@ class Game:
             if pick is not None:
                 target, _prizes = pick
                 dmg = self._snipe_damage_on(me, foe, target, amount)
-                self._add_attack_damage(foe, target, dmg)
+                self._add_attack_damage(foe, target, dmg, stadium_adjusted=True)
                 self._bump("damage_dealt", dmg)
                 self._bump(f"snipe_ko_{who}")
                 if target is not foe.active:
@@ -11289,7 +11808,7 @@ class Game:
             )
             dmg = max(0, dmg - resistance_reduce(foe.card(foe.active.card_i).resistances, attacker.types))
         if dmg >= active_hp > 0 or not foe.bench:
-            self._add_attack_damage(foe, foe.active, dmg)
+            self._add_attack_damage(foe, foe.active, dmg, stadium_adjusted=True)
             self._bump("damage_dealt", dmg)
             self._log(f"Cruel Arrow hits Active {foe.card(foe.active.card_i).name} for {dmg}")
             return
@@ -11297,13 +11816,13 @@ class Game:
         # explicitly still takes attack damage, so it never blocks here. When the bench
         # is shielded the attacker pivots to the Active instead of fizzling.
         if self._has_bench_shield(foe, "prevent_bench_damage_and_attack_effects"):
-            self._add_attack_damage(foe, foe.active, dmg)
+            self._add_attack_damage(foe, foe.active, dmg, stadium_adjusted=True)
             self._bump("spherical_shield")
             self._bump("damage_dealt", dmg)
             self._log("Spherical Shield redirects bench damage to Active")
             return
         if self._bench_attack_damage_prevented(foe):
-            self._add_attack_damage(foe, foe.active, dmg)
+            self._add_attack_damage(foe, foe.active, dmg, stadium_adjusted=True)
             self._bump("wave_veil")
             self._bump("damage_dealt", dmg)
             self._log("Wave Veil redirects bench damage to Active")
@@ -11311,18 +11830,18 @@ class Game:
         if self._has_bench_shield(foe, "prevent_bench_attack_damage_no_rulebox"):
             rulebox_bench = [m for m in foe.bench if self._has_rule_box(foe.card(m.card_i))]
             if not rulebox_bench:
-                self._add_attack_damage(foe, foe.active, dmg)
+                self._add_attack_damage(foe, foe.active, dmg, stadium_adjusted=True)
                 self._bump("flower_curtain")
                 self._bump("damage_dealt", dmg)
                 self._log("Flower Curtain redirects bench damage to Active")
                 return
             target = min(rulebox_bench, key=lambda m: self._max_hp(foe, m) - m.damage)
-            self._add_attack_damage(foe, target, amount)
+            self._add_attack_damage(foe, target, amount, stadium_adjusted=True)
             self._bump("bench_damage", amount)
             self._log(f"Cruel Arrow hits Bench {foe.card(target.card_i).name} for {amount}")
             return
         target = min(foe.bench, key=lambda m: self._max_hp(foe, m) - m.damage)
-        self._add_attack_damage(foe, target, amount)
+        self._add_attack_damage(foe, target, amount, stadium_adjusted=True)
         self._bump("bench_damage", amount)
         self._log(f"Cruel Arrow hits Bench {foe.card(target.card_i).name} for {amount}")
 
@@ -11476,7 +11995,7 @@ class Game:
             if any(e.get("kind") == "lock_items" for e in resolved.effects):
                 if not foe.pending_item_lock and not foe.item_lock:
                     score += 45
-            if any(e.get("kind") == "benched_30hp_pokemon_times" for e in resolved.effects):
+            if effective > 0 and any(e.get("kind") == "benched_30hp_pokemon_times" for e in resolved.effects):
                 score += 50
                 if effective >= foe_hp > 0:
                     score += 1000
@@ -12652,6 +13171,8 @@ class Game:
             hp = int(eff["hp"])
         else:
             hp = card.hp or 0
+        if card.is_basic or eff is not None:
+            hp += self._stadium_basic_hp()
         stage = (card.stage or "").lower().replace(" ", "")
         for eff in self.stadium_effects or []:
             if eff.get("kind") == "stage2_hp" and stage in {"stage2"}:
@@ -12895,7 +13416,7 @@ class Game:
                 if effect.get("kind") == "reveal_hand_types":
                     per = int(effect.get("per") or 0)
             # Revealing every Pokémon in hand cannot lower the type count.
-            return per * self._hand_pokemon_type_count(me)
+            return self._stadium_attack_damage(me, attacker, per * self._hand_pokemon_type_count(me))
         dmg = atk.damage
         if any(e.get("kind") == "require_equal_hands" for e in atk.effects):
             if not ignore_hand_gate and len(me.hand) != len(foe.hand):
@@ -12957,7 +13478,7 @@ class Game:
             for effect in atk.effects:
                 if effect.get("kind") == "benched_30hp_pokemon_times":
                     per = int(effect.get("per") or 30)
-            count = sum(1 for b in me.bench if (me.card(b.card_i).hp or 0) == 30)
+            count = sum(1 for b in me.bench if self._max_hp(me, b) == 30)
             dmg = atk.damage + per * count
         elif self._damage_counter_bonus(atk) is not None:
             dmg = atk.damage + self._damage_counter_bonus(atk) * (foe.active.damage // 10)
@@ -13041,6 +13562,7 @@ class Game:
         dte = sum(1 for energy_i in mon.energy if is_double_turbo(me.card(energy_i)))
         if dte:
             dmg = max(0, dmg - 20 * dte)
+        dmg = self._stadium_attack_damage(me, attacker, dmg)
         ignore_wr = any(e.get("kind") == "ignore_wr" for e in atk.effects) or "isn't affected by weakness" in (
             atk.text or ""
         ).lower()
@@ -13138,14 +13660,7 @@ class Game:
             "knocked out by damage from an attack" in text and "put that pokemon into your hand" in text
         ):
             if self.strats[who].name == "kecleon":
-                kecleons = [
-                    mon
-                    for mon in me.in_play()
-                    if mon.tool is None and me.card(mon.card_i).name.lower() == "kecleon"
-                ]
-                if me.active in kecleons:
-                    return me.active
-                return kecleons[0] if kecleons else None
+                return self._kecleon_scarf_host(me)
             for mon in me.in_play():
                 if mon.tool is None and "celebi" in me.card(mon.card_i).name.lower():
                     return mon
@@ -13180,6 +13695,9 @@ class Game:
             return None
         if name == "survival brace" and self.strats[who].name == "mill":
             return self._mill_brace_target(me)
+        if name == "survival brace" and self.strats[who].name == "kecleon":
+            foe = self.players["b" if who == "a" else "a"]
+            return self._kecleon_brace_host(me, foe)
         if name == "survival brace":
             for mon in me.in_play():
                 if mon.tool is None and me.card(mon.card_i).name.lower() == "mew ex":
@@ -13313,6 +13831,11 @@ class Game:
         host_name = owner.card(mon.card_i).name
         self._bump("survival_brace")
         self._bump(f"survival_brace:{host_name}")
+        who = owner.name.lower()
+        if self.strats[who].name == "kecleon":
+            mon.brace_saved_turn = self.turn
+            key = "kecleon_brace_save" if host_name == "Kecleon" else "kecleon_brace_blocker_save"
+            self._bump(f"{key}_{who}")
         self._log(f"Survival Brace leaves {host_name} with 10 HP")
 
     def _add_attack_damage(
@@ -13323,7 +13846,12 @@ class Game:
         *,
         ignore_effects: bool = False,
         from_opponent: bool = True,
+        stadium_adjusted: bool = False,
     ) -> None:
+        if from_opponent and not stadium_adjusted and amount > 0 and self._stadium_parallel_reduction:
+            attacker = self.players["b" if owner is self.players["a"] else "a"]
+            if attacker.active is not None:
+                amount = self._stadium_attack_damage(attacker, attacker.card(attacker.active.card_i), amount)
         if amount > 0 and not ignore_effects and getattr(mon, "prevent_attack_damage", False):
             self._bump("prevent_attack_damage")
             amount = 0
@@ -13338,8 +13866,9 @@ class Game:
         mon.damage += amount
         if mon.damage > before and from_opponent:
             self._attack_damaged_ids.add(id(mon))
-        if amount > 0:
+        if amount > 0 and from_opponent:
             self._maybe_survival_brace(owner, mon, was_full=was_full, ignore_effects=ignore_effects)
+        if amount > 0:
             if owner.active is mon:
                 attacker = self.players["b" if owner is self.players["a"] else "a"]
                 self._apply_counters_on_attacker(owner, attacker, ignore_effects=ignore_effects)
@@ -13381,18 +13910,7 @@ class Game:
         swap = self._baby_swap_idx(me, foe)
         return me.bench[swap] if swap is not None else me.active
 
-    def _apply_counters_on_attacker(
-        self, defender: Player, attacker: Player, *, ignore_effects: bool = False
-    ) -> None:
-        """Each attached card with this sentence places its own counters.
-
-        Copies stack with each other and with a Tool that prints the same kind of
-        sentence. An attack that is not affected by effects on the Active places none.
-        The Active can already be Knocked Out; the counters still land.
-        """
-        if ignore_effects or defender.active is None or attacker.active is None:
-            return
-        mon = defender.active
+    def _attack_counter_sources(self, defender: Player, mon: Pokemon) -> list[tuple[str, int, str]]:
         sources: list[tuple[str, int, str]] = []
         if mon.tool is not None:
             tool = defender.card(mon.tool)
@@ -13404,7 +13922,15 @@ class Game:
             for eff in parse_energy_effects(energy.text or ""):
                 if eff.get("kind") == "counters_on_attacker":
                     sources.append((energy.name, int(eff.get("counters") or 0), "spiky_energy"))
-        for name, counters, event in sources:
+        return sources
+
+    def _apply_counters_on_attacker(
+        self, defender: Player, attacker: Player, *, ignore_effects: bool = False
+    ) -> None:
+        """Each attached card places counters even if the defending Pokémon was Knocked Out."""
+        if ignore_effects or defender.active is None or attacker.active is None:
+            return
+        for name, counters, event in self._attack_counter_sources(defender, defender.active):
             if counters <= 0:
                 continue
             attacker.active.damage += 10 * counters
@@ -13428,8 +13954,9 @@ class Game:
             mon.tool = None
             self._bump("bursting_balloon_discard")
 
-    def _attach_tool(self, me: Player, who: str, card_i: int) -> bool:
-        target = self._tool_target(me, who, me.card(card_i))
+    def _attach_tool(self, me: Player, who: str, card_i: int, *, target: Pokemon | None = None) -> bool:
+        if target is None:
+            target = self._tool_target(me, who, me.card(card_i))
         if target is None:
             return False
         target.tool = card_i
@@ -13439,6 +13966,10 @@ class Game:
         host_name = me.card(target.card_i).name
         self._bump(f"tool:{tool_name}")
         self._bump(f"tool:{tool_name}:{host_name}")
+        if tool_name == "Survival Brace" and self.strats[who].name == "kecleon":
+            self._bump(f"kecleon_brace_attach_{who}")
+            if host_name != "Kecleon":
+                self._bump(f"kecleon_brace_blocker_attach_{who}")
         self._log(f"{me.name} attaches {tool_name} to {host_name}")
         return True
 
@@ -13740,7 +14271,7 @@ class Game:
             return True
         return self._retreat_paid(foe, foe.active, self._retreat_cost(foe, foe.active))
 
-    def _max_payable_damage(self, attacker: Player, defender: Player) -> int:
+    def _max_payable_damage(self, attacker: Player, defender: Player, *, brace_check: bool = False) -> int:
         if not attacker.active or not defender.active:
             return 0
         mon = attacker.active
@@ -13753,10 +14284,22 @@ class Game:
             cost = self._attack_cost(attacker, mon, atk, defender)
             if not can_pay_energy(pool, cost):
                 continue
+            if brace_check:
+                atk = self._resolved_attack(attacker, defender, atk)
+                if not self._kecleon_attack_is_sure(atk) or any(
+                    effect["kind"] in {"ignore_active_effects", "discard_defender_tools", "active_damage_counters"}
+                    or (
+                        effect["kind"] == "status" and effect.get("target") != "self"
+                        and effect.get("status") in {"poisoned", "burned", "paralyzed"}
+                        and not effect.get("coin")
+                    )
+                    for effect in atk.effects
+                ):
+                    continue
             best = max(best, self._raw_attack_damage(attacker, defender, mon, atk))
         return best
 
-    def _compute_next_turn_damage(self, foe: Player, me: Player) -> int:
+    def _compute_next_turn_damage(self, foe: Player, me: Player, *, brace_check: bool = False) -> int:
         """Highest damage the opponent can put on our Active next turn.
 
         Counts one Energy from their hand, and a Benched attacker they can
@@ -13769,11 +14312,11 @@ class Game:
         for mon in mons:
             restore = self._view_as_active(foe, mon)
             try:
-                best = max(best, self._max_payable_damage(foe, me))
+                best = max(best, self._max_payable_damage(foe, me, brace_check=brace_check))
                 for energy_i in self._distinct_hand_energy(foe, mon):
                     foe.active.energy.append(energy_i)
                     try:
-                        best = max(best, self._max_payable_damage(foe, me))
+                        best = max(best, self._max_payable_damage(foe, me, brace_check=brace_check))
                     finally:
                         if foe.active and energy_i in foe.active.energy:
                             foe.active.energy.remove(energy_i)
@@ -14590,6 +15133,10 @@ class Game:
             if "neutralization zone" in deck_stadiums:
                 stadium_prefer.append("Neutralization Zone")
             stadium_prefer.append("Lost City")
+            if deck_stadiums & _KECLEON_STADIUMS:
+                target = self._kecleon_stadium_to_search(me)
+                if target is not None:
+                    stadium_prefer.insert(0, target.name)
         self._search(
             me,
             lambda c: (c.trainer_kind or "").lower() == "stadium",
@@ -14695,11 +15242,30 @@ class Game:
 
     def _arven(self, me: Player, who: str) -> None:
         if self.strats[who].name == "kecleon":
+            foe = self.players["b" if who == "a" else "a"]
+            need_kecleon = not any(me.card(mon.card_i).name == "Kecleon" for mon in me.in_play())
+            stretcher_in_deck = any(me.card(i).name.lower() == "night stretcher" for i in me.deck)
+            recover_attacker = self._kecleon_stretcher_urgent(me) and stretcher_in_deck
+            can_bench_attacker = (
+                need_kecleon and len(me.bench) < self._bench_limit(me)
+                and {"Nest Ball", "Kecleon"} <= {me.card(i).name for i in me.deck}
+            )
+            find_brace = self._kecleon_brace_in_deck(me) and not me.item_lock and (
+                self._kecleon_brace_host(me, foe) is not None
+                or can_bench_attacker
+                or (need_kecleon and recover_attacker and self._kecleon_discard_named(me, "Kecleon") is not None)
+            )
             scarf_on = any(
                 mon.tool is not None and me.card(mon.tool).name.lower() == "rescue scarf" for mon in me.in_play()
             )
-            tool_prefer = ["Counter Gain", "Rescue Scarf"] if scarf_on else ["Rescue Scarf", "Counter Gain"]
-            self._search(me, self._is_tool_card, prefer=tool_prefer, source="arven")
+            if find_brace:
+                self._search(me, lambda c: c.name == "Survival Brace", source="arven")
+            else:
+                tool_prefer = ["Counter Gain", "Rescue Scarf"] if scarf_on else ["Rescue Scarf", "Counter Gain"]
+                self._search(
+                    me, lambda c: self._is_tool_card(c) and c.name != "Survival Brace",
+                    prefer=tool_prefer, source="arven",
+                )
             item_prefer = [
                 "Energy Loto",
                 "Poké Radar",
@@ -14711,10 +15277,12 @@ class Game:
                 "Battle Compressor",
                 "Ultra Ball",
             ]
-            stretcher_in_deck = any(me.card(i).name.lower() == "night stretcher" for i in me.deck)
             net_in_deck = any(me.card(i).name.lower() == "scoop up net" for i in me.deck)
-            if self._kecleon_stretcher_urgent(me) and stretcher_in_deck:
+            if recover_attacker:
                 item_prefer = ["Night Stretcher", *item_prefer]
+            elif find_brace and can_bench_attacker:
+                item_prefer.remove("Nest Ball")
+                item_prefer.insert(0, "Nest Ball")
             elif self._kecleon_net_target(me) is not None and net_in_deck:
                 item_prefer = ["Scoop Up Net", *item_prefer]
             elif self._kecleon_stretcher_ready(me) and stretcher_in_deck:
@@ -20253,12 +20821,14 @@ class Game:
         if amount <= 0:
             return
         dmg = amount
-        if target is foe.active and not ignore_wr and me.active:
+        if me.active:
             attacker = me.card(me.active.card_i)
-            defender = foe.card(target.card_i)
-            dmg = amount * weakness_multiplier(self._defender_weaknesses(me, foe, defender), attacker.types)
-            dmg = max(0, dmg - resistance_reduce(defender.resistances, attacker.types))
-        self._add_attack_damage(foe, target, dmg)
+            dmg = self._stadium_attack_damage(me, attacker, dmg)
+            if target is foe.active and not ignore_wr:
+                defender = foe.card(target.card_i)
+                dmg *= weakness_multiplier(self._defender_weaknesses(me, foe, defender), attacker.types)
+                dmg = max(0, dmg - resistance_reduce(defender.resistances, attacker.types))
+        self._add_attack_damage(foe, target, dmg, stadium_adjusted=True)
         self._bump("damage_dealt", dmg)
         if target is not foe.active:
             self._bump("bench_damage", dmg)
@@ -22519,6 +23089,8 @@ class Game:
         if card_i not in me.hand:
             return False
         card = me.card(card_i)
+        if (card.trainer_kind or "").lower() == "stadium" and not self._stadium_playable(me, card):
+            return False
         me.hand.remove(card_i)
         if card.is_supporter:
             me.supporter_used = True
@@ -22545,6 +23117,7 @@ class Game:
         if card.name.lower() != "ultra ball":
             me.discard.append(card_i)
         self._resolve_trainer(me, foe, card, who=who, card_i=card_i)
+        self._resolve_stadium_hp_loss(me, foe, who)
         if card.name.lower() == "broken time-space":
             self._bump("roast_bts")
             self._bump(f"roast_bts_{who}")
@@ -22556,6 +23129,9 @@ class Game:
     def _roast_trainers(self, me: Player, foe: Player, who: str) -> None:
         skipped: set[int] = set()
         for _ in range(12):
+            if getattr(self, "winner", None):
+                return
+            self._town_store(me, who)
             best_i = None
             best_s = 0.0
             for card_i in list(me.hand):

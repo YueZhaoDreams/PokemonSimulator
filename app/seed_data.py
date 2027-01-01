@@ -2017,6 +2017,33 @@ _register(
 )
 _register(
     _trn(
+        "Lively Stadium",
+        "stadium",
+        "Each Basic Pokémon in play (both yours and your opponent's) gets +30 HP.",
+        catalog_id="sv08-180",
+    )
+)
+_register(
+    _trn(
+        "Parallel City",
+        "stadium",
+        "Choose which way this card faces before you play it. One player can't have more than "
+        "3 Benched Pokémon and discards down to 3 when this Stadium enters play. Damage from the "
+        "other player's Grass, Fire, or Water Pokémon's attacks is reduced by 20 before Weakness and Resistance.",
+        catalog_id="xy8-145",
+    )
+)
+_register(
+    _trn(
+        "Town Store",
+        "stadium",
+        "Once during each player's turn, they may search their deck for a Pokémon Tool, reveal it, "
+        "put it into their hand, and shuffle their deck.",
+        catalog_id="sv03-196",
+    )
+)
+_register(
+    _trn(
         "Tulip",
         "supporter",
         "Put up to 4 in any combination of Psychic Pokémon and Basic Psychic Energy cards from your discard pile into your hand.",
