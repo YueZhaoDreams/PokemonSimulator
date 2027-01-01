@@ -70,6 +70,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert SET_KECLEON_NAMES.count("M Tyranitar-EX") == 1
     assert "Counter Energy" not in SET_KECLEON_NAMES
     assert "Fire Energy" not in SET_KECLEON_NAMES
+    assert SET_KECLEON_NAMES.count("Penny") == 1
+    assert SET_KECLEON_NAMES.count("Hilda") == 1
     assert SET_KECLEON_NAMES.count("Night Stretcher") == 1
     assert SET_KECLEON_NAMES.count("Colress's Tenacity") == 1
     assert SET_KECLEON_NAMES.count("Energy Loto") == 0
@@ -2201,6 +2203,8 @@ def test_colress_tenacity_beats_penny_after_jirachi_finds_it():
     me.hand = [jirachi, penny]
     used = {active, bench, jirachi, penny, colress, dce, zone}
     me.deck = [colress, dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    me.prizes = [_idx(me, "Hilda")]
+    me.deck.remove(me.prizes[0])
     game._play_basics(me)
     assert colress in me.hand
     assert game._kecleon_penny_target(me) is not None
@@ -2233,6 +2237,8 @@ def test_penny_waits_while_night_stretcher_can_recover_jirachi_for_colress():
     me.discard = [jirachi]
     used = {active, bench, jirachi, penny, stretcher, colress, dce, zone}
     me.deck = [colress, dce, zone] + [i for i in range(len(me.cards)) if i not in used]
+    me.prizes = [_idx(me, "Hilda")]
+    me.deck.remove(me.prizes[0])
     assert game._kecleon_penny_target(me) is not None
     assert game._kecleon_jirachi_can_find_colress(me)
     assert game._kecleon_trainer_score(me, foe, me.card(penny)) < 0
@@ -2340,6 +2346,8 @@ def test_jirachi_searches_colress_for_neutralization_zone_before_scoop_up_net():
     me.hand = [jirachi]
     used = {kecleon, hoopa, jirachi, colress, zone, dce, net}
     me.deck = [colress, zone, net] + [i for i in range(len(me.cards)) if i not in used]
+    me.prizes = [_idx(me, "Hilda")]
+    me.deck.remove(me.prizes[0])
     assert not game._kecleon_energy_search_needed(me)
     assert game._kecleon_zone_missing(me)
     assert game._kecleon_net_target(me) is not None

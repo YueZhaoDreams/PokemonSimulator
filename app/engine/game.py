@@ -134,6 +134,7 @@ class Player:
     vstar_used: bool = False
     victory_star_used: bool = False
     glimwood_used: bool = False
+    hilda_whip_search: tuple[int, int, int] | None = None  # turn, Evolution, Energy
 
     def in_play(self) -> list[Pokemon]:
         mons = []
@@ -2881,7 +2882,8 @@ class Game:
         elif name == "iono":
             self._iono(me, foe)
         elif name == "hilda":
-            self._hilda(me, who)
+            if any(eff["kind"] == "search_evolution_and_energy" for eff in parse_trainer_effects(card.text or "")):
+                self._hilda(me, who)
         elif name == "lucian":
             self._lucian(me, foe)
         elif name == "irida":
@@ -4998,6 +5000,9 @@ class Game:
         return (9, 0)
 
     def _kecleon_types_left_in_hand(self, me: Player) -> int:
+        return len(self._kecleon_types_after_basics(me))
+
+    def _kecleon_types_after_basics(self, me: Player) -> set[str]:
         """Types Colorful Whip can still reveal after this turn's Basic plays."""
         who = "a" if me.name == "A" else "b"
         strat = self.strats[who]
@@ -5043,7 +5048,7 @@ class Game:
             for typ in card.types or []:
                 if typ:
                     seen.add(typ)
-        return len(seen)
+        return seen
 
     def _kecleon_doll_hold_plays(self, me: Player) -> bool:
         """Against Doll, skip cards once a Pokémon already in play can take the Knock Out.
@@ -5379,6 +5384,22 @@ class Game:
             return False
         return can_pay_energy(self._energy_pool(me, mon), self._attack_cost(me, mon, whip))
 
+    def _kecleon_retreat_into_paid_whip(self, me: Player) -> bool:
+        """Active cannot Whip, retreat still costs Energy, and a Bench body is already paid."""
+        if not me.active or not me.bench:
+            return False
+        if self._kecleon_whip_attack(me, me.active) is not None:
+            return False
+        if me.active.status & (ST_PARALYZED | ST_ASLEEP) or me.active.retreat_locked:
+            return False
+        if self._proxy_cant_retreat(me.card(me.active.card_i)):
+            return False
+        if self.rules.one_retreat_per_turn and me.retreated:
+            return False
+        if self._kecleon_can_retreat(me):
+            return False
+        return any(self._kecleon_whip_paid(me, mon) for mon in me.bench)
+
     def _kecleon_whip_this_turn(self, me: Player, mon: Pokemon, deck: bool = False) -> bool:
         """Colorful Whip is paid, or this turn's attach can still pay it."""
         if self._kecleon_whip_paid(me, mon):
@@ -5569,6 +5590,10 @@ class Game:
             return attacker
         if me.active in unpaid:
             return me.active
+        if self._kecleon_retreat_into_paid_whip(me):
+            # A charged Whip body is already on the Bench. Energy on an unpaid
+            # Bench Kecleon or a waiting Fezandipiti cannot retreat this Active.
+            return me.active
         if unpaid:
             return unpaid[0]
         # Whip is paid. The next energy goes to another Basic fighter that
@@ -5670,6 +5695,17 @@ class Game:
         hand_names = {me.card(i).name.lower() for i in me.hand}
         discard_names = {me.card(i).name.lower() for i in me.discard}
         play_names = {me.card(m.card_i).name.lower() for m in me.in_play()}
+        if name == "hilda":
+            # A gust that raises the prize take still owns this turn's Supporter.
+            if "boss's orders" in hand_names and self._kecleon_gust_plan(me, foe) is not None:
+                return -28.0
+            if ko and not me.item_lock and "vs seeker" in hand_names and "teammates" in discard_names:
+                # Let the Item recover the live Supporter before spending this turn's play.
+                return -28.0
+            score = self._kecleon_hilda_score(me)
+            if score < 37 and self._kecleon_hold_supporter_for_colress(me, foe, card):
+                return -28.0
+            return score - 8.0  # `_pick_trainer` already adds 8 for Hilda.
         if self._kecleon_hold_supporter_for_colress(me, foe, card):
             return -20.0
         if any(e.get("kind") == "coin_search_basic_to_hand" for e in parse_trainer_effects(card.text or "")):
@@ -5854,6 +5890,76 @@ class Game:
             (atk for atk in me.card(mon.card_i).attacks if "colorful whip" in atk.name.lower()),
             None,
         )
+
+    def _kecleon_hilda_score(self, me: Player) -> float:
+        """Value missing Whip Energy and new types that can stay in hand."""
+        if not any(self._kecleon_whip_attack(me, mon) is not None for mon in me.in_play()):
+            return -20.0
+        _, gain = self._hilda_whip_evolution(me)
+        attacker, energy_i = self._hilda_whip_line(me)
+        if attacker is not None:
+            if energy_i is not None:
+                # The two-part play is above setup but below a live Teammates.
+                return 37.0 + gain if gain else 34.0
+            # Whip is already paid. The Evolution is this turn's damage, so
+            # Hilda stays ahead of Arven, including an Arven that finds the Net.
+            return 37.0 + gain if gain else -20.0
+        return 12.0 if gain else -20.0
+
+    def _hilda_whip_line(self, me: Player) -> tuple[Pokemon | None, int | None]:
+        """This turn's Whip attacker and the deck Energy needed, if any."""
+        who = me.name.lower()
+        if self.turn == 1 and who == self.first and self.rules.first_player_no_attack:
+            return None, None
+        attacker = self._kecleon_whip_attacker(me, deck=True)
+        if attacker is None:
+            return None, None
+        whip = self._kecleon_whip_attack(me, attacker)
+        if whip is None:
+            return self._hilda_whip_after_retreat(me, who)
+        if whip.name in {attacker.disabled_attack, getattr(attacker, "disabled_self", None)}:
+            return None, None
+        if self._kecleon_whip_paid(me, attacker):
+            return (None, None) if self._energy_attack_blocked(me, who, mon=attacker) else (attacker, None)
+        if me.energy_attached or self._energy_attack_blocked(me, who, mon=attacker, extra_cards=1):
+            return None, None
+        if self._kecleon_energy_card(me, attacker) is not None:
+            return attacker, None
+        energy_i = self._kecleon_energy_card(me, attacker, from_deck=True)
+        return (attacker, energy_i) if energy_i is not None else (None, None)
+
+    def _hilda_whip_after_retreat(self, me: Player, who: str) -> tuple[Pokemon | None, int | None]:
+        """Pay retreat on a stranded Active to bring up an already powered Kecleon."""
+        active = me.active
+        if (
+            active is None or me.energy_attached or active.status & (ST_PARALYZED | ST_ASLEEP)
+            or active.retreat_locked or self._proxy_cant_retreat(me.card(active.card_i))
+            or (self.rules.one_retreat_per_turn and me.retreated)
+            or self._kecleon_energy_target(me) is not active
+        ):
+            return None, None
+        bench = next((mon for mon in me.bench if self._kecleon_whip_attack(me, mon) is not None), None)
+        if bench is None or not self._kecleon_whip_paid(me, bench) or self._energy_attack_blocked(me, who, mon=bench):
+            return None, None
+        cost = self._retreat_cost(me, active)
+        missing = cost - len(self._energy_pool(me, active))
+        if missing <= 0:
+            return None, None
+        behind, host = self._energy_context(me, active)
+        by_name = {name: rank for rank, name in enumerate(_KECLEON_WHIP_ENERGY_KEYS)}
+        choices = [
+            idx for idx in me.deck if me.card(idx).is_energy
+            and len(energy_provided(me.card(idx), prizes_behind=behind, host=host)) >= missing
+        ]
+        for idx in sorted(choices, key=lambda i: by_name.get(me.card(i).name.lower(), len(by_name))):
+            # Confirm the existing attach policy actually selects enough Energy.
+            me.hand.append(idx)
+            try:
+                if self._can_pay_retreat_with_one_attach(me, active, cost):
+                    return bench, idx
+            finally:
+                me.hand.pop()
+        return None, None
 
     def _kecleon_energy_search_needed(self, me: Player) -> bool:
         """A Kecleon in play still cannot pay Colorful Whip after this attach.
@@ -6289,6 +6395,14 @@ class Game:
             and self._kecleon_stretcher_urgent(me)
         ):
             add("Arven")
+        # With both halves live, Hilda can fund the attack and supply its damage.
+        hilda_score = (
+            self._kecleon_hilda_score(me)
+            if "hilda" in deck and "hilda" not in hand_names and not me.supporter_used
+            else -20.0
+        )
+        if hilda_score >= 37.0:
+            add("Hilda")
         # Colorful Whip needs the Energy this turn. Neutralization Zone is the
         # one ACE SPEC Stadium, and Colress's Tenacity is the search that finds
         # it. Jirachi-EX takes that Supporter before Arven takes Scoop Up Net
@@ -6313,6 +6427,8 @@ class Game:
             add("Arven")
         if self._kecleon_penny_target(me) is not None and not me.supporter_used:
             add("Penny")
+        if hilda_score > 22.0:
+            add("Hilda")
         add("Arven")
         if foe.bench:
             add("Boss's Orders")
@@ -7224,7 +7340,10 @@ class Game:
             prefer = prefer + ["Psychic Energy", "Boomerang Energy", "Dondozo", "Starly", "Orthworm", "Flutter Mane"]
         return list(dict.fromkeys(prefer))
 
-    def _search(self, me: Player, pred, prefer: list[str] | None = None, n: int = 1, source: str = "search") -> int | None:
+    def _search(
+        self, me: Player, pred, prefer: list[str] | None = None, n: int = 1, source: str = "search",
+        *, shuffle: bool = True,
+    ) -> int | None:
         prefer_l = [p.lower() for p in (prefer or [])]
         in_play = {me.card(m.card_i).name.lower() for m in me.in_play()}
         in_hand = {me.card(i).name.lower() for i in me.hand}
@@ -7306,7 +7425,8 @@ class Game:
             self._bump(f"tutor:{found_name}")
             self._bump(f"tutor:{found_name}:{source}")
             self._bump(f"tutor_{me.name.lower()}:{found_name}:{source}")
-        self.rng.shuffle(me.deck)
+        if shuffle:
+            self.rng.shuffle(me.deck)
         return last
 
     def _search_items(self, me: Player, count: int = 2, prefer_names: list[str] | None = None) -> list[int]:
@@ -7825,7 +7945,24 @@ class Game:
                     target.damage += counters * 10
                     self._bump("freezing_shroud")
 
+    def _hilda_evolution(self, card: Card) -> bool:
+        return card.is_pokemon and not card.is_basic and bool(card.evolves_from) and not self._is_pokemon_lv_x(card)
+
+    def _hilda_whip_evolution(self, me: Player) -> tuple[int | None, int]:
+        """The Evolution with the most new types after the usual Bench plays."""
+        seen = self._kecleon_types_after_basics(me)
+        choices = [
+            (idx, {typ for typ in me.card(idx).types or [] if typ})
+            for idx in me.deck if self._hilda_evolution(me.card(idx))
+        ]
+        if not choices:
+            return None, 0
+        idx, types = max(choices, key=lambda pick: (len(pick[1] - seen), len(pick[1])))
+        return idx, len(types - seen)
+
     def _hilda(self, me: Player, who: str) -> None:
+        evo_i = energy_i = None
+        whip_target = None
         if self.strats[who].name == "starmie":
             prefer_evo = [
                 "Mega Starmie ex",
@@ -7848,20 +7985,43 @@ class Game:
         else:
             prefer_evo = list(self._pokemon_search_prefer(me, who))
             prefer_nrg = ["Water Energy", "Psychic Energy", "Darkness Energy"]
+            if any(self._kecleon_whip_attack(me, mon) is not None for mon in me.in_play()):
+                # Choose a legal Evolution for the hand and an Energy that
+                # actually pays the printed attack cost, not just any Special.
+                whip_target, energy_i = self._hilda_whip_line(me)
+                evo_i, _ = self._hilda_whip_evolution(me)
+                prefer_nrg = list(_KECLEON_WHIP_ENERGY)
+        evo_pick = me.card(evo_i) if evo_i is not None else None
+        energy_pick = me.card(energy_i) if energy_i is not None else None
         found_evo = self._search(
             me,
-            lambda c: c.is_pokemon and bool(c.evolves_from),
+            self._hilda_evolution if evo_pick is None else lambda c: c is evo_pick,
             prefer=prefer_evo,
             n=1,
             source="hilda",
+            shuffle=False,
         )
-        found_nrg = self._search(me, lambda c: c.is_energy, prefer=prefer_nrg, n=1, source="hilda")
+        found_nrg = self._search(
+            me,
+            (lambda c: c.is_energy) if energy_pick is None else lambda c: c is energy_pick,
+            prefer=prefer_nrg,
+            n=1,
+            source="hilda",
+            shuffle=False,
+        )
+        # Hilda finishes both searches before shuffling, even on a miss.
+        self.rng.shuffle(me.deck)
         if found_evo is not None:
             self._bump("evo_from_hilda")
+            self._bump(f"evo_from_hilda_{who}")
         if found_nrg is not None:
             self._bump("energy_from_hilda")
+            self._bump(f"energy_from_hilda_{who}")
         if found_evo is not None or found_nrg is not None:
             self._bump("hilda")
+            self._bump(f"hilda_{who}")
+        if found_evo is not None and found_nrg is not None and whip_target is not None:
+            me.hilda_whip_search = (self.turn, found_evo, found_nrg)
 
     def _lucian(self, me: Player, foe: Player) -> None:
         """Printed Lucian: hands go on the bottom, then each player flips to draw."""
@@ -8305,6 +8465,9 @@ class Game:
             chosen = self._kecleon_energy_card(me, target)
             if chosen is not None:
                 return chosen
+            chosen = self._kecleon_retreat_energy_card(me, target)
+            if chosen is not None:
+                return chosen
         if strat.name in {"mew_baby", "baby"} and "radiant charizard" not in me.card(target.card_i).name.lower():
             counters = self._attacker_counter_energies(me)
             if counters:
@@ -8383,8 +8546,8 @@ class Game:
             return candidates[0][1]
         return energies[0] if energies else None
 
-    def _kecleon_energy_card(self, me: Player, target: Pokemon) -> int | None:
-        """Attach the Energy that pays Colorful Whip when one card in hand does."""
+    def _kecleon_energy_card(self, me: Player, target: Pokemon, *, from_deck: bool = False) -> int | None:
+        """Choose the Energy that pays Colorful Whip in one attachment."""
         whip = self._kecleon_whip_attack(me, target)
         if whip is None:
             return None
@@ -8395,12 +8558,38 @@ class Game:
         cost = self._attack_cost(me, target, whip)
         prefer = _KECLEON_WHIP_ENERGY_KEYS
         ranked: list[tuple[int, int]] = []
-        for idx in me.hand:
+        for idx in me.deck if from_deck else me.hand:
             card = me.card(idx)
             if not card.is_energy or card.is_pokemon:
                 continue
             extra = energy_provided(card, prizes_behind=behind, host=host)
             if not can_pay_energy([*pool, *extra], cost):
+                continue
+            name = card.name.lower()
+            rank = prefer.index(name) if name in prefer else len(prefer)
+            ranked.append((rank, idx))
+        if not ranked:
+            return None
+        ranked.sort()
+        return ranked[0][1]
+
+    def _kecleon_retreat_energy_card(self, me: Player, target: Pokemon) -> int | None:
+        """Pay this Active's retreat so a charged Bench Whip body can attack."""
+        if target is not me.active or not self._kecleon_retreat_into_paid_whip(me):
+            return None
+        cost = self._retreat_cost(me, target)
+        missing = cost - len(self._energy_pool(me, target))
+        if missing <= 0:
+            return None
+        behind, host = self._energy_context(me, target)
+        prefer = _KECLEON_WHIP_ENERGY_KEYS
+        ranked: list[tuple[int, int]] = []
+        for idx in me.hand:
+            card = me.card(idx)
+            if not card.is_energy or card.is_pokemon:
+                continue
+            extra = energy_provided(card, prizes_behind=behind, host=host)
+            if len(extra) < missing:
                 continue
             name = card.name.lower()
             rank = prefer.index(name) if name in prefer else len(prefer)
@@ -8605,8 +8794,10 @@ class Game:
         defender = foe.card(foe.active.card_i)
         self._bump(f"attack:{attacker.name}:{atk.name}")
         self._bump(f"attack_by:{who}")
-        if any(e.get("kind") == "reveal_hand_types" for e in atk.effects):
+        is_whip = any(e.get("kind") == "reveal_hand_types" for e in atk.effects)
+        if is_whip:
             self._bump("colorful_whip")
+            self._bump(f"colorful_whip_{who}")
             self._bump("colorful_whip_types", self._hand_pokemon_type_count(me))
         me.fate_first_attack.setdefault(f"{attacker.name}|{atk.name}", me.own_turns)
         if resolved is not atk:
@@ -8652,6 +8843,11 @@ class Game:
             self._bump("vstar_power")
 
         dmg = self._raw_attack_damage(me, foe, me.active, atk)
+        if is_whip and me.hilda_whip_search is not None:
+            turn, evo_i, energy_i = me.hilda_whip_search
+            if turn == self.turn and evo_i in me.hand and energy_i in me.active.energy:
+                self._bump(f"colorful_whip_with_hilda_{who}")
+                self._bump(f"colorful_whip_with_hilda_damage_{who}", dmg)
         moons = next((e for e in atk.effects if e.get("kind") == "discard_hand_energy_bonus"), None)
         if moons:
             dumped = self._plan_hand_energy_discards(me, foe, me.active, atk)
@@ -18389,13 +18585,12 @@ class Game:
             return
         self._swap_to_bench(me, who, idx, allow_paid=True)
 
-    def _energy_attack_blocked(self, me: Player, who: str) -> bool:
-        if not me.active:
-            return False
+    def _energy_attack_blocked(
+        self, me: Player, who: str, *, mon: Pokemon | None = None, extra_cards: int = 0,
+    ) -> bool:
+        mon = mon if mon is not None else me.active
         cap = self.energy_attack_lock.get(who)
-        if cap is None:
-            return False
-        return len(me.active.energy) <= cap
+        return cap is not None and mon is not None and len(mon.energy) + extra_cards <= cap
 
     def _is_shock_chipper(self, card: Card) -> bool:
         return any(atk.damage >= 20 and "paralyze" in (atk.text or "").lower() for atk in card.attacks)

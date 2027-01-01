@@ -6131,7 +6131,8 @@ SET_KECLEON_NAMES = (
     + ["Psychic Energy"] * 3
     + ["Arven"] * 4
     + ["Teammates"] * 4
-    + ["Penny"] * 2
+    + ["Penny"]
+    + ["Hilda"]
     + ["Boss's Orders"]
     + ["Poké Radar"] * 3
     + ["Nest Ball"] * 2
