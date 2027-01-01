@@ -255,7 +255,7 @@ def _markdown(report):
         gap = row["forward"]
         if row == winner or abs(gap["delta"]) >= gap["se"]:
             lines.extend(_detail(row, baseline, labels))
-    return "\n".join(lines) + "\n"
+    return "\n".join(lines).rstrip() + "\n"
 
 
 def main():
