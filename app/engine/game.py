@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from app.engine import doll as doll_ai
+from app.engine import kecleon as kecleon_ai
 from app.engine.decisions import LOOK_THEN_ATTACH, DecisionContext, decide
 from app.engine.effects import (
     can_pay_energy,
@@ -6087,6 +6088,11 @@ class Game:
 
     def _kecleon_trainer_score(self, me: Player, foe: Player, card: Card) -> float:
         name = card.name.lower()
+        if name == "junk arm":
+            effect = kecleon_ai.junk_arm_effect(card)
+            arm = self._first_named(me, "Junk Arm")
+            plan = kecleon_ai.junk_arm_plan(self, me, foe, arm, effect) if effect is not None else None
+            return plan.score if plan is not None else -30.0
         ko = me.ko_since_opp_turn
         deck_names = {me.card(i).name.lower() for i in me.deck}
         hand_names = {me.card(i).name.lower() for i in me.hand}
@@ -6145,6 +6151,10 @@ class Game:
                 and self._kecleon_stretcher_ready(me)
             ):
                 return 30.0 if self._kecleon_stretcher_urgent(me) else 26.0
+            if "junk arm" in deck_names:
+                outgoing = next((i for i in me.hand if me.card(i) is card), None)
+                if kecleon_ai.junk_arm_to_search(self, me, foe, outgoing=outgoing) is not None:
+                    return 29.0
             return 22.0
         if "boss" in name:
             plan = self._kecleon_gust_plan(me, foe)
@@ -6213,6 +6223,12 @@ class Game:
                 return -4.0
             return -20.0
         if name == "rescue scarf":
+            arm = self._first_named(me, "Junk Arm")
+            if arm is not None and "survival brace" in discard_names:
+                effect = kecleon_ai.junk_arm_effect(me.card(arm))
+                plan = kecleon_ai.junk_arm_plan(self, me, foe, arm, effect) if effect is not None else None
+                if plan is not None and me.card(plan.take).name == "Survival Brace":
+                    return -20.0  # Keep the Tool slot open for the recovery.
             bare = any(
                 mon.tool is None and me.card(mon.card_i).name.lower() == "kecleon" for mon in me.in_play()
             )
@@ -7046,9 +7062,18 @@ class Game:
             if found is not None:
                 left -= 1
         if left:
+            arm = (
+                kecleon_ai.junk_arm_to_search(self, me, foe)
+                if kecleon and any(me.card(i).name == "Junk Arm" for i in me.deck)
+                else None
+            )
+            if arm is not None:
+                self._search(me, lambda card: card is me.card(arm), source="teammates")
+                left -= 1
+        if left:
             self._search(
                 me,
-                lambda card: not kecleon or card.name != "Survival Brace",
+                lambda card: not kecleon or card.name not in {"Survival Brace", "Junk Arm"},
                 prefer=prefer,
                 n=left,
                 source="teammates",
@@ -15287,9 +15312,13 @@ class Game:
                 item_prefer = ["Scoop Up Net", *item_prefer]
             elif self._kecleon_stretcher_ready(me) and stretcher_in_deck:
                 item_prefer = ["Night Stretcher", *item_prefer]
+            elif (arm := kecleon_ai.junk_arm_to_search(self, me, foe)) is not None:
+                self._search(me, lambda c: c is me.card(arm), source="arven")
+                self._bump("arven")
+                return
             self._search(
                 me,
-                lambda c: c.is_item and not self._is_tool_card(c),
+                lambda c: c.is_item and not self._is_tool_card(c) and c.name != "Junk Arm",
                 prefer=item_prefer,
                 source="arven",
             )
@@ -20476,12 +20505,15 @@ class Game:
         elif kind == "night_stretcher":
             self._night_stretcher(me, who)
         elif kind == "junk_arm":
-            if self.strats[who].name == "mill":
-                self._mill_junk_arm(me, foe, int(eff.get("discard") or 2))
-            elif self.strats[who].name in {"mew_baby", "baby"}:
-                self._mew_junk_arm(me, who, int(eff.get("discard") or 0), bool(eff.get("exclude_self")))
-            else:
-                self._junk_arm(me, who, card, int(eff.get("discard") or 2), bool(eff.get("exclude_self")))
+            match self.strats[who].name:
+                case "kecleon":
+                    kecleon_ai.play_junk_arm(self, me, foe, card_i, eff)
+                case "mill":
+                    self._mill_junk_arm(me, foe, int(eff.get("discard") or 2))
+                case "mew_baby" | "baby":
+                    self._mew_junk_arm(me, who, int(eff.get("discard") or 0), bool(eff.get("exclude_self")))
+                case _:
+                    self._junk_arm(me, who, card, int(eff.get("discard") or 2), bool(eff.get("exclude_self")))
         elif kind == "mill_own_deck":
             self._battle_compressor(me, int(eff.get("count") or 0))
         elif kind == "search_if_ko_last_turn":
@@ -20711,6 +20743,7 @@ class Game:
         else:
             self._promote_if_empty(me)
         self._bump("scoop_net")
+        self._bump(f"scoop_net_{who}")
         self._log(f"{me.name} Scoop Up Net {me.card(stack[0]).name}")
 
     def _junk_arm(self, me: Player, who: str, card: Card, discard_n: int, exclude_self: bool) -> None:
