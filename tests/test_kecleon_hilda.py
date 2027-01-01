@@ -147,6 +147,19 @@ def test_hilda_can_pay_hoopas_retreat_into_a_charged_kecleon():
     assert foe.active.damage == 60
 
 
+def test_hilda_beats_arven_when_whip_is_paid_and_the_hand_has_no_types():
+    game, me, foe = _board(
+        hand=["Hilda", "Arven", "Twin Energy"],
+        deck=["M Steelix-EX", "Rescue Scarf", "Scoop Up Net", "Psychic Energy"],
+    )
+    me.active.energy.append(me.hand.pop())
+    assert me.card(game._pick_trainer(me)).name == "Hilda"
+    game._take_turn("a")
+    assert "M Steelix-EX" in _names(me, me.hand)
+    assert game.events["hilda_a"] == 1
+    assert foe.active.damage == 60
+
+
 def test_hilda_does_not_get_same_turn_priority_through_frigid_fangs():
     game, me, _ = _board(hand=["Hilda", "Arven"], deck=["Twin Energy", "M Steelix-EX", "Rescue Scarf"])
     game.energy_attack_lock["a"] = 2

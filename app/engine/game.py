@@ -5901,7 +5901,9 @@ class Game:
             if energy_i is not None:
                 # The two-part play is above setup but below a live Teammates.
                 return 37.0 + gain if gain else 34.0
-            return 20.0 + 2 * gain if gain else -20.0
+            # Whip is already paid. The Evolution is this turn's damage, so
+            # Hilda stays ahead of Arven, including an Arven that finds the Net.
+            return 37.0 + gain if gain else -20.0
         return 12.0 if gain else -20.0
 
     def _hilda_whip_line(self, me: Player) -> tuple[Pokemon | None, int | None]:

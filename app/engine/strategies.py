@@ -1075,6 +1075,7 @@ STRATEGY_LIBRARY = {
             "or M Gardevoir-EX, and an Energy that pays the attack in one attachment: "
             "Double Colorless Energy, then Twin Energy when both are available. "
             "The Evolution stays in hand; two distinct types give 60 base damage. "
+            "When Colorful Whip is already paid, that Evolution still comes ahead of Arven. "
             "The Energy can also pay retreat into a Kecleon that is already powered. "
             "That attach stays on the Active even if Night Stretcher or Flip the Script "
             "later puts a Basic Energy into the hand. "
