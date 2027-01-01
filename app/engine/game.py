@@ -61,6 +61,14 @@ _EFFECTS_ON_DEFENDER = frozenset({
     "move_opp_active_energy_to_bench",
     "discard_defender_tools",
 })
+_KECLEON_WHIP_SPECIAL_ENERGY = (
+    "Double Colorless Energy",
+    "Twin Energy",
+    "Counter Energy",
+    "Prism Energy",
+)
+_KECLEON_WHIP_ENERGY = (*_KECLEON_WHIP_SPECIAL_ENERGY, "Fire Energy", "Psychic Energy")
+_KECLEON_WHIP_ENERGY_KEYS = tuple(name.lower() for name in _KECLEON_WHIP_ENERGY)
 
 
 @dataclass
@@ -3926,7 +3934,7 @@ class Game:
         if me.active.status & (ST_PARALYZED | ST_ASLEEP):
             return False
         cost = self._retreat_cost(me, me.active)
-        if len(me.active.energy) < cost:
+        if not self._retreat_paid(me, me.active, cost):
             return False
         attaches: list[int | None] = [None]
         if not me.energy_attached:
@@ -3947,14 +3955,15 @@ class Game:
             me.hand.pop(hand_at)
             me.active.energy.append(energy_i)
             attached = True
-        if not me.active or len(me.active.energy) < cost or idx >= len(me.bench):
+        payment = self._retreat_payment(me, me.active, cost) if me.active else None
+        if payment is None or idx >= len(me.bench):
             if attached and me.active and energy_i is not None and energy_i in me.active.energy:
                 me.active.energy.remove(energy_i)
                 me.hand.insert(hand_at if hand_at is not None else len(me.hand), energy_i)
             return False
-        removed = list(me.active.energy[:cost])
-        del me.active.energy[:cost]
         old = me.active
+        before = old.energy[:]
+        old.energy[:] = [i for i in before if i not in payment]
         incoming = me.bench[idx]
         me.bench[idx] = old
         me.active = incoming
@@ -3963,7 +3972,7 @@ class Game:
         finally:
             me.active = old
             me.bench[idx] = incoming
-            old.energy[:0] = removed
+            old.energy[:] = before
             if attached and energy_i is not None:
                 if energy_i in old.energy:
                     old.energy.remove(energy_i)
@@ -4202,15 +4211,14 @@ class Game:
     def _energy_kept_if_benched(self, me: Player, mon: Pokemon) -> list[int]:
         """Energy still attached if this Active Pokémon moves to the Bench.
 
-        Switch keeps every card. Retreat discards from the end, matching
+        Switch keeps every card. Retreat uses the same payment as
         ``_do_retreat_into``.
         """
         if self._first_named(me, "Switch") is not None:
             return list(mon.energy)
         cost = self._retreat_cost(me, mon)
-        if cost <= 0 or len(mon.energy) < cost:
-            return list(mon.energy) if cost <= 0 else []
-        return list(mon.energy[:-cost])
+        payment = self._retreat_payment(me, mon, cost)
+        return [] if payment is None else [i for i in mon.energy if i not in payment]
 
     def _seeker_moons_fuel_piles(self, me: Player, swinger: Pokemon) -> list[tuple[Pokemon, list[int]]]:
         """Bench Pokémon Seeker can return, and the Basic Energy that reaches hand."""
@@ -4499,9 +4507,11 @@ class Game:
         # Paralyzed or Asleep cannot pay a retreat. Switch still can.
         if me.active.status & (ST_PARALYZED | ST_ASLEEP):
             return False
+        if me.active.retreat_locked or self._proxy_cant_retreat(me.card(me.active.card_i)):
+            return False
         if self.rules.one_retreat_per_turn and me.retreated:
             return False
-        if len(me.active.energy) >= self._retreat_cost(me, me.active):
+        if self._retreat_paid(me, me.active, self._retreat_cost(me, me.active)):
             return True
         if not peek_attach or me.energy_attached:
             return False
@@ -4510,7 +4520,7 @@ class Game:
                 continue
             me.active.energy.append(energy_i)
             try:
-                if len(me.active.energy) >= self._retreat_cost(me, me.active):
+                if self._retreat_paid(me, me.active, self._retreat_cost(me, me.active)):
                     return True
             finally:
                 if me.active and energy_i in me.active.energy:
@@ -5142,14 +5152,9 @@ class Game:
         if self.rules.one_retreat_per_turn and me.retreated:
             return False
         cost = self._retreat_cost(me, me.active)
-        have = len(me.active.energy)
-        if have >= cost:
+        if self._retreat_paid(me, me.active, cost):
             return True
-        if me.energy_attached:
-            return False
-        if have + 1 < cost:
-            return False
-        if not any(me.card(i).is_energy and not me.card(i).is_pokemon for i in me.hand):
+        if me.energy_attached or not self._can_pay_retreat_with_one_attach(me, me.active, cost):
             return False
         # The attach lands on an unpaid Benched Kecleon first. Retreat still
         # needs that Energy on the Active.
@@ -5366,7 +5371,7 @@ class Game:
             return False
         if self.rules.one_retreat_per_turn and me.retreated:
             return False
-        return len(me.active.energy) >= self._retreat_cost(me, me.active)
+        return self._retreat_paid(me, me.active, self._retreat_cost(me, me.active))
 
     def _kecleon_whip_paid(self, me: Player, mon: Pokemon) -> bool:
         whip = self._kecleon_whip_attack(me, mon)
@@ -5396,6 +5401,8 @@ class Game:
             return None
         if me.active.status & (ST_ASLEEP | ST_PARALYZED):
             return None
+        if me.active.retreat_locked or (self.rules.one_retreat_per_turn and me.retreated):
+            return None
         if self._max_hp(me, me.active) - me.active.damage > 30:
             return None
         incoming = me.bench[0]
@@ -5411,13 +5418,15 @@ class Game:
         if self._kecleon_whip_this_turn(me, me.active, deck=deck):
             return None
         cost = self._retreat_cost(me, me.active)
-        have = len(me.active.energy)
-        retreat_after_attach = retreat_now or (
-            not me.energy_attached
-            and have + 1 >= cost
-            and any(me.card(i).is_energy and not me.card(i).is_pokemon for i in me.hand)
-        )
-        if retreat_after_attach:
+        if retreat_now:
+            return incoming
+        # A retreat that still needs this turn's attachment can't also use it
+        # on an unpaid Bench attacker.
+        if (
+            self._kecleon_mon_paid_attack(me, incoming)
+            and not me.energy_attached
+            and self._can_pay_retreat_with_one_attach(me, me.active, cost)
+        ):
             return incoming
         return None
 
@@ -5507,13 +5516,7 @@ class Game:
     def _kecleon_teammates_prefer(self, me: Player) -> list[str]:
         have = {me.card(i).name.lower() for i in me.hand}
         play = {me.card(mon.card_i).name.lower() for mon in me.in_play()}
-        prefer: list[str] = []
-        if "double colorless energy" not in have:
-            prefer.append("Double Colorless Energy")
-        if "counter energy" not in have:
-            prefer.append("Counter Energy")
-        if "prism energy" not in have:
-            prefer.append("Prism Energy")
+        prefer = [name for name in _KECLEON_WHIP_SPECIAL_ENERGY if name.lower() not in have]
         # Teammates searches two cards. `_search` still ranks a missing
         # Hoopa-EX or Mega above a late prefer name, so Neutralization Zone
         # sits with the Energy, ahead of that Pokémon list. Colress's Tenacity
@@ -5857,9 +5860,10 @@ class Game:
 
         Prism Energy and a Basic Energy each provide one Energy. Counter Energy
         provides two only while this player has more Prize cards remaining and
-        the host is not a Pokémon-EX. Colorful Whip costs two Colorless, so a
-        one-Energy card in hand does not replace Double Colorless Energy while
-        that copy is still in the deck.
+        the host is not a Pokémon-GX or Pokémon-EX. Twin Energy pays both
+        Colorless on Kecleon regardless of the Prize count, like Double
+        Colorless Energy. A one-Energy card in hand does not replace these
+        while a copy that can pay Colorful Whip is still in the deck.
         Fezandipiti ex, Latias ex, Jirachi-EX, and Hoopa-EX do not spend this
         search: one Double Colorless Energy does not pay those attacks.
         """
@@ -5892,14 +5896,7 @@ class Game:
         behind, host = self._energy_context(me, target)
         pool = self._energy_pool(me, target)
         cost = self._attack_cost(me, target, whip)
-        prefer = [
-            "Double Colorless Energy",
-            "Counter Energy",
-            "Prism Energy",
-            "Fire Energy",
-            "Psychic Energy",
-        ]
-        for name in prefer:
+        for name in _KECLEON_WHIP_ENERGY:
             for idx in me.deck:
                 card = me.card(idx)
                 if card.name.lower() != name.lower():
@@ -5941,9 +5938,10 @@ class Game:
     def _kecleon_colress_score(self, me: Player) -> float:
         """Play Colress's Tenacity for Neutralization Zone or the missing Energy.
 
-        Colorful Whip costs two Colorless. Double Colorless Energy pays that
-        in one attach. The Stadium is the one ACE SPEC, and this Supporter is
-        the search that finds it. Teammates after a Knock Out stays ahead.
+        Colorful Whip costs two Colorless. Double Colorless Energy or Twin
+        Energy pays that in one attach. The Stadium is the one ACE SPEC, and
+        this Supporter is the search that finds it. Teammates after a Knock Out
+        stays ahead.
         """
         deck_stadium = any((me.card(i).trainer_kind or "").lower() == "stadium" for i in me.deck)
         deck_energy = any(me.card(i).is_energy for i in me.deck)
@@ -6369,8 +6367,8 @@ class Game:
             if found is not None:
                 left -= 1
         # Same Mega rank problem as Scoop Up Net. The Energy that pays
-        # Colorful Whip is taken first: Double Colorless Energy, then Counter
-        # Energy when that card provides two. Neutralization Zone follows
+        # Colorful Whip is taken first: Double Colorless Energy, then Twin
+        # Energy, then Counter Energy when it pays. Neutralization Zone follows
         # while that Stadium is missing. Colress's Tenacity is a Supporter, so
         # Teammates leaves it in the deck for the next turn.
         if (
@@ -8323,12 +8321,19 @@ class Game:
             who = "a" if me.name == "A" else "b"
             if self._telepathic_worth_attach(me, who):
                 return tele[0]
-        # DCE completes [F][C][C] after a Fighting is attached.
+        # A double-Colorless card can finish [F][C][C] after Fighting is paid,
+        # but Twin only provides both units on an eligible host.
         dce = [i for i in me.hand if is_double_colorless(me.card(i))]
-        if dce and any(atk.cost.count("Colorless") >= 2 and not can_pay_energy(pool, atk.cost) for atk in card.attacks):
-            fighting_ok = "Fighting" not in need or "Fighting" in pool
-            if fighting_ok:
-                return dce[0]
+        twin = [i for i in me.hand if me.card(i).name.lower() == "twin energy"]
+        if dce or twin:
+            foe = self.players["b" if me.name == "A" else "a"]
+            costs = [self._attack_cost(me, target, atk, foe) for atk in card.attacks]
+            unpaid = [cost for cost in costs if cost.count("Colorless") >= 2 and not can_pay_energy(pool, cost)]
+            behind, host = self._energy_context(me, target)
+            for idx in dce + twin:
+                units = energy_provided(me.card(idx), prizes_behind=behind, host=host)
+                if len(units) == 2 and any(can_pay_energy([*pool, *units], cost) for cost in unpaid):
+                    return idx
         energies = [i for i in me.hand if me.card(i).is_energy]
         if strat.name == "celebration":
             energies = [
@@ -8388,13 +8393,7 @@ class Game:
         behind, host = self._energy_context(me, target)
         pool = self._energy_pool(me, target)
         cost = self._attack_cost(me, target, whip)
-        prefer = [
-            "double colorless energy",
-            "counter energy",
-            "prism energy",
-            "fire energy",
-            "psychic energy",
-        ]
+        prefer = _KECLEON_WHIP_ENERGY_KEYS
         ranked: list[tuple[int, int]] = []
         for idx in me.hand:
             card = me.card(idx)
@@ -8558,9 +8557,6 @@ class Game:
         hp_left = self._max_hp(me, me.active) - me.active.damage
         if incoming_idx is None and hp_left > 30:
             return
-        cost = self._retreat_cost(me, me.active)
-        if len(me.active.energy) < cost:
-            return
         if incoming_idx is None:
             incoming_idx = 0
         self._do_retreat_into(me, incoming_idx)
@@ -8572,8 +8568,7 @@ class Game:
         hp_left = self._max_hp(me, me.active) - me.active.damage
         if hp_left > 30:
             return
-        cost = self._retreat_cost(me, me.active)
-        if len(me.active.energy) < cost:
+        if not self._kecleon_can_retreat(me):
             return
         incoming = me.bench[0]
         if (
@@ -9763,7 +9758,7 @@ class Game:
             return False
         if me.active.status & (ST_PARALYZED | ST_ASLEEP):
             return False
-        return len(me.active.energy) >= self._retreat_cost(me, me.active)
+        return self._retreat_paid(me, me.active, self._retreat_cost(me, me.active))
 
     def _mill_can_attack_turn(self, me: Player) -> bool:
         """Playground is an attack. The first player cannot use it on turn 1."""
@@ -12523,6 +12518,48 @@ class Game:
             return 0
         return max(0, cost)
 
+    def _retreat_paid(self, me: Player, mon: Pokemon, cost: int) -> bool:
+        return cost <= 0 or len(self._energy_pool(me, mon)) >= cost
+
+    def _can_pay_retreat_with_one_attach(self, me: Player, mon: Pokemon, cost: int) -> bool:
+        missing = cost - len(self._energy_pool(me, mon))
+        if missing <= 0 or not any(me.card(i).is_energy for i in me.hand):
+            return False
+        # Forecasts must use the pilot's actual pick without consuming the
+        # Pokémon-as-Energy roll when playing under a Family Cup preset.
+        who = "a" if me.name == "A" else "b"
+        state = self.rng.getstate() if self.rules.pokemon_as_energy else None
+        try:
+            pick = self._choose_energy_card(me, mon, self.strats[who])
+        finally:
+            if state is not None:
+                self.rng.setstate(state)
+        if pick is None:
+            return False
+        behind, host = self._energy_context(me, mon)
+        return len(energy_provided(me.card(pick), prizes_behind=behind, host=host)) >= missing
+
+    def _retreat_payment(self, me: Player, mon: Pokemon, cost: int) -> list[int] | None:
+        """Pay Colorless units while discarding each selected Energy card once."""
+        if cost <= 0:
+            return []
+        behind, host = self._energy_context(me, mon)
+        values = [
+            (i, len(energy_provided(me.card(i), prizes_behind=behind, host=host)))
+            for i in reversed(mon.energy)
+        ]
+        # Use the fewest cards, breaking equal usefulness in favor of the
+        # most recent attachment (the prior order for single-unit Energy).
+        values.sort(key=lambda pair: min(pair[1], cost), reverse=True)
+        payment = []
+        for i, units in values:
+            if units:
+                payment.append(i)
+                cost -= units
+                if cost <= 0:
+                    return payment
+        return None
+
     def _has_attached_energy_types(self, me: Player, mon: Pokemon, types: list[str]) -> bool:
         """True when an attached Energy card's own type is one of `types`.
 
@@ -13422,13 +13459,15 @@ class Game:
         if self.rules.one_retreat_per_turn and me.retreated:
             return False
         cost = self._retreat_cost(me, me.active)
-        if len(me.active.energy) < cost:
+        payment = self._retreat_payment(me, me.active, cost)
+        if payment is None:
             return False
         who = "a" if me.name == "A" else "b"
         if cost == 0 and self.strats[who].name == "kecleon" and self._basics_retreat_free(me, me.active):
             self._bump("skyliner_retreat")
-        for _ in range(cost):
-            me.discard.append(me.active.energy.pop())
+        for i in payment:
+            me.active.energy.remove(i)
+            me.discard.append(i)
         incoming = me.bench.pop(incoming_idx)
         self._bench_outgoing(me, me.active)
         me.active = incoming
@@ -13463,14 +13502,16 @@ class Game:
                 return i
         return 0
 
-    def _distinct_hand_energy(self, player: Player) -> list[int]:
-        seen: set[tuple[str, ...]] = set()
+    def _distinct_hand_energy(self, player: Player, host: Pokemon) -> list[int]:
+        seen: set[tuple[tuple[str, ...], bool]] = set()
         picked: list[int] = []
+        behind, card = self._energy_context(player, host)
         for card_i in player.hand:
-            card = player.card(card_i)
-            if not card.is_energy:
+            energy = player.card(card_i)
+            if not energy.is_energy:
                 continue
-            key = tuple(energy_provided(card))
+            units = tuple(energy_provided(energy, prizes_behind=behind, host=card))
+            key = units, is_double_turbo(energy)
             if key in seen:
                 continue
             seen.add(key)
@@ -13501,7 +13542,7 @@ class Game:
         switches = {"switch", "switch cart", "escape rope", "surfer"}
         if any(foe.card(i).name.lower() in switches for i in foe.hand):
             return True
-        return len(foe.active.energy) >= self._retreat_cost(foe, foe.active)
+        return self._retreat_paid(foe, foe.active, self._retreat_cost(foe, foe.active))
 
     def _max_payable_damage(self, attacker: Player, defender: Player) -> int:
         if not attacker.active or not defender.active:
@@ -13528,13 +13569,12 @@ class Game:
         if not foe.active or not me.active:
             return 0
         best = 0
-        energies = self._distinct_hand_energy(foe)
         mons = [foe.active] + [mon for mon in foe.bench if self._can_become_attacker_next_turn(foe, mon)]
         for mon in mons:
             restore = self._view_as_active(foe, mon)
             try:
                 best = max(best, self._max_payable_damage(foe, me))
-                for energy_i in energies:
+                for energy_i in self._distinct_hand_energy(foe, mon):
                     foe.active.energy.append(energy_i)
                     try:
                         best = max(best, self._max_payable_damage(foe, me))
@@ -14248,7 +14288,7 @@ class Game:
         else:
             cands = [i for i in seen if me.card(i).is_energy]
             if self.strats[who].name == "kecleon":
-                prefer = ["double colorless energy", "counter energy", "fire energy", "psychic energy"]
+                prefer = _KECLEON_WHIP_ENERGY_KEYS
             else:
                 prefer = ["lightning energy", "double turbo energy"]
 
@@ -14368,17 +14408,9 @@ class Game:
             # the same unlisted score they had before those two existed.
             energy_prefer = ["Double Turbo Energy", "Ignition Energy", "Reversal Energy"]
         elif self.strats[who].name == "kecleon":
-            # Colorful Whip costs two Colorless. Double Colorless Energy pays
-            # that attach. Counter Energy and Prism Energy follow, then the
-            # Basic Energy still in the deck. The prefer list stays after the
-            # last Double Colorless Energy has left the deck.
-            energy_prefer = [
-                "Double Colorless Energy",
-                "Counter Energy",
-                "Prism Energy",
-                "Fire Energy",
-                "Psychic Energy",
-            ]
+            # Twin Energy follows Double Colorless: either pays Colorful Whip
+            # when Kecleon is not behind on Prizes.
+            energy_prefer = list(_KECLEON_WHIP_ENERGY)
         else:
             energy_prefer = ["Lightning Energy", "Double Turbo Energy"]
         found_energy = False
@@ -14641,15 +14673,16 @@ class Game:
         pick = self._prankish_pick(foe)
         if pick is None or not foe.active:
             return False
+        behind, host = self._energy_context(foe, foe.active)
         pool: list[str] = []
         for i in foe.active.energy:
             if i == pick:
                 continue
-            pool.extend(energy_provided(foe.card(i)))
-        atk = next((a for a in foe.card(foe.active.card_i).attacks if a.name.lower() == "demolish"), None)
+            pool.extend(energy_provided(foe.card(i), prizes_behind=behind, host=host))
+        atk = next((a for a in host.attacks if a.name.lower() == "demolish"), None)
         if atk is None:
             return False
-        return not can_pay_energy(pool, atk.cost)
+        return not can_pay_energy(pool, self._attack_cost(foe, foe.active, atk))
 
     def _on_evolve(self, me: Player, foe: Player, evolved: Pokemon, from_hand: bool = True) -> None:
         if self._abilities_suppressed(me, evolved):

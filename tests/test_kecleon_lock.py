@@ -2721,8 +2721,7 @@ def test_colress_tenacity_searches_energy_when_low_hp_retreats_into_unpaid_kecle
     attached = _idx(me, "Double Colorless Energy")
     prism = _idx(me, "Prism Energy")
     deck_dce = _idx(me, "Double Colorless Energy", skip=1)
-    # Two Energy cards pay Kecleon's retreat cost of 2. One Double Colorless
-    # Energy pays Colorful Whip and still leaves the retreat unpaid.
+    # Double Colorless Energy pays retreat, so the search can fuel the Bench.
     me.active = Pokemon(card_i=active, energy=[attached, prism], damage=60, played_turn=0)
     me.bench = [Pokemon(card_i=bench, played_turn=0)]
     me.hand = []
@@ -2832,7 +2831,7 @@ def test_colress_tenacity_still_searches_when_unpaid_low_hp_kecleon_cannot_retre
     assert game._kecleon_energy_search_needed(me)
 
 
-def test_colress_tenacity_does_not_search_when_low_hp_kecleon_cannot_retreat():
+def test_colress_tenacity_searches_for_the_bench_when_one_double_colorless_pays_retreat():
     game = _game()
     me = game.players["a"]
     active = _idx(me, "Kecleon")
@@ -2848,8 +2847,8 @@ def test_colress_tenacity_does_not_search_when_low_hp_kecleon_cannot_retreat():
     game.stadium_name = "Neutralization Zone"
     assert game._max_hp(me, me.active) - me.active.damage <= 30
     assert game._retreat_cost(me, me.active) == 2
-    assert not game._kecleon_can_retreat(me)
-    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_search_needed(me)
 
 
 def test_low_hp_kecleon_stays_when_the_second_energy_pays_whip_and_retreat():
@@ -2889,7 +2888,7 @@ def test_colress_tenacity_does_not_search_energy_for_an_asleep_active_kecleon():
     assert not game._kecleon_energy_search_needed(me)
 
 
-def test_colress_tenacity_does_not_treat_double_colorless_as_two_retreat_cards():
+def test_colress_tenacity_counts_the_retreat_units_of_double_colorless_on_hoopa():
     game = _game()
     me = game.players["a"]
     hoopa = _idx(me, "Hoopa-EX")
@@ -2904,6 +2903,6 @@ def test_colress_tenacity_does_not_treat_double_colorless_as_two_retreat_cards()
     ]
     game.stadium_name = "Neutralization Zone"
     assert game._retreat_cost(me, me.active) == 2
-    assert not game._kecleon_can_retreat(me)
-    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_search_needed(me)
 

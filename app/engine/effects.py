@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import re
+from functools import lru_cache
 from typing import Any
 
 from app.engine.models import Attack
@@ -2182,6 +2183,20 @@ def _extend_conditional_energy_effects(t: str, effects: list[dict[str, Any]]) ->
                 "evolution_count": burst.group(2).count("colorless"),
             }
         )
+    twin = re.search(
+        r"as long as this card is attached to a pokemon that (?:isn't|is not) a pokemon v or a pokemon-gx, "
+        r"it provides ((?:colorless\s*)+) energy\.\s*"
+        r"if this card is attached to a pokemon v or a pokemon-gx, it provides ((?:colorless\s*)+) energy instead",
+        flat,
+    )
+    if twin:
+        effects.append(
+            {
+                "kind": "provides_colorless_unless_v_or_gx",
+                "eligible_count": twin.group(1).count("colorless"),
+                "other_count": twin.group(2).count("colorless"),
+            }
+        )
     if "if this card is attached to 1 of your pokemon, discard it at the end of your turn" in flat:
         effects.append({"kind": "discard_attached_end_of_turn"})
 
@@ -2262,6 +2277,11 @@ def host_is_gx_or_hyphen_ex(host: Any) -> bool:
     return name.endswith("-gx") or name.endswith(" gx") or name.endswith("-ex")
 
 
+def _host_is_v_or_gx(host: Any) -> bool:
+    # VMAX, VSTAR and V-UNION are Pokémon V. Neither Pokémon ex nor Pokémon-EX is.
+    return host_name(host).endswith((" v", " vmax", " vstar", " v-union", " gx", "-gx"))
+
+
 def host_is_evolution(host: Any) -> bool:
     stage = (getattr(host, "stage", "") or "").lower().replace(" ", "")
     return bool(stage) and stage not in {"basic"}
@@ -2293,13 +2313,27 @@ def _any_energy_applies(spec: dict[str, Any], *, prizes_behind: bool, host: Any)
     return True
 
 
-def _conditional_energy_units(card: Any, *, prizes_behind: bool, host: Any) -> list[str] | None:
-    spec = next(
-        (e for e in parse_energy_effects(getattr(card, "text", "") or "") if e.get("kind") == "provides_any_when"),
-        None,
+@lru_cache(maxsize=256)
+def _energy_provision(text: str) -> dict[str, Any] | None:
+    """Cache only the parsed sentence; Prize count and host are evaluated on each use."""
+    specs = {e["kind"]: e for e in parse_energy_effects(text)}
+    return (
+        specs.get("provides_colorless_if_evolution")
+        or specs.get("provides_colorless_unless_v_or_gx")
+        or specs.get("provides_any_when")
     )
+
+
+def _conditional_energy_units(card: Any, *, prizes_behind: bool, host: Any) -> list[str] | None:
+    spec = _energy_provision(getattr(card, "text", "") or "")
     if spec is None:
         return None
+    if spec["kind"] == "provides_colorless_if_evolution":
+        count = spec["evolution_count"] if host is not None and host_is_evolution(host) else spec["basic_count"]
+        return ["Colorless"] * count
+    if spec["kind"] == "provides_colorless_unless_v_or_gx":
+        count = spec["eligible_count"] if host is not None and not _host_is_v_or_gx(host) else spec["other_count"]
+        return ["Colorless"] * count
     count = int(spec.get("count") or 0)
     if _any_energy_applies(spec, prizes_behind=prizes_behind, host=host):
         return ["Any"] * count
@@ -2309,21 +2343,6 @@ def _conditional_energy_units(card: Any, *, prizes_behind: bool, host: Any) -> l
             return ["Any"] * count
         return []
     return ["Colorless"]
-
-
-def _colorless_evolution_units(card: Any, host: Any) -> list[str] | None:
-    spec = next(
-        (
-            e
-            for e in parse_energy_effects(getattr(card, "text", "") or "")
-            if e.get("kind") == "provides_colorless_if_evolution"
-        ),
-        None,
-    )
-    if spec is None:
-        return None
-    count = spec.get("evolution_count") if host is not None and host_is_evolution(host) else spec.get("basic_count")
-    return ["Colorless"] * int(count or 0)
 
 
 def energy_provided(card: Any, *, prizes_behind: bool = False, host: Any = None) -> list[str]:
@@ -2344,9 +2363,6 @@ def energy_provided(card: Any, *, prizes_behind: bool = False, host: Any = None)
         return ["Lightning"]
     if is_draw_energy(card):
         return ["Colorless"]
-    burst = _colorless_evolution_units(card, host)
-    if burst is not None:
-        return burst
     conditional = _conditional_energy_units(card, prizes_behind=prizes_behind, host=host)
     if conditional is not None:
         return conditional

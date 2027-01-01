@@ -180,6 +180,7 @@ PREFERRED_IDS = {
     "Luxury Ball": "dp7-86",  # Stormfront: one Pokémon, LV.X excluded, dead once one is discarded
     "Acerola": "sm3-112",
     "Double Colorless Energy": "sm1-136",
+    "Twin Energy": "swsh2-174",  # Rebel Clash, two Colorless except on Pokémon V and Pokémon-GX
     "Spiky Energy": "sv09-159",  # Journey Together: Colorless, counters stack, no Tool clause
     "Dusclops": "swsh12.5-063",  # Fade to Black / Confused (Crown Zenith) — not Brilliant Stars
     "Spinarak": "swsh11-112",  # Darkness Poison Sting 10 (Lost Origin) — not Pokémon GO Grass
