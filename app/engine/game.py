@@ -5679,6 +5679,9 @@ class Game:
             # A gust that raises the prize take still owns this turn's Supporter.
             if "boss's orders" in hand_names and self._kecleon_gust_plan(me, foe) is not None:
                 return -28.0
+            if ko and not me.item_lock and "vs seeker" in hand_names and "teammates" in discard_names:
+                # Let the Item recover the live Supporter before spending this turn's play.
+                return -28.0
             score = self._kecleon_hilda_score(me)
             if score < 37 and self._kecleon_hold_supporter_for_colress(me, foe, card):
                 return -28.0
@@ -5870,19 +5873,71 @@ class Game:
 
     def _kecleon_hilda_score(self, me: Player) -> float:
         """Value missing Whip Energy and new types that can stay in hand."""
-        attacker = self._kecleon_whip_attacker(me, deck=True)
-        if attacker is None or self._kecleon_whip_attack(me, attacker) is None:
+        if not any(self._kecleon_whip_attack(me, mon) is not None for mon in me.in_play()):
             return -20.0
         _, gain = self._hilda_whip_evolution(me)
-        if self._kecleon_whip_paid(me, attacker):
-            return 20.0 + 2 * gain if gain else -20.0
-        if not me.energy_attached:
-            if self._kecleon_energy_card(me, attacker) is not None:
-                return 20.0 + 2 * gain if gain else -20.0
-            if self._kecleon_energy_card(me, attacker, from_deck=True) is not None:
+        attacker, energy_i = self._hilda_whip_line(me)
+        if attacker is not None:
+            if energy_i is not None:
                 # The two-part play is above setup but below a live Teammates.
                 return 37.0 + gain if gain else 34.0
+            return 20.0 + 2 * gain if gain else -20.0
         return 12.0 if gain else -20.0
+
+    def _hilda_whip_line(self, me: Player) -> tuple[Pokemon | None, int | None]:
+        """This turn's Whip attacker and the deck Energy needed, if any."""
+        who = me.name.lower()
+        if self.turn == 1 and who == self.first and self.rules.first_player_no_attack:
+            return None, None
+        attacker = self._kecleon_whip_attacker(me, deck=True)
+        if attacker is None:
+            return None, None
+        whip = self._kecleon_whip_attack(me, attacker)
+        if whip is None:
+            return self._hilda_whip_after_retreat(me, who)
+        if whip.name in {attacker.disabled_attack, getattr(attacker, "disabled_self", None)}:
+            return None, None
+        if self._kecleon_whip_paid(me, attacker):
+            return (None, None) if self._energy_attack_blocked(me, who, mon=attacker) else (attacker, None)
+        if me.energy_attached or self._energy_attack_blocked(me, who, mon=attacker, extra_cards=1):
+            return None, None
+        if self._kecleon_energy_card(me, attacker) is not None:
+            return attacker, None
+        energy_i = self._kecleon_energy_card(me, attacker, from_deck=True)
+        return (attacker, energy_i) if energy_i is not None else (None, None)
+
+    def _hilda_whip_after_retreat(self, me: Player, who: str) -> tuple[Pokemon | None, int | None]:
+        """Pay retreat on a stranded Active to bring up an already powered Kecleon."""
+        active = me.active
+        if (
+            active is None or me.energy_attached or active.status & (ST_PARALYZED | ST_ASLEEP)
+            or active.retreat_locked or self._proxy_cant_retreat(me.card(active.card_i))
+            or (self.rules.one_retreat_per_turn and me.retreated)
+            or self._kecleon_energy_target(me) is not active
+        ):
+            return None, None
+        bench = next((mon for mon in me.bench if self._kecleon_whip_attack(me, mon) is not None), None)
+        if bench is None or not self._kecleon_whip_paid(me, bench) or self._energy_attack_blocked(me, who, mon=bench):
+            return None, None
+        cost = self._retreat_cost(me, active)
+        missing = cost - len(self._energy_pool(me, active))
+        if missing <= 0:
+            return None, None
+        behind, host = self._energy_context(me, active)
+        by_name = {name: rank for rank, name in enumerate(_KECLEON_WHIP_ENERGY_KEYS)}
+        choices = [
+            idx for idx in me.deck if me.card(idx).is_energy
+            and len(energy_provided(me.card(idx), prizes_behind=behind, host=host)) >= missing
+        ]
+        for idx in sorted(choices, key=lambda i: by_name.get(me.card(i).name.lower(), len(by_name))):
+            # Confirm the existing attach policy actually selects enough Energy.
+            me.hand.append(idx)
+            try:
+                if self._can_pay_retreat_with_one_attach(me, active, cost):
+                    return bench, idx
+            finally:
+                me.hand.pop()
+        return None, None
 
     def _kecleon_energy_search_needed(self, me: Player) -> bool:
         """A Kecleon in play still cannot pay Colorful Whip after this attach.
@@ -7911,11 +7966,9 @@ class Game:
             if any(self._kecleon_whip_attack(me, mon) is not None for mon in me.in_play()):
                 # Choose a legal Evolution for the hand and an Energy that
                 # actually pays the printed attack cost, not just any Special.
-                whip_target = self._kecleon_whip_attacker(me, deck=True)
+                whip_target, energy_i = self._hilda_whip_line(me)
                 evo_i, _ = self._hilda_whip_evolution(me)
                 prefer_nrg = list(_KECLEON_WHIP_ENERGY)
-                if whip_target is not None:
-                    energy_i = self._kecleon_energy_card(me, whip_target, from_deck=True)
         evo_pick = me.card(evo_i) if evo_i is not None else None
         energy_pick = me.card(energy_i) if energy_i is not None else None
         found_evo = self._search(
@@ -18481,13 +18534,12 @@ class Game:
             return
         self._swap_to_bench(me, who, idx, allow_paid=True)
 
-    def _energy_attack_blocked(self, me: Player, who: str) -> bool:
-        if not me.active:
-            return False
+    def _energy_attack_blocked(
+        self, me: Player, who: str, *, mon: Pokemon | None = None, extra_cards: int = 0,
+    ) -> bool:
+        mon = mon if mon is not None else me.active
         cap = self.energy_attack_lock.get(who)
-        if cap is None:
-            return False
-        return len(me.active.energy) <= cap
+        return cap is not None and mon is not None and len(mon.energy) + extra_cards <= cap
 
     def _is_shock_chipper(self, card: Card) -> bool:
         return any(atk.damage >= 20 and "paralyze" in (atk.text or "").lower() for atk in card.attacks)

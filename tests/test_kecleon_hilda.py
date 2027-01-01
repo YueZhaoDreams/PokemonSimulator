@@ -98,6 +98,26 @@ def test_hilda_can_enable_the_benched_whip_with_skyliner():
     assert foe.active.damage == 60
 
 
+def test_hilda_can_pay_hoopas_retreat_into_a_charged_kecleon():
+    game, me, foe = _board(
+        active="Hoopa-EX", bench=["Kecleon"], hand=["Hilda", "Twin Energy"],
+        deck=["Prism Energy", "M Steelix-EX", "Double Colorless Energy", "Arven"],
+    )
+    me.bench[0].energy.append(me.hand.pop())
+    game._take_turn("a")
+    assert me.card(me.active.card_i).name == "Kecleon"
+    assert _names(me, me.active.energy) == ["Twin Energy"]
+    assert "Double Colorless Energy" in _names(me, me.discard)
+    assert game.events["tutor_a:Double Colorless Energy:hilda"] == 1
+    assert foe.active.damage == 60
+
+
+def test_hilda_does_not_get_same_turn_priority_through_frigid_fangs():
+    game, me, _ = _board(hand=["Hilda", "Arven"], deck=["Twin Energy", "M Steelix-EX", "Rescue Scarf"])
+    game.energy_attack_lock["a"] = 2
+    assert me.card(game._pick_trainer(me)).name == "Arven"
+
+
 def test_stellar_guidance_prefers_hilda_for_the_two_part_line():
     game, me, foe = _board(
         hand=["Jirachi-EX"],
@@ -113,3 +133,16 @@ def test_hilda_does_not_replace_a_live_teammates():
     game, me, _ = _board(hand=["Hilda", "Teammates"], deck=["Twin Energy", "M Steelix-EX"])
     me.ko_since_opp_turn = True
     assert me.card(game._pick_trainer(me)).name == "Teammates"
+
+
+def test_hilda_waits_for_vs_seeker_to_recover_a_live_teammates():
+    game, me, foe = _board(
+        hand=["Hilda", "VS Seeker", "Teammates"], deck=["Twin Energy", "M Steelix-EX"],
+    )
+    teammates = me.hand.pop()
+    me.discard = [teammates]
+    me.ko_since_opp_turn = True
+    assert me.card(game._pick_trainer(me)).name == "VS Seeker"
+    game._play_trainers(me, foe, "a")
+    assert game.events["teammates"] == 1
+    assert "hilda_a" not in game.events
