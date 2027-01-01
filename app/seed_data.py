@@ -2017,6 +2017,33 @@ _register(
 )
 _register(
     _trn(
+        "Lively Stadium",
+        "stadium",
+        "Each Basic Pokémon in play (both yours and your opponent's) gets +30 HP.",
+        catalog_id="sv08-180",
+    )
+)
+_register(
+    _trn(
+        "Parallel City",
+        "stadium",
+        "Choose which way this card faces before you play it. One player can't have more than "
+        "3 Benched Pokémon and discards down to 3 when this Stadium enters play. Damage from the "
+        "other player's Grass, Fire, or Water Pokémon's attacks is reduced by 20 before Weakness and Resistance.",
+        catalog_id="xy8-145",
+    )
+)
+_register(
+    _trn(
+        "Town Store",
+        "stadium",
+        "Once during each player's turn, they may search their deck for a Pokémon Tool, reveal it, "
+        "put it into their hand, and shuffle their deck.",
+        catalog_id="sv03-196",
+    )
+)
+_register(
+    _trn(
         "Tulip",
         "supporter",
         "Put up to 4 in any combination of Psychic Pokémon and Basic Psychic Energy cards from your discard pile into your hand.",
@@ -6109,10 +6136,8 @@ _register(
 _register(_trn("Teammates", "supporter", _TEAMMATES, catalog_id="xy5-141"))
 _register(_trn("Poké Radar", "item", _POKE_RADAR, catalog_id="dp6-133"))
 
-# Boss's Orders replaces one Poké Radar. Seed 20261122, 400 games each seat.
-# 60.20% against the 0-copy list at 60.50% (-0.30 pp, gap SE 0.66 pp, -0.45
-# combined). The 0-copy list is higher. This lock keeps the one copy. Copies 2
-# and 3 are lower, and the copy-4 pass was stopped. See data/lab/kecleon-boss.md.
+# The tested four-Parallel City list with Survival Brace. Keep the order from
+# the seeded trial in data/lab/kecleon-parallel-city-counts.json.
 SET_KECLEON_NAMES = (
     ["Kecleon"] * 4
     + ["Hoopa-EX"] * 2
@@ -6127,12 +6152,10 @@ SET_KECLEON_NAMES = (
     + ["M Tyranitar-EX"]
     + ["M Latios-EX"]
     + ["Double Colorless Energy"] * 4
-    + ["Prism Energy"] * 4
+    + ["Prism Energy"] * 3
     + ["Psychic Energy"] * 3
-    + ["Arven"] * 4
+    + ["Arven"] * 3
     + ["Teammates"] * 4
-    + ["Penny"]
-    + ["Hilda"]
     + ["Boss's Orders"]
     + ["Poké Radar"] * 3
     + ["Nest Ball"] * 2
@@ -6140,11 +6163,12 @@ SET_KECLEON_NAMES = (
     + ["Colress's Tenacity"]
     + ["Scoop Up Net"]
     + ["Night Stretcher"]
-    + ["Special Charge"]
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]
-    + ["Neutralization Zone"]
+    + ["Survival Brace"]
     + ["Twin Energy"] * 4
+    + ["Hilda"]
+    + ["Parallel City"] * 4
 )
 
 

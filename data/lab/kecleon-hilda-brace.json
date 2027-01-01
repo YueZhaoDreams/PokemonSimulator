@@ -1,0 +1,4434 @@
+{
+  "source": "kecleon-hilda.json",
+  "source_row": "1:Penny",
+  "source_identity": "fe7843e7e88647c24339d1b5ce02a6090b8217027970e2edf728eeca22d321b1",
+  "identity": "4ba5075811de677de4077db7c7da134e90510afc66a19314ff46d28f9d21928b",
+  "complete": true,
+  "seed": 20261231,
+  "games_per_seat": 400,
+  "foes": {
+    "g": "Carpet Set G (Clefairy / Ledian 60)",
+    "h": "Carpet Set H (Team Rocket's Zapdos / Pikachu 60)",
+    "c60": "Set C Standard 60 (Clefairy / Mewtwo)",
+    "d60": "Set D Standard 60 (Charm Ogerpon)",
+    "m60": "Set M Standard 60 (Mew ex / Spiky Energy)",
+    "s60": "Set S Standard 60 (Floragato hunter)",
+    "t60": "Set T Standard 60 (Dragapult ex)",
+    "t-meta": "Worlds 2026 Hedrick Dragapult",
+    "t-unl": "Unlimited Dragapult (Pidgeot / Rotom V)",
+    "g30": "Unlimited 60 (Ambipom Hand Fling)",
+    "l60": "Chris Brewer Lucario Hariyama",
+    "mill": "Mill",
+    "doll": "Doll",
+    "celebi": "Celebi Mill",
+    "two-forest": "二森林",
+    "kecleon": "Kecleon",
+    "starmie": "Mega Starmie",
+    "thorns": "Iron Thorns"
+  },
+  "active": [
+    "m60",
+    "kecleon",
+    "doll",
+    "mill",
+    "two-forest",
+    "celebi",
+    "c60",
+    "starmie",
+    "t-meta",
+    "l60",
+    "thorns"
+  ],
+  "parked": [
+    "d60",
+    "t60",
+    "g",
+    "t-unl",
+    "s60",
+    "h",
+    "g30"
+  ],
+  "weights": {
+    "g": 0.01382488479262673,
+    "h": 0.0016757436112274837,
+    "c60": 0.044826141600335156,
+    "d60": 0.020527859237536666,
+    "m60": 0.191034771679933,
+    "s60": 0.005865102639296174,
+    "t60": 0.01843317972350232,
+    "t-meta": 0.039798910766652706,
+    "t-unl": 0.009216589861751142,
+    "g30": 0.0008378718056137232,
+    "l60": 0.03854210305823209,
+    "mill": 0.08588186007540845,
+    "doll": 0.165060745705907,
+    "celebi": 0.05446166736489316,
+    "two-forest": 0.06912442396313365,
+    "kecleon": 0.1675743611227482,
+    "starmie": 0.04105571847507333,
+    "thorns": 0.03225806451612901
+  },
+  "control_names": [
+    "Kecleon",
+    "Kecleon",
+    "Kecleon",
+    "Kecleon",
+    "Hoopa-EX",
+    "Hoopa-EX",
+    "Fezandipiti ex",
+    "Fezandipiti ex",
+    "Jirachi-EX",
+    "Latias ex",
+    "Volcanion-EX",
+    "M Gardevoir-EX",
+    "M Steelix-EX",
+    "M Sceptile-EX",
+    "M Manectric-EX",
+    "M Tyranitar-EX",
+    "M Latios-EX",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Psychic Energy",
+    "Psychic Energy",
+    "Psychic Energy",
+    "Arven",
+    "Arven",
+    "Arven",
+    "Arven",
+    "Teammates",
+    "Teammates",
+    "Teammates",
+    "Teammates",
+    "Penny",
+    "Boss's Orders",
+    "Poké Radar",
+    "Poké Radar",
+    "Poké Radar",
+    "Nest Ball",
+    "Nest Ball",
+    "Rescue Scarf",
+    "Rescue Scarf",
+    "Colress's Tenacity",
+    "Scoop Up Net",
+    "Night Stretcher",
+    "Special Charge",
+    "Dual Ball",
+    "Dual Ball",
+    "Dual Ball",
+    "Dual Ball",
+    "Luxury Ball",
+    "Neutralization Zone",
+    "Twin Energy",
+    "Twin Energy",
+    "Twin Energy",
+    "Twin Energy",
+    "Hilda"
+  ],
+  "candidate_names": [
+    "Kecleon",
+    "Kecleon",
+    "Kecleon",
+    "Kecleon",
+    "Hoopa-EX",
+    "Hoopa-EX",
+    "Fezandipiti ex",
+    "Fezandipiti ex",
+    "Jirachi-EX",
+    "Latias ex",
+    "Volcanion-EX",
+    "M Gardevoir-EX",
+    "M Steelix-EX",
+    "M Sceptile-EX",
+    "M Manectric-EX",
+    "M Tyranitar-EX",
+    "M Latios-EX",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Double Colorless Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Prism Energy",
+    "Psychic Energy",
+    "Psychic Energy",
+    "Psychic Energy",
+    "Arven",
+    "Arven",
+    "Arven",
+    "Arven",
+    "Teammates",
+    "Teammates",
+    "Teammates",
+    "Teammates",
+    "Penny",
+    "Boss's Orders",
+    "Poké Radar",
+    "Poké Radar",
+    "Poké Radar",
+    "Nest Ball",
+    "Nest Ball",
+    "Rescue Scarf",
+    "Rescue Scarf",
+    "Colress's Tenacity",
+    "Scoop Up Net",
+    "Night Stretcher",
+    "Special Charge",
+    "Dual Ball",
+    "Dual Ball",
+    "Dual Ball",
+    "Dual Ball",
+    "Luxury Ball",
+    "Survival Brace",
+    "Twin Energy",
+    "Twin Energy",
+    "Twin Energy",
+    "Twin Energy",
+    "Hilda"
+  ],
+  "control": {
+    "d60": {
+      "a": {
+        "wins": 373,
+        "wr": 0.9325,
+        "games": 400,
+        "events": {
+          "arven": 282,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 0,
+          "bounce_penny": 80,
+          "colorful_whip": 763,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 163,
+          "dual_ball_basic": 358,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 173,
+          "hilda": 0,
+          "luxury_ball": 88,
+          "nest_ball": 200,
+          "night_stretcher": 106,
+          "poke_radar": 535,
+          "rescue_scarf": 137,
+          "scoop_net": 224,
+          "scoundrel_ring": 1311,
+          "skyliner_retreat": 245,
+          "special_charge": 56,
+          "stadium:Neutralization Zone": 292,
+          "stellar_guidance": 321,
+          "teammates": 204
+        },
+        "reasons": {
+          "loss:empty": 20,
+          "win:foe_empty": 366,
+          "win:foe_no_basic": 7,
+          "loss:prizes": 7
+        }
+      },
+      "b": {
+        "wins": 378,
+        "wr": 0.945,
+        "games": 400,
+        "events": {
+          "arven": 322,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 0,
+          "bounce_penny": 79,
+          "colorful_whip": 805,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 153,
+          "dual_ball_basic": 431,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 229,
+          "hilda": 0,
+          "luxury_ball": 93,
+          "nest_ball": 199,
+          "night_stretcher": 129,
+          "poke_radar": 544,
+          "rescue_scarf": 145,
+          "scoop_net": 243,
+          "scoundrel_ring": 1333,
+          "skyliner_retreat": 225,
+          "special_charge": 67,
+          "stadium:Neutralization Zone": 289,
+          "stellar_guidance": 337,
+          "teammates": 195
+        },
+        "reasons": {
+          "win:foe_empty": 377,
+          "loss:prizes": 7,
+          "loss:empty": 15,
+          "win:foe_no_basic": 1
+        }
+      }
+    },
+    "t60": {
+      "b": {
+        "wins": 379,
+        "wr": 0.9475,
+        "games": 400,
+        "events": {
+          "arven": 591,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 74,
+          "bounce_penny": 263,
+          "colorful_whip": 2159,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 200,
+          "dual_ball_basic": 597,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 860,
+          "hilda": 0,
+          "luxury_ball": 138,
+          "nest_ball": 333,
+          "night_stretcher": 194,
+          "poke_radar": 731,
+          "rescue_scarf": 54,
+          "scoop_net": 288,
+          "scoundrel_ring": 1775,
+          "skyliner_retreat": 303,
+          "special_charge": 175,
+          "stadium:Neutralization Zone": 329,
+          "stellar_guidance": 420,
+          "teammates": 252
+        },
+        "reasons": {
+          "win:prizes": 241,
+          "loss:prizes": 10,
+          "win:foe_empty": 121,
+          "win:foe_decked": 17,
+          "loss:empty": 11
+        }
+      },
+      "a": {
+        "wins": 377,
+        "wr": 0.9425,
+        "games": 400,
+        "events": {
+          "arven": 603,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 2,
+          "boss_orders": 76,
+          "bounce_penny": 278,
+          "colorful_whip": 2209,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 203,
+          "dual_ball_basic": 599,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 857,
+          "hilda": 0,
+          "luxury_ball": 141,
+          "nest_ball": 351,
+          "night_stretcher": 187,
+          "poke_radar": 691,
+          "rescue_scarf": 83,
+          "scoop_net": 303,
+          "scoundrel_ring": 1880,
+          "skyliner_retreat": 294,
+          "special_charge": 186,
+          "stadium:Neutralization Zone": 337,
+          "stellar_guidance": 446,
+          "teammates": 272
+        },
+        "reasons": {
+          "win:prizes": 239,
+          "win:foe_empty": 125,
+          "loss:empty": 7,
+          "win:foe_decked": 13,
+          "loss:prizes": 16
+        }
+      }
+    },
+    "g": {
+      "b": {
+        "wins": 386,
+        "wr": 0.965,
+        "games": 400,
+        "events": {
+          "arven": 559,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 30,
+          "bounce_penny": 163,
+          "colorful_whip": 1812,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 222,
+          "dual_ball_basic": 525,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 174,
+          "hilda": 0,
+          "luxury_ball": 110,
+          "nest_ball": 616,
+          "night_stretcher": 94,
+          "poke_radar": 653,
+          "rescue_scarf": 113,
+          "scoop_net": 287,
+          "scoundrel_ring": 1390,
+          "skyliner_retreat": 316,
+          "special_charge": 107,
+          "stadium:Neutralization Zone": 324,
+          "stellar_guidance": 392,
+          "teammates": 156
+        },
+        "reasons": {
+          "win:foe_empty": 174,
+          "win:prizes": 212,
+          "loss:empty": 4,
+          "loss:prizes": 10
+        }
+      },
+      "a": {
+        "wins": 381,
+        "wr": 0.9525,
+        "games": 400,
+        "events": {
+          "arven": 584,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 24,
+          "bounce_penny": 181,
+          "colorful_whip": 1824,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 231,
+          "dual_ball_basic": 483,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 160,
+          "hilda": 0,
+          "luxury_ball": 102,
+          "nest_ball": 595,
+          "night_stretcher": 101,
+          "poke_radar": 706,
+          "rescue_scarf": 95,
+          "scoop_net": 276,
+          "scoundrel_ring": 1371,
+          "skyliner_retreat": 362,
+          "special_charge": 129,
+          "stadium:Neutralization Zone": 329,
+          "stellar_guidance": 393,
+          "teammates": 137
+        },
+        "reasons": {
+          "win:foe_empty": 183,
+          "win:prizes": 198,
+          "loss:empty": 9,
+          "loss:prizes": 10
+        }
+      }
+    },
+    "t-unl": {
+      "b": {
+        "wins": 390,
+        "wr": 0.975,
+        "games": 400,
+        "events": {
+          "arven": 1313,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 78,
+          "bounce_penny": 234,
+          "colorful_whip": 2384,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 221,
+          "dual_ball_basic": 656,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 530,
+          "hilda": 0,
+          "luxury_ball": 143,
+          "nest_ball": 927,
+          "night_stretcher": 153,
+          "poke_radar": 893,
+          "rescue_scarf": 107,
+          "scoop_net": 322,
+          "scoundrel_ring": 1912,
+          "skyliner_retreat": 374,
+          "special_charge": 123,
+          "stadium:Neutralization Zone": 340,
+          "stellar_guidance": 419,
+          "teammates": 182
+        },
+        "reasons": {
+          "win:foe_empty": 72,
+          "win:prizes": 271,
+          "loss:prizes": 7,
+          "win:foe_decked": 47,
+          "loss:empty": 3
+        }
+      },
+      "a": {
+        "wins": 388,
+        "wr": 0.97,
+        "games": 400,
+        "events": {
+          "arven": 1283,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 83,
+          "bounce_penny": 249,
+          "colorful_whip": 2264,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 211,
+          "dual_ball_basic": 655,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 474,
+          "hilda": 0,
+          "luxury_ball": 148,
+          "nest_ball": 895,
+          "night_stretcher": 132,
+          "poke_radar": 895,
+          "rescue_scarf": 89,
+          "scoop_net": 332,
+          "scoundrel_ring": 1942,
+          "skyliner_retreat": 384,
+          "special_charge": 104,
+          "stadium:Neutralization Zone": 325,
+          "stellar_guidance": 433,
+          "teammates": 146
+        },
+        "reasons": {
+          "win:prizes": 256,
+          "win:foe_empty": 76,
+          "win:foe_decked": 56,
+          "loss:prizes": 9,
+          "loss:empty": 3
+        }
+      }
+    },
+    "s60": {
+      "a": {
+        "wins": 395,
+        "wr": 0.9875,
+        "games": 400,
+        "events": {
+          "arven": 668,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 3,
+          "boss_orders": 53,
+          "bounce_penny": 175,
+          "colorful_whip": 1814,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 216,
+          "dual_ball_basic": 556,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 301,
+          "hilda": 0,
+          "luxury_ball": 141,
+          "nest_ball": 621,
+          "night_stretcher": 143,
+          "poke_radar": 768,
+          "rescue_scarf": 250,
+          "scoop_net": 319,
+          "scoundrel_ring": 1764,
+          "skyliner_retreat": 308,
+          "special_charge": 155,
+          "stadium:Neutralization Zone": 341,
+          "stellar_guidance": 407,
+          "teammates": 262
+        },
+        "reasons": {
+          "win:foe_empty": 208,
+          "win:prizes": 187,
+          "loss:turn_prizes": 1,
+          "loss:prizes": 1,
+          "loss:empty": 3
+        }
+      },
+      "b": {
+        "wins": 391,
+        "wr": 0.9775,
+        "games": 400,
+        "events": {
+          "arven": 673,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 50,
+          "bounce_penny": 171,
+          "colorful_whip": 1843,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 195,
+          "dual_ball_basic": 581,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 326,
+          "hilda": 0,
+          "luxury_ball": 140,
+          "nest_ball": 631,
+          "night_stretcher": 145,
+          "poke_radar": 755,
+          "rescue_scarf": 267,
+          "scoop_net": 319,
+          "scoundrel_ring": 1783,
+          "skyliner_retreat": 311,
+          "special_charge": 196,
+          "stadium:Neutralization Zone": 345,
+          "stellar_guidance": 377,
+          "teammates": 272
+        },
+        "reasons": {
+          "win:foe_empty": 214,
+          "win:prizes": 175,
+          "loss:empty": 4,
+          "loss:prizes": 5,
+          "win:turn_prizes": 1,
+          "win:turn_hp": 1
+        }
+      }
+    },
+    "h": {
+      "b": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 380,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 4,
+          "bounce_penny": 146,
+          "colorful_whip": 1126,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 199,
+          "dual_ball_basic": 381,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 27,
+          "hilda": 0,
+          "luxury_ball": 69,
+          "nest_ball": 241,
+          "night_stretcher": 24,
+          "poke_radar": 535,
+          "rescue_scarf": 22,
+          "scoop_net": 219,
+          "scoundrel_ring": 1135,
+          "skyliner_retreat": 131,
+          "special_charge": 29,
+          "stadium:Neutralization Zone": 252,
+          "stellar_guidance": 310,
+          "teammates": 29
+        },
+        "reasons": {
+          "win:foe_empty": 361,
+          "win:prizes": 37,
+          "loss:empty": 2
+        }
+      },
+      "a": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 416,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 9,
+          "bounce_penny": 182,
+          "colorful_whip": 1221,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 227,
+          "dual_ball_basic": 358,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 25,
+          "hilda": 0,
+          "luxury_ball": 85,
+          "nest_ball": 255,
+          "night_stretcher": 31,
+          "poke_radar": 574,
+          "rescue_scarf": 19,
+          "scoop_net": 224,
+          "scoundrel_ring": 1156,
+          "skyliner_retreat": 164,
+          "special_charge": 45,
+          "stadium:Neutralization Zone": 289,
+          "stellar_guidance": 320,
+          "teammates": 25
+        },
+        "reasons": {
+          "win:prizes": 47,
+          "win:foe_empty": 351,
+          "loss:empty": 2
+        }
+      }
+    },
+    "g30": {
+      "b": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 557,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 4,
+          "boss_orders": 23,
+          "bounce_penny": 107,
+          "colorful_whip": 1738,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 228,
+          "dual_ball_basic": 427,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 29,
+          "hilda": 0,
+          "luxury_ball": 114,
+          "nest_ball": 326,
+          "night_stretcher": 24,
+          "poke_radar": 704,
+          "rescue_scarf": 19,
+          "scoop_net": 279,
+          "scoundrel_ring": 1438,
+          "skyliner_retreat": 88,
+          "special_charge": 49,
+          "stadium:Neutralization Zone": 308,
+          "stellar_guidance": 358,
+          "teammates": 27
+        },
+        "reasons": {
+          "win:foe_empty": 234,
+          "win:prizes": 154,
+          "win:turn_prizes": 2,
+          "win:foe_decked": 8,
+          "loss:turn_prizes": 1,
+          "loss:empty": 1
+        }
+      },
+      "a": {
+        "wins": 400,
+        "wr": 1.0,
+        "games": 400,
+        "events": {
+          "arven": 532,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 27,
+          "bounce_penny": 121,
+          "colorful_whip": 1686,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 251,
+          "dual_ball_basic": 450,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 21,
+          "hilda": 0,
+          "luxury_ball": 101,
+          "nest_ball": 315,
+          "night_stretcher": 19,
+          "poke_radar": 665,
+          "rescue_scarf": 17,
+          "scoop_net": 273,
+          "scoundrel_ring": 1487,
+          "skyliner_retreat": 96,
+          "special_charge": 56,
+          "stadium:Neutralization Zone": 315,
+          "stellar_guidance": 371,
+          "teammates": 18
+        },
+        "reasons": {
+          "win:prizes": 151,
+          "win:foe_empty": 240,
+          "win:turn_hp": 1,
+          "win:foe_decked": 8
+        }
+      }
+    },
+    "m60": {
+      "b": {
+        "wins": 193,
+        "wr": 0.4825,
+        "games": 400,
+        "events": {
+          "arven": 1086,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 56,
+          "bounce_penny": 86,
+          "colorful_whip": 1550,
+          "colorful_whip_with_hilda": 44,
+          "colorful_whip_with_hilda_damage": 8160,
+          "colress": 124,
+          "dual_ball_basic": 642,
+          "energy_from_hilda": 100,
+          "evo_from_hilda": 93,
+          "flip_the_script": 931,
+          "hilda": 100,
+          "luxury_ball": 134,
+          "nest_ball": 936,
+          "night_stretcher": 300,
+          "poke_radar": 687,
+          "rescue_scarf": 474,
+          "scoop_net": 309,
+          "scoundrel_ring": 1594,
+          "skyliner_retreat": 437,
+          "special_charge": 303,
+          "stadium:Neutralization Zone": 340,
+          "stellar_guidance": 381,
+          "teammates": 661
+        },
+        "reasons": {
+          "win:prizes": 182,
+          "loss:prizes": 151,
+          "win:foe_empty": 11,
+          "loss:empty": 56
+        }
+      },
+      "a": {
+        "wins": 174,
+        "wr": 0.435,
+        "games": 400,
+        "events": {
+          "arven": 1081,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 53,
+          "bounce_penny": 73,
+          "colorful_whip": 1602,
+          "colorful_whip_with_hilda": 52,
+          "colorful_whip_with_hilda_damage": 9660,
+          "colress": 126,
+          "dual_ball_basic": 638,
+          "energy_from_hilda": 115,
+          "evo_from_hilda": 108,
+          "flip_the_script": 884,
+          "hilda": 115,
+          "luxury_ball": 141,
+          "nest_ball": 929,
+          "night_stretcher": 303,
+          "poke_radar": 675,
+          "rescue_scarf": 452,
+          "scoop_net": 302,
+          "scoundrel_ring": 1554,
+          "skyliner_retreat": 439,
+          "special_charge": 317,
+          "stadium:Neutralization Zone": 331,
+          "stellar_guidance": 364,
+          "teammates": 640
+        },
+        "reasons": {
+          "win:prizes": 171,
+          "loss:prizes": 168,
+          "loss:empty": 58,
+          "win:foe_empty": 3
+        }
+      }
+    },
+    "kecleon": {
+      "a": {
+        "wins": 209,
+        "wr": 0.5225,
+        "games": 400,
+        "events": {
+          "arven": 1043,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 83,
+          "bounce_penny": 58,
+          "colorful_whip": 1536,
+          "colorful_whip_with_hilda": 49,
+          "colorful_whip_with_hilda_damage": 8850,
+          "colress": 127,
+          "dual_ball_basic": 562,
+          "energy_from_hilda": 108,
+          "evo_from_hilda": 101,
+          "flip_the_script": 1462,
+          "hilda": 108,
+          "luxury_ball": 105,
+          "nest_ball": 526,
+          "night_stretcher": 250,
+          "poke_radar": 1258,
+          "rescue_scarf": 834,
+          "scoop_net": 595,
+          "scoundrel_ring": 1259,
+          "skyliner_retreat": 908,
+          "special_charge": 527,
+          "stadium:Neutralization Zone": 374,
+          "stellar_guidance": 378,
+          "teammates": 1111
+        },
+        "reasons": {
+          "loss:empty": 54,
+          "win:foe_empty": 51,
+          "win:prizes": 158,
+          "loss:prizes": 137
+        }
+      },
+      "b": {
+        "wins": 211,
+        "wr": 0.5275,
+        "games": 400,
+        "events": {
+          "arven": 1003,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 86,
+          "bounce_penny": 63,
+          "colorful_whip": 1508,
+          "colorful_whip_with_hilda": 41,
+          "colorful_whip_with_hilda_damage": 7710,
+          "colress": 114,
+          "dual_ball_basic": 583,
+          "energy_from_hilda": 124,
+          "evo_from_hilda": 111,
+          "flip_the_script": 1389,
+          "hilda": 124,
+          "luxury_ball": 111,
+          "nest_ball": 478,
+          "night_stretcher": 259,
+          "poke_radar": 1286,
+          "rescue_scarf": 816,
+          "scoop_net": 583,
+          "scoundrel_ring": 1276,
+          "skyliner_retreat": 845,
+          "special_charge": 524,
+          "stadium:Neutralization Zone": 374,
+          "stellar_guidance": 387,
+          "teammates": 1105
+        },
+        "reasons": {
+          "win:foe_empty": 62,
+          "loss:prizes": 149,
+          "win:prizes": 149,
+          "loss:empty": 40
+        }
+      }
+    },
+    "doll": {
+      "b": {
+        "wins": 201,
+        "wr": 0.5025,
+        "games": 400,
+        "events": {
+          "arven": 978,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 5,
+          "boss_orders": 198,
+          "bounce_penny": 65,
+          "colorful_whip": 4042,
+          "colorful_whip_with_hilda": 39,
+          "colorful_whip_with_hilda_damage": 6840,
+          "colress": 159,
+          "dual_ball_basic": 518,
+          "energy_from_hilda": 112,
+          "evo_from_hilda": 107,
+          "flip_the_script": 0,
+          "hilda": 112,
+          "luxury_ball": 109,
+          "nest_ball": 225,
+          "night_stretcher": 202,
+          "poke_radar": 684,
+          "rescue_scarf": 0,
+          "scoop_net": 243,
+          "scoundrel_ring": 1065,
+          "skyliner_retreat": 109,
+          "special_charge": 231,
+          "stadium:Neutralization Zone": 271,
+          "stellar_guidance": 359,
+          "teammates": 0
+        },
+        "reasons": {
+          "win:turn_prizes": 44,
+          "win:prizes": 57,
+          "win:foe_empty": 100,
+          "loss:decked": 199
+        }
+      },
+      "a": {
+        "wins": 215,
+        "wr": 0.5375,
+        "games": 400,
+        "events": {
+          "arven": 942,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 8,
+          "boss_orders": 186,
+          "bounce_penny": 65,
+          "colorful_whip": 4023,
+          "colorful_whip_with_hilda": 38,
+          "colorful_whip_with_hilda_damage": 6570,
+          "colress": 155,
+          "dual_ball_basic": 485,
+          "energy_from_hilda": 112,
+          "evo_from_hilda": 107,
+          "flip_the_script": 0,
+          "hilda": 112,
+          "luxury_ball": 116,
+          "nest_ball": 230,
+          "night_stretcher": 187,
+          "poke_radar": 643,
+          "rescue_scarf": 0,
+          "scoop_net": 253,
+          "scoundrel_ring": 1060,
+          "skyliner_retreat": 114,
+          "special_charge": 224,
+          "stadium:Neutralization Zone": 260,
+          "stellar_guidance": 343,
+          "teammates": 0
+        },
+        "reasons": {
+          "win:prizes": 64,
+          "loss:decked": 185,
+          "win:foe_empty": 103,
+          "win:turn_prizes": 48
+        }
+      }
+    },
+    "mill": {
+      "a": {
+        "wins": 303,
+        "wr": 0.7575,
+        "games": 400,
+        "events": {
+          "arven": 620,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 68,
+          "bounce_penny": 83,
+          "colorful_whip": 2351,
+          "colorful_whip_with_hilda": 52,
+          "colorful_whip_with_hilda_damage": 8820,
+          "colress": 143,
+          "dual_ball_basic": 451,
+          "energy_from_hilda": 129,
+          "evo_from_hilda": 123,
+          "flip_the_script": 2,
+          "hilda": 129,
+          "luxury_ball": 102,
+          "nest_ball": 176,
+          "night_stretcher": 196,
+          "poke_radar": 636,
+          "rescue_scarf": 2,
+          "scoop_net": 251,
+          "scoundrel_ring": 1139,
+          "skyliner_retreat": 134,
+          "special_charge": 216,
+          "stadium:Neutralization Zone": 402,
+          "stellar_guidance": 265,
+          "teammates": 2
+        },
+        "reasons": {
+          "loss:decked": 97,
+          "win:foe_empty": 95,
+          "win:prizes": 208
+        }
+      },
+      "b": {
+        "wins": 312,
+        "wr": 0.78,
+        "games": 400,
+        "events": {
+          "arven": 619,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 4,
+          "boss_orders": 76,
+          "bounce_penny": 76,
+          "colorful_whip": 2408,
+          "colorful_whip_with_hilda": 64,
+          "colorful_whip_with_hilda_damage": 11340,
+          "colress": 146,
+          "dual_ball_basic": 441,
+          "energy_from_hilda": 149,
+          "evo_from_hilda": 140,
+          "flip_the_script": 3,
+          "hilda": 149,
+          "luxury_ball": 110,
+          "nest_ball": 190,
+          "night_stretcher": 184,
+          "poke_radar": 628,
+          "rescue_scarf": 3,
+          "scoop_net": 253,
+          "scoundrel_ring": 1159,
+          "skyliner_retreat": 123,
+          "special_charge": 253,
+          "stadium:Neutralization Zone": 402,
+          "stellar_guidance": 266,
+          "teammates": 4
+        },
+        "reasons": {
+          "win:prizes": 225,
+          "loss:decked": 88,
+          "win:foe_empty": 87
+        }
+      }
+    },
+    "two-forest": {
+      "a": {
+        "wins": 324,
+        "wr": 0.81,
+        "games": 400,
+        "events": {
+          "arven": 1014,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 26,
+          "bounce_penny": 123,
+          "colorful_whip": 2130,
+          "colorful_whip_with_hilda": 49,
+          "colorful_whip_with_hilda_damage": 9480,
+          "colress": 147,
+          "dual_ball_basic": 460,
+          "energy_from_hilda": 140,
+          "evo_from_hilda": 137,
+          "flip_the_script": 0,
+          "hilda": 140,
+          "luxury_ball": 107,
+          "nest_ball": 183,
+          "night_stretcher": 161,
+          "poke_radar": 554,
+          "rescue_scarf": 301,
+          "scoop_net": 277,
+          "scoundrel_ring": 1035,
+          "skyliner_retreat": 156,
+          "special_charge": 209,
+          "stadium:Neutralization Zone": 239,
+          "stellar_guidance": 223,
+          "teammates": 0
+        },
+        "reasons": {
+          "loss:decked": 76,
+          "win:prizes": 244,
+          "win:foe_empty": 80
+        }
+      },
+      "b": {
+        "wins": 330,
+        "wr": 0.825,
+        "games": 400,
+        "events": {
+          "arven": 1027,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 19,
+          "bounce_penny": 123,
+          "colorful_whip": 2199,
+          "colorful_whip_with_hilda": 46,
+          "colorful_whip_with_hilda_damage": 8880,
+          "colress": 166,
+          "dual_ball_basic": 439,
+          "energy_from_hilda": 123,
+          "evo_from_hilda": 122,
+          "flip_the_script": 0,
+          "hilda": 123,
+          "luxury_ball": 83,
+          "nest_ball": 176,
+          "night_stretcher": 174,
+          "poke_radar": 549,
+          "rescue_scarf": 284,
+          "scoop_net": 277,
+          "scoundrel_ring": 1128,
+          "skyliner_retreat": 151,
+          "special_charge": 215,
+          "stadium:Neutralization Zone": 268,
+          "stellar_guidance": 229,
+          "teammates": 0
+        },
+        "reasons": {
+          "win:foe_empty": 71,
+          "win:prizes": 258,
+          "loss:decked": 70,
+          "win:turn_prizes": 1
+        }
+      }
+    },
+    "celebi": {
+      "a": {
+        "wins": 331,
+        "wr": 0.8275,
+        "games": 400,
+        "events": {
+          "arven": 987,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 24,
+          "bounce_penny": 110,
+          "colorful_whip": 2091,
+          "colorful_whip_with_hilda": 50,
+          "colorful_whip_with_hilda_damage": 8940,
+          "colress": 147,
+          "dual_ball_basic": 434,
+          "energy_from_hilda": 122,
+          "evo_from_hilda": 120,
+          "flip_the_script": 0,
+          "hilda": 123,
+          "luxury_ball": 92,
+          "nest_ball": 158,
+          "night_stretcher": 160,
+          "poke_radar": 518,
+          "rescue_scarf": 325,
+          "scoop_net": 279,
+          "scoundrel_ring": 1113,
+          "skyliner_retreat": 165,
+          "special_charge": 198,
+          "stadium:Neutralization Zone": 238,
+          "stellar_guidance": 205,
+          "teammates": 0
+        },
+        "reasons": {
+          "win:prizes": 243,
+          "win:foe_empty": 88,
+          "loss:decked": 69
+        }
+      },
+      "b": {
+        "wins": 331,
+        "wr": 0.8275,
+        "games": 400,
+        "events": {
+          "arven": 967,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 23,
+          "bounce_penny": 118,
+          "colorful_whip": 2132,
+          "colorful_whip_with_hilda": 43,
+          "colorful_whip_with_hilda_damage": 7020,
+          "colress": 168,
+          "dual_ball_basic": 404,
+          "energy_from_hilda": 125,
+          "evo_from_hilda": 122,
+          "flip_the_script": 0,
+          "hilda": 125,
+          "luxury_ball": 105,
+          "nest_ball": 170,
+          "night_stretcher": 169,
+          "poke_radar": 522,
+          "rescue_scarf": 367,
+          "scoop_net": 279,
+          "scoundrel_ring": 1088,
+          "skyliner_retreat": 146,
+          "special_charge": 205,
+          "stadium:Neutralization Zone": 261,
+          "stellar_guidance": 215,
+          "teammates": 0
+        },
+        "reasons": {
+          "win:foe_empty": 75,
+          "win:prizes": 256,
+          "loss:decked": 69
+        }
+      }
+    },
+    "c60": {
+      "b": {
+        "wins": 327,
+        "wr": 0.8175,
+        "games": 400,
+        "events": {
+          "arven": 700,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 51,
+          "bounce_penny": 72,
+          "colorful_whip": 1788,
+          "colorful_whip_with_hilda": 53,
+          "colorful_whip_with_hilda_damage": 9030,
+          "colress": 149,
+          "dual_ball_basic": 589,
+          "energy_from_hilda": 147,
+          "evo_from_hilda": 142,
+          "flip_the_script": 442,
+          "hilda": 147,
+          "luxury_ball": 122,
+          "nest_ball": 893,
+          "night_stretcher": 188,
+          "poke_radar": 691,
+          "rescue_scarf": 305,
+          "scoop_net": 310,
+          "scoundrel_ring": 1406,
+          "skyliner_retreat": 281,
+          "special_charge": 165,
+          "stadium:Neutralization Zone": 334,
+          "stellar_guidance": 400,
+          "teammates": 386
+        },
+        "reasons": {
+          "win:prizes": 292,
+          "loss:prizes": 32,
+          "loss:empty": 41,
+          "win:foe_empty": 35
+        }
+      },
+      "a": {
+        "wins": 337,
+        "wr": 0.8425,
+        "games": 400,
+        "events": {
+          "arven": 705,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 58,
+          "bounce_penny": 83,
+          "colorful_whip": 1864,
+          "colorful_whip_with_hilda": 45,
+          "colorful_whip_with_hilda_damage": 8910,
+          "colress": 147,
+          "dual_ball_basic": 590,
+          "energy_from_hilda": 144,
+          "evo_from_hilda": 141,
+          "flip_the_script": 461,
+          "hilda": 144,
+          "luxury_ball": 138,
+          "nest_ball": 932,
+          "night_stretcher": 196,
+          "poke_radar": 757,
+          "rescue_scarf": 309,
+          "scoop_net": 305,
+          "scoundrel_ring": 1501,
+          "skyliner_retreat": 268,
+          "special_charge": 256,
+          "stadium:Neutralization Zone": 337,
+          "stellar_guidance": 401,
+          "teammates": 390
+        },
+        "reasons": {
+          "loss:empty": 34,
+          "win:foe_empty": 30,
+          "win:prizes": 307,
+          "loss:prizes": 29
+        }
+      }
+    },
+    "starmie": {
+      "a": {
+        "wins": 358,
+        "wr": 0.895,
+        "games": 400,
+        "events": {
+          "arven": 555,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 6,
+          "boss_orders": 76,
+          "bounce_penny": 107,
+          "colorful_whip": 1784,
+          "colorful_whip_with_hilda": 57,
+          "colorful_whip_with_hilda_damage": 10590,
+          "colress": 167,
+          "dual_ball_basic": 555,
+          "energy_from_hilda": 138,
+          "evo_from_hilda": 131,
+          "flip_the_script": 320,
+          "hilda": 138,
+          "luxury_ball": 115,
+          "nest_ball": 267,
+          "night_stretcher": 200,
+          "poke_radar": 720,
+          "rescue_scarf": 212,
+          "scoop_net": 301,
+          "scoundrel_ring": 1355,
+          "skyliner_retreat": 310,
+          "special_charge": 153,
+          "stadium:Neutralization Zone": 339,
+          "stellar_guidance": 424,
+          "teammates": 305
+        },
+        "reasons": {
+          "loss:prizes": 25,
+          "win:prizes": 302,
+          "win:foe_empty": 56,
+          "loss:empty": 17
+        }
+      },
+      "b": {
+        "wins": 361,
+        "wr": 0.9025,
+        "games": 400,
+        "events": {
+          "arven": 533,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 91,
+          "bounce_penny": 119,
+          "colorful_whip": 1769,
+          "colorful_whip_with_hilda": 51,
+          "colorful_whip_with_hilda_damage": 8970,
+          "colress": 178,
+          "dual_ball_basic": 535,
+          "energy_from_hilda": 132,
+          "evo_from_hilda": 128,
+          "flip_the_script": 335,
+          "hilda": 132,
+          "luxury_ball": 117,
+          "nest_ball": 256,
+          "night_stretcher": 207,
+          "poke_radar": 690,
+          "rescue_scarf": 205,
+          "scoop_net": 316,
+          "scoundrel_ring": 1387,
+          "skyliner_retreat": 317,
+          "special_charge": 151,
+          "stadium:Neutralization Zone": 327,
+          "stellar_guidance": 433,
+          "teammates": 312
+        },
+        "reasons": {
+          "loss:prizes": 21,
+          "win:prizes": 307,
+          "loss:empty": 18,
+          "win:foe_empty": 54
+        }
+      }
+    },
+    "t-meta": {
+      "a": {
+        "wins": 343,
+        "wr": 0.8575,
+        "games": 400,
+        "events": {
+          "arven": 552,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 74,
+          "bounce_penny": 143,
+          "colorful_whip": 1954,
+          "colorful_whip_with_hilda": 83,
+          "colorful_whip_with_hilda_damage": 13950,
+          "colress": 193,
+          "dual_ball_basic": 526,
+          "energy_from_hilda": 175,
+          "evo_from_hilda": 168,
+          "flip_the_script": 738,
+          "hilda": 175,
+          "luxury_ball": 120,
+          "nest_ball": 255,
+          "night_stretcher": 184,
+          "poke_radar": 692,
+          "rescue_scarf": 174,
+          "scoop_net": 301,
+          "scoundrel_ring": 1481,
+          "skyliner_retreat": 398,
+          "special_charge": 194,
+          "stadium:Neutralization Zone": 322,
+          "stellar_guidance": 400,
+          "teammates": 282
+        },
+        "reasons": {
+          "win:foe_decked": 33,
+          "win:foe_empty": 95,
+          "loss:prizes": 42,
+          "win:prizes": 214,
+          "win:turn_prizes": 1,
+          "loss:empty": 14,
+          "loss:turn_hp": 1
+        }
+      },
+      "b": {
+        "wins": 345,
+        "wr": 0.8625,
+        "games": 400,
+        "events": {
+          "arven": 578,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 5,
+          "boss_orders": 74,
+          "bounce_penny": 132,
+          "colorful_whip": 2074,
+          "colorful_whip_with_hilda": 71,
+          "colorful_whip_with_hilda_damage": 12360,
+          "colress": 189,
+          "dual_ball_basic": 527,
+          "energy_from_hilda": 161,
+          "evo_from_hilda": 153,
+          "flip_the_script": 722,
+          "hilda": 161,
+          "luxury_ball": 134,
+          "nest_ball": 252,
+          "night_stretcher": 193,
+          "poke_radar": 703,
+          "rescue_scarf": 191,
+          "scoop_net": 302,
+          "scoundrel_ring": 1461,
+          "skyliner_retreat": 390,
+          "special_charge": 190,
+          "stadium:Neutralization Zone": 328,
+          "stellar_guidance": 408,
+          "teammates": 323
+        },
+        "reasons": {
+          "win:prizes": 256,
+          "win:foe_empty": 69,
+          "win:foe_decked": 20,
+          "loss:prizes": 40,
+          "loss:empty": 15
+        }
+      }
+    },
+    "l60": {
+      "a": {
+        "wins": 353,
+        "wr": 0.8825,
+        "games": 400,
+        "events": {
+          "arven": 616,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 82,
+          "bounce_penny": 118,
+          "colorful_whip": 2234,
+          "colorful_whip_with_hilda": 63,
+          "colorful_whip_with_hilda_damage": 11310,
+          "colress": 165,
+          "dual_ball_basic": 611,
+          "energy_from_hilda": 157,
+          "evo_from_hilda": 151,
+          "flip_the_script": 432,
+          "hilda": 157,
+          "luxury_ball": 129,
+          "nest_ball": 283,
+          "night_stretcher": 193,
+          "poke_radar": 868,
+          "rescue_scarf": 262,
+          "scoop_net": 293,
+          "scoundrel_ring": 1569,
+          "skyliner_retreat": 382,
+          "special_charge": 183,
+          "stadium:Neutralization Zone": 342,
+          "stellar_guidance": 414,
+          "teammates": 346
+        },
+        "reasons": {
+          "win:prizes": 254,
+          "win:foe_empty": 67,
+          "loss:prizes": 23,
+          "win:foe_decked": 32,
+          "loss:empty": 24
+        }
+      },
+      "b": {
+        "wins": 347,
+        "wr": 0.8675,
+        "games": 400,
+        "events": {
+          "arven": 578,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 71,
+          "bounce_penny": 106,
+          "colorful_whip": 2156,
+          "colorful_whip_with_hilda": 62,
+          "colorful_whip_with_hilda_damage": 10800,
+          "colress": 146,
+          "dual_ball_basic": 605,
+          "energy_from_hilda": 158,
+          "evo_from_hilda": 155,
+          "flip_the_script": 465,
+          "hilda": 158,
+          "luxury_ball": 145,
+          "nest_ball": 285,
+          "night_stretcher": 200,
+          "poke_radar": 796,
+          "rescue_scarf": 267,
+          "scoop_net": 296,
+          "scoundrel_ring": 1473,
+          "skyliner_retreat": 398,
+          "special_charge": 180,
+          "stadium:Neutralization Zone": 321,
+          "stellar_guidance": 381,
+          "teammates": 323
+        },
+        "reasons": {
+          "win:foe_empty": 77,
+          "win:prizes": 235,
+          "win:foe_decked": 35,
+          "loss:empty": 32,
+          "loss:prizes": 21
+        }
+      }
+    },
+    "thorns": {
+      "b": {
+        "wins": 367,
+        "wr": 0.9175,
+        "games": 400,
+        "events": {
+          "arven": 1153,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 4,
+          "bounce_penny": 101,
+          "colorful_whip": 1654,
+          "colorful_whip_with_hilda": 45,
+          "colorful_whip_with_hilda_damage": 7290,
+          "colress": 112,
+          "dual_ball_basic": 601,
+          "energy_from_hilda": 120,
+          "evo_from_hilda": 117,
+          "flip_the_script": 0,
+          "hilda": 120,
+          "luxury_ball": 142,
+          "nest_ball": 283,
+          "night_stretcher": 97,
+          "poke_radar": 767,
+          "rescue_scarf": 150,
+          "scoop_net": 287,
+          "scoundrel_ring": 1688,
+          "skyliner_retreat": 0,
+          "special_charge": 177,
+          "stadium:Neutralization Zone": 271,
+          "stellar_guidance": 0,
+          "teammates": 210
+        },
+        "reasons": {
+          "win:foe_empty": 142,
+          "win:prizes": 204,
+          "loss:prizes": 29,
+          "win:foe_decked": 13,
+          "win:foe_no_basic": 8,
+          "loss:empty": 4
+        }
+      },
+      "a": {
+        "wins": 370,
+        "wr": 0.925,
+        "games": 400,
+        "events": {
+          "arven": 1199,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 5,
+          "bounce_penny": 99,
+          "colorful_whip": 1733,
+          "colorful_whip_with_hilda": 42,
+          "colorful_whip_with_hilda_damage": 6750,
+          "colress": 122,
+          "dual_ball_basic": 570,
+          "energy_from_hilda": 127,
+          "evo_from_hilda": 120,
+          "flip_the_script": 0,
+          "hilda": 127,
+          "luxury_ball": 142,
+          "nest_ball": 285,
+          "night_stretcher": 102,
+          "poke_radar": 746,
+          "rescue_scarf": 157,
+          "scoop_net": 295,
+          "scoundrel_ring": 1726,
+          "skyliner_retreat": 0,
+          "special_charge": 214,
+          "stadium:Neutralization Zone": 278,
+          "stellar_guidance": 0,
+          "teammates": 188
+        },
+        "reasons": {
+          "win:prizes": 214,
+          "loss:prizes": 23,
+          "win:foe_decked": 10,
+          "win:foe_empty": 140,
+          "win:foe_no_basic": 6,
+          "loss:turn_prizes": 2,
+          "loss:empty": 5
+        }
+      }
+    }
+  },
+  "candidate": {
+    "d60": {
+      "a": {
+        "wins": 373,
+        "wr": 0.9325,
+        "games": 400,
+        "events": {
+          "arven": 282,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 0,
+          "bounce_penny": 80,
+          "colorful_whip": 763,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 163,
+          "dual_ball_basic": 358,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 173,
+          "hilda": 0,
+          "luxury_ball": 88,
+          "nest_ball": 200,
+          "night_stretcher": 106,
+          "poke_radar": 535,
+          "rescue_scarf": 137,
+          "scoop_net": 224,
+          "scoundrel_ring": 1311,
+          "skyliner_retreat": 245,
+          "special_charge": 56,
+          "stadium:Neutralization Zone": 292,
+          "stellar_guidance": 321,
+          "teammates": 204
+        },
+        "reasons": {
+          "loss:empty": 20,
+          "win:foe_empty": 366,
+          "win:foe_no_basic": 7,
+          "loss:prizes": 7
+        }
+      },
+      "b": {
+        "wins": 378,
+        "wr": 0.945,
+        "games": 400,
+        "events": {
+          "arven": 322,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 0,
+          "bounce_penny": 79,
+          "colorful_whip": 805,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 153,
+          "dual_ball_basic": 431,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 229,
+          "hilda": 0,
+          "luxury_ball": 93,
+          "nest_ball": 199,
+          "night_stretcher": 129,
+          "poke_radar": 544,
+          "rescue_scarf": 145,
+          "scoop_net": 243,
+          "scoundrel_ring": 1333,
+          "skyliner_retreat": 225,
+          "special_charge": 67,
+          "stadium:Neutralization Zone": 289,
+          "stellar_guidance": 337,
+          "teammates": 195
+        },
+        "reasons": {
+          "win:foe_empty": 377,
+          "loss:prizes": 7,
+          "loss:empty": 15,
+          "win:foe_no_basic": 1
+        }
+      }
+    },
+    "t60": {
+      "b": {
+        "wins": 379,
+        "wr": 0.9475,
+        "games": 400,
+        "events": {
+          "arven": 591,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 74,
+          "bounce_penny": 263,
+          "colorful_whip": 2159,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 200,
+          "dual_ball_basic": 597,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 860,
+          "hilda": 0,
+          "luxury_ball": 138,
+          "nest_ball": 333,
+          "night_stretcher": 194,
+          "poke_radar": 731,
+          "rescue_scarf": 54,
+          "scoop_net": 288,
+          "scoundrel_ring": 1775,
+          "skyliner_retreat": 303,
+          "special_charge": 175,
+          "stadium:Neutralization Zone": 329,
+          "stellar_guidance": 420,
+          "teammates": 252
+        },
+        "reasons": {
+          "win:prizes": 241,
+          "loss:prizes": 10,
+          "win:foe_empty": 121,
+          "win:foe_decked": 17,
+          "loss:empty": 11
+        }
+      },
+      "a": {
+        "wins": 377,
+        "wr": 0.9425,
+        "games": 400,
+        "events": {
+          "arven": 603,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 2,
+          "boss_orders": 76,
+          "bounce_penny": 278,
+          "colorful_whip": 2209,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 203,
+          "dual_ball_basic": 599,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 857,
+          "hilda": 0,
+          "luxury_ball": 141,
+          "nest_ball": 351,
+          "night_stretcher": 187,
+          "poke_radar": 691,
+          "rescue_scarf": 83,
+          "scoop_net": 303,
+          "scoundrel_ring": 1880,
+          "skyliner_retreat": 294,
+          "special_charge": 186,
+          "stadium:Neutralization Zone": 337,
+          "stellar_guidance": 446,
+          "teammates": 272
+        },
+        "reasons": {
+          "win:prizes": 239,
+          "win:foe_empty": 125,
+          "loss:empty": 7,
+          "win:foe_decked": 13,
+          "loss:prizes": 16
+        }
+      }
+    },
+    "g": {
+      "b": {
+        "wins": 386,
+        "wr": 0.965,
+        "games": 400,
+        "events": {
+          "arven": 559,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 30,
+          "bounce_penny": 163,
+          "colorful_whip": 1812,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 222,
+          "dual_ball_basic": 525,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 174,
+          "hilda": 0,
+          "luxury_ball": 110,
+          "nest_ball": 616,
+          "night_stretcher": 94,
+          "poke_radar": 653,
+          "rescue_scarf": 113,
+          "scoop_net": 287,
+          "scoundrel_ring": 1390,
+          "skyliner_retreat": 316,
+          "special_charge": 107,
+          "stadium:Neutralization Zone": 324,
+          "stellar_guidance": 392,
+          "teammates": 156
+        },
+        "reasons": {
+          "win:foe_empty": 174,
+          "win:prizes": 212,
+          "loss:empty": 4,
+          "loss:prizes": 10
+        }
+      },
+      "a": {
+        "wins": 381,
+        "wr": 0.9525,
+        "games": 400,
+        "events": {
+          "arven": 584,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 1,
+          "boss_orders": 24,
+          "bounce_penny": 181,
+          "colorful_whip": 1824,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 231,
+          "dual_ball_basic": 483,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 160,
+          "hilda": 0,
+          "luxury_ball": 102,
+          "nest_ball": 595,
+          "night_stretcher": 101,
+          "poke_radar": 706,
+          "rescue_scarf": 95,
+          "scoop_net": 276,
+          "scoundrel_ring": 1371,
+          "skyliner_retreat": 362,
+          "special_charge": 129,
+          "stadium:Neutralization Zone": 329,
+          "stellar_guidance": 393,
+          "teammates": 137
+        },
+        "reasons": {
+          "win:foe_empty": 183,
+          "win:prizes": 198,
+          "loss:empty": 9,
+          "loss:prizes": 10
+        }
+      }
+    },
+    "t-unl": {
+      "b": {
+        "wins": 390,
+        "wr": 0.975,
+        "games": 400,
+        "events": {
+          "arven": 1313,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 78,
+          "bounce_penny": 234,
+          "colorful_whip": 2384,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 221,
+          "dual_ball_basic": 656,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 530,
+          "hilda": 0,
+          "luxury_ball": 143,
+          "nest_ball": 927,
+          "night_stretcher": 153,
+          "poke_radar": 893,
+          "rescue_scarf": 107,
+          "scoop_net": 322,
+          "scoundrel_ring": 1912,
+          "skyliner_retreat": 374,
+          "special_charge": 123,
+          "stadium:Neutralization Zone": 340,
+          "stellar_guidance": 419,
+          "teammates": 182
+        },
+        "reasons": {
+          "win:foe_empty": 72,
+          "win:prizes": 271,
+          "loss:prizes": 7,
+          "win:foe_decked": 47,
+          "loss:empty": 3
+        }
+      },
+      "a": {
+        "wins": 388,
+        "wr": 0.97,
+        "games": 400,
+        "events": {
+          "arven": 1283,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 83,
+          "bounce_penny": 249,
+          "colorful_whip": 2264,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 211,
+          "dual_ball_basic": 655,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 474,
+          "hilda": 0,
+          "luxury_ball": 148,
+          "nest_ball": 895,
+          "night_stretcher": 132,
+          "poke_radar": 895,
+          "rescue_scarf": 89,
+          "scoop_net": 332,
+          "scoundrel_ring": 1942,
+          "skyliner_retreat": 384,
+          "special_charge": 104,
+          "stadium:Neutralization Zone": 325,
+          "stellar_guidance": 433,
+          "teammates": 146
+        },
+        "reasons": {
+          "win:prizes": 256,
+          "win:foe_empty": 76,
+          "win:foe_decked": 56,
+          "loss:prizes": 9,
+          "loss:empty": 3
+        }
+      }
+    },
+    "s60": {
+      "a": {
+        "wins": 395,
+        "wr": 0.9875,
+        "games": 400,
+        "events": {
+          "arven": 668,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 3,
+          "boss_orders": 53,
+          "bounce_penny": 175,
+          "colorful_whip": 1814,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 216,
+          "dual_ball_basic": 556,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 301,
+          "hilda": 0,
+          "luxury_ball": 141,
+          "nest_ball": 621,
+          "night_stretcher": 143,
+          "poke_radar": 768,
+          "rescue_scarf": 250,
+          "scoop_net": 319,
+          "scoundrel_ring": 1764,
+          "skyliner_retreat": 308,
+          "special_charge": 155,
+          "stadium:Neutralization Zone": 341,
+          "stellar_guidance": 407,
+          "teammates": 262
+        },
+        "reasons": {
+          "win:foe_empty": 208,
+          "win:prizes": 187,
+          "loss:turn_prizes": 1,
+          "loss:prizes": 1,
+          "loss:empty": 3
+        }
+      },
+      "b": {
+        "wins": 391,
+        "wr": 0.9775,
+        "games": 400,
+        "events": {
+          "arven": 673,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 50,
+          "bounce_penny": 171,
+          "colorful_whip": 1843,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 195,
+          "dual_ball_basic": 581,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 326,
+          "hilda": 0,
+          "luxury_ball": 140,
+          "nest_ball": 631,
+          "night_stretcher": 145,
+          "poke_radar": 755,
+          "rescue_scarf": 267,
+          "scoop_net": 319,
+          "scoundrel_ring": 1783,
+          "skyliner_retreat": 311,
+          "special_charge": 196,
+          "stadium:Neutralization Zone": 345,
+          "stellar_guidance": 377,
+          "teammates": 272
+        },
+        "reasons": {
+          "win:foe_empty": 214,
+          "win:prizes": 175,
+          "loss:empty": 4,
+          "loss:prizes": 5,
+          "win:turn_prizes": 1,
+          "win:turn_hp": 1
+        }
+      }
+    },
+    "h": {
+      "b": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 380,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 4,
+          "bounce_penny": 146,
+          "colorful_whip": 1126,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 199,
+          "dual_ball_basic": 381,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 27,
+          "hilda": 0,
+          "luxury_ball": 69,
+          "nest_ball": 241,
+          "night_stretcher": 24,
+          "poke_radar": 535,
+          "rescue_scarf": 22,
+          "scoop_net": 219,
+          "scoundrel_ring": 1135,
+          "skyliner_retreat": 131,
+          "special_charge": 29,
+          "stadium:Neutralization Zone": 252,
+          "stellar_guidance": 310,
+          "teammates": 29
+        },
+        "reasons": {
+          "win:foe_empty": 361,
+          "win:prizes": 37,
+          "loss:empty": 2
+        }
+      },
+      "a": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 416,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 9,
+          "bounce_penny": 182,
+          "colorful_whip": 1221,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 227,
+          "dual_ball_basic": 358,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 25,
+          "hilda": 0,
+          "luxury_ball": 85,
+          "nest_ball": 255,
+          "night_stretcher": 31,
+          "poke_radar": 574,
+          "rescue_scarf": 19,
+          "scoop_net": 224,
+          "scoundrel_ring": 1156,
+          "skyliner_retreat": 164,
+          "special_charge": 45,
+          "stadium:Neutralization Zone": 289,
+          "stellar_guidance": 320,
+          "teammates": 25
+        },
+        "reasons": {
+          "win:prizes": 47,
+          "win:foe_empty": 351,
+          "loss:empty": 2
+        }
+      }
+    },
+    "g30": {
+      "b": {
+        "wins": 398,
+        "wr": 0.995,
+        "games": 400,
+        "events": {
+          "arven": 557,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 4,
+          "boss_orders": 23,
+          "bounce_penny": 107,
+          "colorful_whip": 1738,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 228,
+          "dual_ball_basic": 427,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 29,
+          "hilda": 0,
+          "luxury_ball": 114,
+          "nest_ball": 326,
+          "night_stretcher": 24,
+          "poke_radar": 704,
+          "rescue_scarf": 19,
+          "scoop_net": 279,
+          "scoundrel_ring": 1438,
+          "skyliner_retreat": 88,
+          "special_charge": 49,
+          "stadium:Neutralization Zone": 308,
+          "stellar_guidance": 358,
+          "teammates": 27
+        },
+        "reasons": {
+          "win:foe_empty": 234,
+          "win:prizes": 154,
+          "win:turn_prizes": 2,
+          "win:foe_decked": 8,
+          "loss:turn_prizes": 1,
+          "loss:empty": 1
+        }
+      },
+      "a": {
+        "wins": 400,
+        "wr": 1.0,
+        "games": 400,
+        "events": {
+          "arven": 532,
+          "attack:M Gardevoir-EX:Despair Ray": 0,
+          "attack:M Latios-EX:Sonic Ace": 0,
+          "attack:M Manectric-EX:Turbo Bolt": 0,
+          "attack:M Sceptile-EX:Jagged Saber": 0,
+          "attack:M Steelix-EX:Canyon Axe": 0,
+          "attack:M Tyranitar-EX:Destroyer King": 0,
+          "attack:Volcanion-EX:Volcanic Heat": 0,
+          "boss_orders": 27,
+          "bounce_penny": 121,
+          "colorful_whip": 1686,
+          "colorful_whip_with_hilda": 0,
+          "colorful_whip_with_hilda_damage": 0,
+          "colress": 251,
+          "dual_ball_basic": 450,
+          "energy_from_hilda": 0,
+          "evo_from_hilda": 0,
+          "flip_the_script": 21,
+          "hilda": 0,
+          "luxury_ball": 101,
+          "nest_ball": 315,
+          "night_stretcher": 19,
+          "poke_radar": 665,
+          "rescue_scarf": 17,
+          "scoop_net": 273,
+          "scoundrel_ring": 1487,
+          "skyliner_retreat": 96,
+          "special_charge": 56,
+          "stadium:Neutralization Zone": 315,
+          "stellar_guidance": 371,
+          "teammates": 18
+        },
+        "reasons": {
+          "win:prizes": 151,
+          "win:foe_empty": 240,
+          "win:turn_hp": 1,
+          "win:foe_decked": 8
+        }
+      }
+    },
+    "m60": {
+      "a": {
+        "wins": 183,
+        "games": 400,
+        "wr": 0.4575,
+        "events": {
+          "colorful_whip": 1543,
+          "colorful_whip_with_hilda": 54,
+          "kecleon_brace_attach": 335,
+          "kecleon_brace_blocker_attach": 49,
+          "kecleon_brace_save": 193,
+          "kecleon_brace_whip": 153,
+          "kecleon_brace_whip_ko": 95,
+          "kecleon_brace_blocker_save": 48,
+          "kecleon_brace_blocker_whip": 26,
+          "kecleon_brace_blocker_whip_ko": 7,
+          "brace_from_arven": 171,
+          "brace_from_teammates": 97
+        },
+        "reasons": {
+          "win:prizes": 174,
+          "loss:prizes": 166,
+          "win:foe_empty": 9,
+          "loss:empty": 51
+        }
+      },
+      "b": {
+        "wins": 194,
+        "games": 400,
+        "wr": 0.485,
+        "events": {
+          "colorful_whip": 1548,
+          "colorful_whip_with_hilda": 41,
+          "kecleon_brace_attach": 329,
+          "kecleon_brace_blocker_attach": 31,
+          "kecleon_brace_save": 199,
+          "kecleon_brace_whip": 163,
+          "kecleon_brace_whip_ko": 100,
+          "kecleon_brace_blocker_save": 31,
+          "kecleon_brace_blocker_whip": 18,
+          "kecleon_brace_blocker_whip_ko": 10,
+          "brace_from_arven": 152,
+          "brace_from_teammates": 91
+        },
+        "reasons": {
+          "win:prizes": 184,
+          "loss:prizes": 149,
+          "loss:empty": 57,
+          "win:foe_empty": 9,
+          "win:turn_hp": 1
+        }
+      }
+    },
+    "kecleon": {
+      "a": {
+        "wins": 269,
+        "games": 400,
+        "wr": 0.6725,
+        "events": {
+          "colorful_whip": 1771,
+          "colorful_whip_with_hilda": 45,
+          "kecleon_brace_attach": 332,
+          "kecleon_brace_blocker_attach": 41,
+          "kecleon_brace_save": 219,
+          "kecleon_brace_whip": 178,
+          "kecleon_brace_whip_ko": 170,
+          "kecleon_brace_blocker_save": 36,
+          "kecleon_brace_blocker_whip": 20,
+          "kecleon_brace_blocker_whip_ko": 20,
+          "brace_from_arven": 174,
+          "brace_from_teammates": 71
+        },
+        "reasons": {
+          "loss:empty": 33,
+          "win:prizes": 213,
+          "loss:prizes": 98,
+          "win:foe_empty": 56
+        }
+      },
+      "b": {
+        "wins": 266,
+        "games": 400,
+        "wr": 0.665,
+        "events": {
+          "colorful_whip": 1804,
+          "colorful_whip_with_hilda": 42,
+          "kecleon_brace_attach": 351,
+          "kecleon_brace_blocker_attach": 38,
+          "kecleon_brace_save": 225,
+          "kecleon_brace_whip": 189,
+          "kecleon_brace_whip_ko": 175,
+          "kecleon_brace_blocker_save": 34,
+          "kecleon_brace_blocker_whip": 18,
+          "kecleon_brace_blocker_whip_ko": 13,
+          "brace_from_arven": 172,
+          "brace_from_teammates": 82
+        },
+        "reasons": {
+          "win:foe_empty": 50,
+          "loss:prizes": 100,
+          "win:prizes": 216,
+          "loss:empty": 34
+        }
+      }
+    },
+    "doll": {
+      "a": {
+        "wins": 212,
+        "games": 400,
+        "wr": 0.53,
+        "events": {
+          "colorful_whip": 4048,
+          "colorful_whip_with_hilda": 43,
+          "kecleon_brace_attach": 263,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 200,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "win:turn_prizes": 45,
+          "loss:decked": 188,
+          "win:foe_empty": 103,
+          "win:prizes": 64
+        }
+      },
+      "b": {
+        "wins": 213,
+        "games": 400,
+        "wr": 0.5325,
+        "events": {
+          "colorful_whip": 4215,
+          "colorful_whip_with_hilda": 43,
+          "kecleon_brace_attach": 270,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 212,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "win:turn_prizes": 46,
+          "win:prizes": 69,
+          "loss:decked": 187,
+          "win:foe_empty": 98
+        }
+      }
+    },
+    "mill": {
+      "a": {
+        "wins": 308,
+        "games": 400,
+        "wr": 0.77,
+        "events": {
+          "colorful_whip": 2406,
+          "colorful_whip_with_hilda": 38,
+          "kecleon_brace_attach": 290,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 209,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "loss:decked": 92,
+          "win:foe_empty": 97,
+          "win:prizes": 210,
+          "win:turn_prizes": 1
+        }
+      },
+      "b": {
+        "wins": 302,
+        "games": 400,
+        "wr": 0.755,
+        "events": {
+          "colorful_whip": 2368,
+          "colorful_whip_with_hilda": 60,
+          "kecleon_brace_attach": 303,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 195,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "win:prizes": 206,
+          "loss:decked": 98,
+          "win:foe_empty": 93,
+          "win:turn_prizes": 2,
+          "win:foe_decked": 1
+        }
+      }
+    },
+    "two-forest": {
+      "a": {
+        "wins": 330,
+        "games": 400,
+        "wr": 0.825,
+        "events": {
+          "colorful_whip": 2187,
+          "colorful_whip_with_hilda": 37,
+          "kecleon_brace_attach": 287,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 190,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "loss:decked": 70,
+          "win:prizes": 260,
+          "win:foe_empty": 70
+        }
+      },
+      "b": {
+        "wins": 308,
+        "games": 400,
+        "wr": 0.77,
+        "events": {
+          "colorful_whip": 2133,
+          "colorful_whip_with_hilda": 43,
+          "kecleon_brace_attach": 304,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 186,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "win:foe_empty": 76,
+          "win:prizes": 232,
+          "loss:decked": 92
+        }
+      }
+    },
+    "celebi": {
+      "a": {
+        "wins": 325,
+        "games": 400,
+        "wr": 0.8125,
+        "events": {
+          "colorful_whip": 2112,
+          "colorful_whip_with_hilda": 47,
+          "kecleon_brace_attach": 286,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 187,
+          "brace_from_teammates": 1
+        },
+        "reasons": {
+          "win:prizes": 248,
+          "win:foe_empty": 77,
+          "loss:decked": 75
+        }
+      },
+      "b": {
+        "wins": 327,
+        "games": 400,
+        "wr": 0.8175,
+        "events": {
+          "colorful_whip": 2124,
+          "colorful_whip_with_hilda": 41,
+          "kecleon_brace_attach": 310,
+          "kecleon_brace_blocker_attach": 0,
+          "kecleon_brace_save": 0,
+          "kecleon_brace_whip": 0,
+          "kecleon_brace_whip_ko": 0,
+          "kecleon_brace_blocker_save": 0,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 213,
+          "brace_from_teammates": 0
+        },
+        "reasons": {
+          "win:foe_empty": 77,
+          "win:prizes": 250,
+          "loss:decked": 73
+        }
+      }
+    },
+    "c60": {
+      "a": {
+        "wins": 357,
+        "games": 400,
+        "wr": 0.8925,
+        "events": {
+          "colorful_whip": 1906,
+          "colorful_whip_with_hilda": 57,
+          "kecleon_brace_attach": 360,
+          "kecleon_brace_blocker_attach": 22,
+          "kecleon_brace_save": 261,
+          "kecleon_brace_whip": 213,
+          "kecleon_brace_whip_ko": 153,
+          "kecleon_brace_blocker_save": 19,
+          "kecleon_brace_blocker_whip": 8,
+          "kecleon_brace_blocker_whip_ko": 6,
+          "brace_from_arven": 221,
+          "brace_from_teammates": 50
+        },
+        "reasons": {
+          "loss:empty": 21,
+          "win:foe_empty": 44,
+          "win:prizes": 313,
+          "loss:prizes": 22
+        }
+      },
+      "b": {
+        "wins": 361,
+        "games": 400,
+        "wr": 0.9025,
+        "events": {
+          "colorful_whip": 1925,
+          "colorful_whip_with_hilda": 50,
+          "kecleon_brace_attach": 362,
+          "kecleon_brace_blocker_attach": 21,
+          "kecleon_brace_save": 280,
+          "kecleon_brace_whip": 227,
+          "kecleon_brace_whip_ko": 167,
+          "kecleon_brace_blocker_save": 18,
+          "kecleon_brace_blocker_whip": 7,
+          "kecleon_brace_blocker_whip_ko": 6,
+          "brace_from_arven": 208,
+          "brace_from_teammates": 61
+        },
+        "reasons": {
+          "win:prizes": 320,
+          "win:foe_empty": 41,
+          "loss:empty": 20,
+          "loss:prizes": 19
+        }
+      }
+    },
+    "starmie": {
+      "a": {
+        "wins": 343,
+        "games": 400,
+        "wr": 0.8575,
+        "events": {
+          "colorful_whip": 1684,
+          "colorful_whip_with_hilda": 44,
+          "kecleon_brace_attach": 325,
+          "kecleon_brace_blocker_attach": 5,
+          "kecleon_brace_save": 128,
+          "kecleon_brace_whip": 103,
+          "kecleon_brace_whip_ko": 38,
+          "kecleon_brace_blocker_save": 2,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 198,
+          "brace_from_teammates": 27
+        },
+        "reasons": {
+          "loss:prizes": 27,
+          "win:prizes": 268,
+          "win:foe_empty": 75,
+          "loss:empty": 30
+        }
+      },
+      "b": {
+        "wins": 344,
+        "games": 400,
+        "wr": 0.86,
+        "events": {
+          "colorful_whip": 1727,
+          "colorful_whip_with_hilda": 50,
+          "kecleon_brace_attach": 316,
+          "kecleon_brace_blocker_attach": 2,
+          "kecleon_brace_save": 126,
+          "kecleon_brace_whip": 105,
+          "kecleon_brace_whip_ko": 45,
+          "kecleon_brace_blocker_save": 2,
+          "kecleon_brace_blocker_whip": 1,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 188,
+          "brace_from_teammates": 29
+        },
+        "reasons": {
+          "loss:prizes": 28,
+          "win:prizes": 274,
+          "loss:empty": 28,
+          "win:foe_empty": 70
+        }
+      }
+    },
+    "t-meta": {
+      "a": {
+        "wins": 334,
+        "games": 400,
+        "wr": 0.835,
+        "events": {
+          "colorful_whip": 1983,
+          "colorful_whip_with_hilda": 69,
+          "kecleon_brace_attach": 227,
+          "kecleon_brace_blocker_attach": 8,
+          "kecleon_brace_save": 30,
+          "kecleon_brace_whip": 26,
+          "kecleon_brace_whip_ko": 12,
+          "kecleon_brace_blocker_save": 4,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 164,
+          "brace_from_teammates": 17
+        },
+        "reasons": {
+          "win:foe_decked": 28,
+          "win:foe_empty": 91,
+          "loss:prizes": 54,
+          "win:prizes": 215,
+          "loss:empty": 11,
+          "loss:turn_hp": 1
+        }
+      },
+      "b": {
+        "wins": 341,
+        "games": 400,
+        "wr": 0.8525,
+        "events": {
+          "colorful_whip": 2050,
+          "colorful_whip_with_hilda": 74,
+          "kecleon_brace_attach": 220,
+          "kecleon_brace_blocker_attach": 7,
+          "kecleon_brace_save": 31,
+          "kecleon_brace_whip": 28,
+          "kecleon_brace_whip_ko": 13,
+          "kecleon_brace_blocker_save": 2,
+          "kecleon_brace_blocker_whip": 1,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 155,
+          "brace_from_teammates": 17
+        },
+        "reasons": {
+          "win:prizes": 225,
+          "win:foe_empty": 97,
+          "loss:prizes": 47,
+          "loss:empty": 12,
+          "win:foe_decked": 19
+        }
+      }
+    },
+    "l60": {
+      "a": {
+        "wins": 351,
+        "games": 400,
+        "wr": 0.8775,
+        "events": {
+          "colorful_whip": 2185,
+          "colorful_whip_with_hilda": 62,
+          "kecleon_brace_attach": 345,
+          "kecleon_brace_blocker_attach": 21,
+          "kecleon_brace_save": 217,
+          "kecleon_brace_whip": 196,
+          "kecleon_brace_whip_ko": 80,
+          "kecleon_brace_blocker_save": 17,
+          "kecleon_brace_blocker_whip": 11,
+          "kecleon_brace_blocker_whip_ko": 2,
+          "brace_from_arven": 207,
+          "brace_from_teammates": 57
+        },
+        "reasons": {
+          "win:foe_decked": 34,
+          "win:foe_empty": 65,
+          "loss:prizes": 29,
+          "win:prizes": 252,
+          "loss:empty": 20
+        }
+      },
+      "b": {
+        "wins": 351,
+        "games": 400,
+        "wr": 0.8775,
+        "events": {
+          "colorful_whip": 2115,
+          "colorful_whip_with_hilda": 67,
+          "kecleon_brace_attach": 334,
+          "kecleon_brace_blocker_attach": 21,
+          "kecleon_brace_save": 199,
+          "kecleon_brace_whip": 171,
+          "kecleon_brace_whip_ko": 56,
+          "kecleon_brace_blocker_save": 17,
+          "kecleon_brace_blocker_whip": 6,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 191,
+          "brace_from_teammates": 55
+        },
+        "reasons": {
+          "win:foe_empty": 83,
+          "win:prizes": 242,
+          "win:foe_decked": 26,
+          "loss:prizes": 34,
+          "loss:empty": 15
+        }
+      }
+    },
+    "thorns": {
+      "a": {
+        "wins": 366,
+        "games": 400,
+        "wr": 0.915,
+        "events": {
+          "colorful_whip": 1671,
+          "colorful_whip_with_hilda": 36,
+          "kecleon_brace_attach": 312,
+          "kecleon_brace_blocker_attach": 2,
+          "kecleon_brace_save": 106,
+          "kecleon_brace_whip": 70,
+          "kecleon_brace_whip_ko": 38,
+          "kecleon_brace_blocker_save": 2,
+          "kecleon_brace_blocker_whip": 0,
+          "kecleon_brace_blocker_whip_ko": 0,
+          "brace_from_arven": 200,
+          "brace_from_teammates": 13
+        },
+        "reasons": {
+          "win:prizes": 219,
+          "loss:prizes": 25,
+          "win:foe_empty": 134,
+          "win:foe_decked": 8,
+          "win:foe_no_basic": 5,
+          "loss:empty": 8,
+          "loss:turn_prizes": 1
+        }
+      },
+      "b": {
+        "wins": 366,
+        "games": 400,
+        "wr": 0.915,
+        "events": {
+          "colorful_whip": 1820,
+          "colorful_whip_with_hilda": 49,
+          "kecleon_brace_attach": 326,
+          "kecleon_brace_blocker_attach": 3,
+          "kecleon_brace_save": 118,
+          "kecleon_brace_whip": 96,
+          "kecleon_brace_whip_ko": 65,
+          "kecleon_brace_blocker_save": 3,
+          "kecleon_brace_blocker_whip": 1,
+          "kecleon_brace_blocker_whip_ko": 1,
+          "brace_from_arven": 213,
+          "brace_from_teammates": 23
+        },
+        "reasons": {
+          "win:foe_empty": 116,
+          "win:prizes": 242,
+          "loss:prizes": 29,
+          "win:foe_no_basic": 4,
+          "win:foe_decked": 4,
+          "loss:empty": 5
+        }
+      }
+    }
+  },
+  "set_m_control_replay": {
+    "a": {
+      "wins": 174,
+      "games": 400,
+      "wr": 0.435,
+      "events": {
+        "colorful_whip": 1602,
+        "colorful_whip_with_hilda": 52,
+        "kecleon_brace_attach": 0,
+        "kecleon_brace_blocker_attach": 0,
+        "kecleon_brace_save": 0,
+        "kecleon_brace_whip": 0,
+        "kecleon_brace_whip_ko": 0,
+        "kecleon_brace_blocker_save": 0,
+        "kecleon_brace_blocker_whip": 0,
+        "kecleon_brace_blocker_whip_ko": 0,
+        "brace_from_arven": 0,
+        "brace_from_teammates": 0
+      },
+      "reasons": {
+        "win:prizes": 171,
+        "loss:prizes": 168,
+        "loss:empty": 58,
+        "win:foe_empty": 3
+      }
+    },
+    "b": {
+      "wins": 193,
+      "games": 400,
+      "wr": 0.4825,
+      "events": {
+        "colorful_whip": 1550,
+        "colorful_whip_with_hilda": 44,
+        "kecleon_brace_attach": 0,
+        "kecleon_brace_blocker_attach": 0,
+        "kecleon_brace_save": 0,
+        "kecleon_brace_whip": 0,
+        "kecleon_brace_whip_ko": 0,
+        "kecleon_brace_blocker_save": 0,
+        "kecleon_brace_blocker_whip": 0,
+        "kecleon_brace_blocker_whip_ko": 0,
+        "brace_from_arven": 0,
+        "brace_from_teammates": 0
+      },
+      "reasons": {
+        "win:prizes": 182,
+        "loss:prizes": 151,
+        "win:foe_empty": 11,
+        "loss:empty": 56
+      }
+    }
+  },
+  "weighted": {
+    "zone": 0.667990155006284,
+    "brace": 0.6943553623795559
+  },
+  "se": {
+    "zone": 0.005722671769609608,
+    "brace": 0.005649417202252323
+  },
+  "gap": {
+    "delta": 0.02636520737327186,
+    "se": 0.008033314207726537,
+    "ratio": 3.2819838352536355,
+    "moves": {
+      "m60": {
+        "delta": 0.012500000000000011,
+        "part": 0.0023879346459991643
+      },
+      "kecleon": {
+        "delta": 0.14374999999999993,
+        "part": 0.024088814411395043
+      },
+      "doll": {
+        "delta": 0.011249999999999982,
+        "part": 0.0018569333891914508
+      },
+      "mill": {
+        "delta": -0.006250000000000089,
+        "part": -0.0005367616254713105
+      },
+      "two-forest": {
+        "delta": -0.020000000000000018,
+        "part": -0.0013824884792626741
+      },
+      "celebi": {
+        "delta": -0.012500000000000067,
+        "part": -0.0006807708420611681
+      },
+      "c60": {
+        "delta": 0.0675,
+        "part": 0.003025764558022623
+      },
+      "starmie": {
+        "delta": -0.040000000000000036,
+        "part": -0.0016422287390029347
+      },
+      "t-meta": {
+        "delta": -0.016249999999999987,
+        "part": -0.000646732299958106
+      },
+      "l60": {
+        "delta": 0.0024999999999999467,
+        "part": 9.635525764557817e-05
+      },
+      "thorns": {
+        "delta": -0.006249999999999978,
+        "part": -0.0002016129032258056
+      }
+    }
+  },
+  "elapsed_seconds": 229.9020140422508,
+  "current_mirror_check": {
+    "opponent": [
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Hoopa-EX",
+      "Hoopa-EX",
+      "Fezandipiti ex",
+      "Fezandipiti ex",
+      "Jirachi-EX",
+      "Latias ex",
+      "Volcanion-EX",
+      "M Gardevoir-EX",
+      "M Steelix-EX",
+      "M Sceptile-EX",
+      "M Manectric-EX",
+      "M Tyranitar-EX",
+      "M Latios-EX",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Penny",
+      "Hilda",
+      "Boss's Orders",
+      "Poké Radar",
+      "Poké Radar",
+      "Poké Radar",
+      "Nest Ball",
+      "Nest Ball",
+      "Rescue Scarf",
+      "Rescue Scarf",
+      "Colress's Tenacity",
+      "Scoop Up Net",
+      "Night Stretcher",
+      "Special Charge",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Luxury Ball",
+      "Neutralization Zone",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy"
+    ],
+    "control_names": [
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Hoopa-EX",
+      "Hoopa-EX",
+      "Fezandipiti ex",
+      "Fezandipiti ex",
+      "Jirachi-EX",
+      "Latias ex",
+      "Volcanion-EX",
+      "M Gardevoir-EX",
+      "M Steelix-EX",
+      "M Sceptile-EX",
+      "M Manectric-EX",
+      "M Tyranitar-EX",
+      "M Latios-EX",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Penny",
+      "Hilda",
+      "Boss's Orders",
+      "Poké Radar",
+      "Poké Radar",
+      "Poké Radar",
+      "Nest Ball",
+      "Nest Ball",
+      "Rescue Scarf",
+      "Rescue Scarf",
+      "Colress's Tenacity",
+      "Scoop Up Net",
+      "Night Stretcher",
+      "Special Charge",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Luxury Ball",
+      "Neutralization Zone",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy"
+    ],
+    "candidate_names": [
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Kecleon",
+      "Hoopa-EX",
+      "Hoopa-EX",
+      "Fezandipiti ex",
+      "Fezandipiti ex",
+      "Jirachi-EX",
+      "Latias ex",
+      "Volcanion-EX",
+      "M Gardevoir-EX",
+      "M Steelix-EX",
+      "M Sceptile-EX",
+      "M Manectric-EX",
+      "M Tyranitar-EX",
+      "M Latios-EX",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Double Colorless Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Prism Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Psychic Energy",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Arven",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Teammates",
+      "Penny",
+      "Hilda",
+      "Boss's Orders",
+      "Poké Radar",
+      "Poké Radar",
+      "Poké Radar",
+      "Nest Ball",
+      "Nest Ball",
+      "Rescue Scarf",
+      "Rescue Scarf",
+      "Colress's Tenacity",
+      "Scoop Up Net",
+      "Night Stretcher",
+      "Special Charge",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Dual Ball",
+      "Luxury Ball",
+      "Survival Brace",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy",
+      "Twin Energy"
+    ],
+    "seed": 20261231,
+    "cells": {
+      "zone": {
+        "b": {
+          "wins": 192,
+          "games": 400,
+          "wr": 0.48,
+          "events": {
+            "colorful_whip": 1521,
+            "colorful_whip_with_hilda": 48,
+            "kecleon_brace_attach": 0,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 0,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:foe_empty": 41,
+            "loss:prizes": 150,
+            "win:prizes": 151,
+            "loss:empty": 58
+          }
+        },
+        "a": {
+          "wins": 208,
+          "games": 400,
+          "wr": 0.52,
+          "events": {
+            "colorful_whip": 1563,
+            "colorful_whip_with_hilda": 42,
+            "kecleon_brace_attach": 0,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 0,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "loss:empty": 41,
+            "win:prizes": 150,
+            "loss:prizes": 151,
+            "win:foe_empty": 58
+          }
+        }
+      },
+      "brace": {
+        "b": {
+          "wins": 262,
+          "games": 400,
+          "wr": 0.655,
+          "events": {
+            "colorful_whip": 1759,
+            "colorful_whip_with_hilda": 48,
+            "kecleon_brace_attach": 341,
+            "kecleon_brace_blocker_attach": 44,
+            "kecleon_brace_save": 222,
+            "kecleon_brace_whip": 188,
+            "kecleon_brace_whip_ko": 182,
+            "kecleon_brace_blocker_save": 43,
+            "kecleon_brace_blocker_whip": 17,
+            "kecleon_brace_blocker_whip_ko": 14,
+            "brace_from_arven": 174,
+            "brace_from_teammates": 71
+          },
+          "reasons": {
+            "win:foe_empty": 53,
+            "loss:empty": 42,
+            "loss:prizes": 96,
+            "win:prizes": 209
+          }
+        },
+        "a": {
+          "wins": 260,
+          "games": 400,
+          "wr": 0.65,
+          "events": {
+            "colorful_whip": 1747,
+            "colorful_whip_with_hilda": 40,
+            "kecleon_brace_attach": 337,
+            "kecleon_brace_blocker_attach": 37,
+            "kecleon_brace_save": 212,
+            "kecleon_brace_whip": 183,
+            "kecleon_brace_whip_ko": 174,
+            "kecleon_brace_blocker_save": 33,
+            "kecleon_brace_blocker_whip": 21,
+            "kecleon_brace_blocker_whip_ko": 17,
+            "brace_from_arven": 172,
+            "brace_from_teammates": 71
+          },
+          "reasons": {
+            "loss:empty": 38,
+            "win:foe_empty": 62,
+            "win:prizes": 198,
+            "loss:prizes": 102
+          }
+        }
+      }
+    },
+    "games_per_seat": 400,
+    "control_rate": 0.5,
+    "candidate_rate": 0.6525,
+    "gap": {
+      "delta": 0.15249999999999997,
+      "se": 0.024401267897385986,
+      "ratio": 6.249675248077446,
+      "moves": {
+        "kecleon": {
+          "delta": 0.15249999999999997,
+          "part": 0.15249999999999997
+        }
+      }
+    }
+  },
+  "set_m_recoil_recheck": {
+    "seed": 20261231,
+    "games": 400,
+    "games_per_seat": 200,
+    "cells": {
+      "a": {
+        "wins": 96,
+        "games": 200,
+        "wr": 0.48,
+        "events": {
+          "colorful_whip": 754,
+          "colorful_whip_with_hilda": 27,
+          "kecleon_brace_attach": 165,
+          "kecleon_brace_blocker_attach": 30,
+          "kecleon_brace_save": 106,
+          "kecleon_brace_whip": 84,
+          "kecleon_brace_whip_ko": 63,
+          "kecleon_brace_blocker_save": 30,
+          "kecleon_brace_blocker_whip": 20,
+          "kecleon_brace_blocker_whip_ko": 10,
+          "brace_from_arven": 77,
+          "brace_from_teammates": 44
+        },
+        "reasons": {
+          "win:prizes": 89,
+          "loss:prizes": 79,
+          "win:foe_empty": 7,
+          "loss:empty": 25
+        }
+      },
+      "b": {
+        "wins": 92,
+        "games": 200,
+        "wr": 0.46,
+        "events": {
+          "colorful_whip": 759,
+          "colorful_whip_with_hilda": 27,
+          "kecleon_brace_attach": 155,
+          "kecleon_brace_blocker_attach": 25,
+          "kecleon_brace_save": 99,
+          "kecleon_brace_whip": 82,
+          "kecleon_brace_whip_ko": 57,
+          "kecleon_brace_blocker_save": 25,
+          "kecleon_brace_blocker_whip": 17,
+          "kecleon_brace_blocker_whip_ko": 7,
+          "brace_from_arven": 71,
+          "brace_from_teammates": 41
+        },
+        "reasons": {
+          "win:prizes": 88,
+          "loss:empty": 31,
+          "loss:prizes": 77,
+          "win:foe_empty": 4
+        }
+      }
+    },
+    "weighted": 0.694116568914956,
+    "weighted_se": 0.006578409640348224,
+    "forward": {
+      "delta": 0.026126413908671937,
+      "se": 0.008711698791348506,
+      "ratio": 2.9990033556506566,
+      "moves": {
+        "m60": {
+          "delta": 0.011249999999999982,
+          "part": 0.0021491411813992427
+        },
+        "kecleon": {
+          "delta": 0.14374999999999993,
+          "part": 0.024088814411395043
+        },
+        "doll": {
+          "delta": 0.011249999999999982,
+          "part": 0.0018569333891914508
+        },
+        "mill": {
+          "delta": -0.006250000000000089,
+          "part": -0.0005367616254713105
+        },
+        "two-forest": {
+          "delta": -0.020000000000000018,
+          "part": -0.0013824884792626741
+        },
+        "celebi": {
+          "delta": -0.012500000000000067,
+          "part": -0.0006807708420611681
+        },
+        "c60": {
+          "delta": 0.0675,
+          "part": 0.003025764558022623
+        },
+        "starmie": {
+          "delta": -0.040000000000000036,
+          "part": -0.0016422287390029347
+        },
+        "t-meta": {
+          "delta": -0.016249999999999987,
+          "part": -0.000646732299958106
+        },
+        "l60": {
+          "delta": 0.0024999999999999467,
+          "part": 9.635525764557817e-05
+        },
+        "thorns": {
+          "delta": -0.006249999999999978,
+          "part": -0.0002016129032258056
+        }
+      }
+    },
+    "reverse": {
+      "active": [
+        "m60",
+        "doll",
+        "kecleon",
+        "mill",
+        "two-forest",
+        "celebi",
+        "t-meta",
+        "starmie",
+        "l60",
+        "c60",
+        "thorns"
+      ],
+      "parked": [
+        "d60",
+        "t60",
+        "g",
+        "t-unl",
+        "s60",
+        "h",
+        "g30"
+      ],
+      "weights": {
+        "d60": 0.022091974752028863,
+        "t60": 0.019837691614066743,
+        "g": 0.014878268710550048,
+        "t-unl": 0.009918845807033352,
+        "s60": 0.006311992786293944,
+        "h": 0.001803426510369704,
+        "g30": 0.000901713255184832,
+        "m60": 0.19116321009918846,
+        "kecleon": 0.1194770063119928,
+        "doll": 0.1690712353471596,
+        "mill": 0.08566275924256088,
+        "two-forest": 0.07303877366997295,
+        "celebi": 0.066726780883679,
+        "c60": 0.03697024346257891,
+        "starmie": 0.05094679891794409,
+        "t-meta": 0.0563570784490532,
+        "l60": 0.044183949504057726,
+        "thorns": 0.03065825067628493
+      },
+      "missing": [],
+      "finished": true,
+      "paradox": false,
+      "candidate_rate": 0.7011124887285843,
+      "candidate_se": 0.0063775678925977256,
+      "undo_rate": 0.6832546212804329,
+      "undo_se": 0.005434485962171944,
+      "gap": {
+        "delta": -0.01785786744815146,
+        "se": 0.008369920917769962,
+        "ratio": -2.1335766040797215,
+        "moves": {
+          "m60": {
+            "delta": -0.011249999999999982,
+            "part": -0.0021505861136158666
+          },
+          "doll": {
+            "delta": -0.011249999999999982,
+            "part": -0.0019020513976555425
+          },
+          "kecleon": {
+            "delta": -0.14374999999999993,
+            "part": -0.017174819657348957
+          },
+          "mill": {
+            "delta": 0.006250000000000089,
+            "part": 0.0005353922452660131
+          },
+          "two-forest": {
+            "delta": 0.020000000000000018,
+            "part": 0.0014607754733994604
+          },
+          "celebi": {
+            "delta": 0.012500000000000067,
+            "part": 0.000834084761045992
+          },
+          "t-meta": {
+            "delta": 0.016249999999999987,
+            "part": 0.0009158025247971138
+          },
+          "starmie": {
+            "delta": 0.040000000000000036,
+            "part": 0.0020378719567177655
+          },
+          "l60": {
+            "delta": -0.0024999999999999467,
+            "part": -0.00011045987376014197
+          },
+          "c60": {
+            "delta": -0.0675,
+            "part": -0.002495491433724077
+          },
+          "thorns": {
+            "delta": 0.006249999999999978,
+            "part": 0.00019161406672678013
+          }
+        }
+      },
+      "net": 0.0439842813568234
+    },
+    "matchup_gap": {
+      "delta": 0.011249999999999982,
+      "se": 0.03053142592068048,
+      "ratio": 0.36847280009872674,
+      "moves": {
+        "m60": {
+          "delta": 0.011249999999999982,
+          "part": 0.011249999999999982
+        }
+      }
+    }
+  },
+  "field_400_recheck": {
+    "identity": "8e95df6b2af4617466e14f3a81d6827b24aab3dc80f809aff6c9d28c389de9ff",
+    "seed": 20261231,
+    "games_per_matchup": 400,
+    "games_per_seat": 200,
+    "cells": {
+      "kecleon": {
+        "a": {
+          "wins": 135,
+          "games": 200,
+          "wr": 0.675,
+          "events": {
+            "colorful_whip": 904,
+            "colorful_whip_with_hilda": 27,
+            "kecleon_brace_attach": 173,
+            "kecleon_brace_blocker_attach": 26,
+            "kecleon_brace_save": 113,
+            "kecleon_brace_whip": 93,
+            "kecleon_brace_whip_ko": 87,
+            "kecleon_brace_blocker_save": 23,
+            "kecleon_brace_blocker_whip": 10,
+            "kecleon_brace_blocker_whip_ko": 10,
+            "brace_from_arven": 89,
+            "brace_from_teammates": 40
+          },
+          "reasons": {
+            "loss:empty": 13,
+            "win:prizes": 106,
+            "loss:prizes": 52,
+            "win:foe_empty": 29
+          }
+        },
+        "b": {
+          "wins": 127,
+          "games": 200,
+          "wr": 0.635,
+          "events": {
+            "colorful_whip": 852,
+            "colorful_whip_with_hilda": 27,
+            "kecleon_brace_attach": 171,
+            "kecleon_brace_blocker_attach": 22,
+            "kecleon_brace_save": 104,
+            "kecleon_brace_whip": 85,
+            "kecleon_brace_whip_ko": 77,
+            "kecleon_brace_blocker_save": 20,
+            "kecleon_brace_blocker_whip": 9,
+            "kecleon_brace_blocker_whip_ko": 5,
+            "brace_from_arven": 85,
+            "brace_from_teammates": 43
+          },
+          "reasons": {
+            "win:foe_empty": 26,
+            "loss:prizes": 54,
+            "win:prizes": 101,
+            "loss:empty": 19
+          }
+        }
+      },
+      "doll": {
+        "a": {
+          "wins": 99,
+          "games": 200,
+          "wr": 0.495,
+          "events": {
+            "colorful_whip": 2066,
+            "colorful_whip_with_hilda": 21,
+            "kecleon_brace_attach": 134,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 94,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:turn_prizes": 20,
+            "loss:decked": 101,
+            "win:foe_empty": 52,
+            "win:prizes": 27
+          }
+        },
+        "b": {
+          "wins": 99,
+          "games": 200,
+          "wr": 0.495,
+          "events": {
+            "colorful_whip": 2182,
+            "colorful_whip_with_hilda": 21,
+            "kecleon_brace_attach": 141,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 107,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:turn_prizes": 19,
+            "win:prizes": 40,
+            "loss:decked": 101,
+            "win:foe_empty": 40
+          }
+        }
+      },
+      "mill": {
+        "a": {
+          "wins": 154,
+          "games": 200,
+          "wr": 0.77,
+          "events": {
+            "colorful_whip": 1191,
+            "colorful_whip_with_hilda": 20,
+            "kecleon_brace_attach": 145,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 96,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "loss:decked": 46,
+            "win:foe_empty": 48,
+            "win:prizes": 106
+          }
+        },
+        "b": {
+          "wins": 154,
+          "games": 200,
+          "wr": 0.77,
+          "events": {
+            "colorful_whip": 1234,
+            "colorful_whip_with_hilda": 33,
+            "kecleon_brace_attach": 152,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 94,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:prizes": 111,
+            "loss:decked": 46,
+            "win:foe_empty": 41,
+            "win:turn_prizes": 1,
+            "win:foe_decked": 1
+          }
+        }
+      },
+      "two-forest": {
+        "a": {
+          "wins": 161,
+          "games": 200,
+          "wr": 0.805,
+          "events": {
+            "colorful_whip": 1101,
+            "colorful_whip_with_hilda": 16,
+            "kecleon_brace_attach": 134,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 93,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "loss:decked": 39,
+            "win:prizes": 129,
+            "win:foe_empty": 32
+          }
+        },
+        "b": {
+          "wins": 153,
+          "games": 200,
+          "wr": 0.765,
+          "events": {
+            "colorful_whip": 1065,
+            "colorful_whip_with_hilda": 25,
+            "kecleon_brace_attach": 145,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 94,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:foe_empty": 38,
+            "win:prizes": 115,
+            "loss:decked": 47
+          }
+        }
+      },
+      "celebi": {
+        "a": {
+          "wins": 162,
+          "games": 200,
+          "wr": 0.81,
+          "events": {
+            "colorful_whip": 1071,
+            "colorful_whip_with_hilda": 28,
+            "kecleon_brace_attach": 140,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 97,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:prizes": 123,
+            "win:foe_empty": 39,
+            "loss:decked": 38
+          }
+        },
+        "b": {
+          "wins": 161,
+          "games": 200,
+          "wr": 0.805,
+          "events": {
+            "colorful_whip": 1064,
+            "colorful_whip_with_hilda": 20,
+            "kecleon_brace_attach": 154,
+            "kecleon_brace_blocker_attach": 0,
+            "kecleon_brace_save": 0,
+            "kecleon_brace_whip": 0,
+            "kecleon_brace_whip_ko": 0,
+            "kecleon_brace_blocker_save": 0,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 107,
+            "brace_from_teammates": 0
+          },
+          "reasons": {
+            "win:foe_empty": 37,
+            "win:prizes": 124,
+            "loss:decked": 39
+          }
+        }
+      },
+      "c60": {
+        "a": {
+          "wins": 178,
+          "games": 200,
+          "wr": 0.89,
+          "events": {
+            "colorful_whip": 930,
+            "colorful_whip_with_hilda": 33,
+            "kecleon_brace_attach": 179,
+            "kecleon_brace_blocker_attach": 9,
+            "kecleon_brace_save": 131,
+            "kecleon_brace_whip": 105,
+            "kecleon_brace_whip_ko": 79,
+            "kecleon_brace_blocker_save": 7,
+            "kecleon_brace_blocker_whip": 3,
+            "kecleon_brace_blocker_whip_ko": 3,
+            "brace_from_arven": 115,
+            "brace_from_teammates": 21
+          },
+          "reasons": {
+            "loss:empty": 10,
+            "win:foe_empty": 26,
+            "win:prizes": 152,
+            "loss:prizes": 12
+          }
+        },
+        "b": {
+          "wins": 184,
+          "games": 200,
+          "wr": 0.92,
+          "events": {
+            "colorful_whip": 970,
+            "colorful_whip_with_hilda": 24,
+            "kecleon_brace_attach": 181,
+            "kecleon_brace_blocker_attach": 12,
+            "kecleon_brace_save": 142,
+            "kecleon_brace_whip": 112,
+            "kecleon_brace_whip_ko": 86,
+            "kecleon_brace_blocker_save": 11,
+            "kecleon_brace_blocker_whip": 4,
+            "kecleon_brace_blocker_whip_ko": 3,
+            "brace_from_arven": 103,
+            "brace_from_teammates": 32
+          },
+          "reasons": {
+            "win:prizes": 164,
+            "win:foe_empty": 20,
+            "loss:empty": 9,
+            "loss:prizes": 7
+          }
+        }
+      },
+      "starmie": {
+        "a": {
+          "wins": 171,
+          "games": 200,
+          "wr": 0.855,
+          "events": {
+            "colorful_whip": 797,
+            "colorful_whip_with_hilda": 23,
+            "kecleon_brace_attach": 155,
+            "kecleon_brace_blocker_attach": 1,
+            "kecleon_brace_save": 56,
+            "kecleon_brace_whip": 43,
+            "kecleon_brace_whip_ko": 13,
+            "kecleon_brace_blocker_save": 1,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 95,
+            "brace_from_teammates": 11
+          },
+          "reasons": {
+            "loss:prizes": 14,
+            "win:prizes": 126,
+            "win:foe_empty": 45,
+            "loss:empty": 15
+          }
+        },
+        "b": {
+          "wins": 172,
+          "games": 200,
+          "wr": 0.86,
+          "events": {
+            "colorful_whip": 846,
+            "colorful_whip_with_hilda": 25,
+            "kecleon_brace_attach": 154,
+            "kecleon_brace_blocker_attach": 2,
+            "kecleon_brace_save": 66,
+            "kecleon_brace_whip": 54,
+            "kecleon_brace_whip_ko": 24,
+            "kecleon_brace_blocker_save": 2,
+            "kecleon_brace_blocker_whip": 1,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 95,
+            "brace_from_teammates": 14
+          },
+          "reasons": {
+            "loss:prizes": 15,
+            "win:prizes": 137,
+            "loss:empty": 13,
+            "win:foe_empty": 35
+          }
+        }
+      },
+      "t-meta": {
+        "a": {
+          "wins": 166,
+          "games": 200,
+          "wr": 0.83,
+          "events": {
+            "colorful_whip": 1011,
+            "colorful_whip_with_hilda": 40,
+            "kecleon_brace_attach": 116,
+            "kecleon_brace_blocker_attach": 3,
+            "kecleon_brace_save": 14,
+            "kecleon_brace_whip": 11,
+            "kecleon_brace_whip_ko": 6,
+            "kecleon_brace_blocker_save": 1,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 82,
+            "brace_from_teammates": 7
+          },
+          "reasons": {
+            "win:foe_decked": 14,
+            "win:foe_empty": 41,
+            "loss:prizes": 28,
+            "win:prizes": 111,
+            "loss:empty": 6
+          }
+        },
+        "b": {
+          "wins": 168,
+          "games": 200,
+          "wr": 0.84,
+          "events": {
+            "colorful_whip": 1025,
+            "colorful_whip_with_hilda": 35,
+            "kecleon_brace_attach": 113,
+            "kecleon_brace_blocker_attach": 2,
+            "kecleon_brace_save": 19,
+            "kecleon_brace_whip": 18,
+            "kecleon_brace_whip_ko": 8,
+            "kecleon_brace_blocker_save": 1,
+            "kecleon_brace_blocker_whip": 1,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 89,
+            "brace_from_teammates": 10
+          },
+          "reasons": {
+            "win:prizes": 110,
+            "win:foe_empty": 49,
+            "loss:prizes": 24,
+            "loss:empty": 8,
+            "win:foe_decked": 9
+          }
+        }
+      },
+      "l60": {
+        "a": {
+          "wins": 177,
+          "games": 200,
+          "wr": 0.885,
+          "events": {
+            "colorful_whip": 1131,
+            "colorful_whip_with_hilda": 31,
+            "kecleon_brace_attach": 173,
+            "kecleon_brace_blocker_attach": 10,
+            "kecleon_brace_save": 104,
+            "kecleon_brace_whip": 95,
+            "kecleon_brace_whip_ko": 40,
+            "kecleon_brace_blocker_save": 7,
+            "kecleon_brace_blocker_whip": 5,
+            "kecleon_brace_blocker_whip_ko": 1,
+            "brace_from_arven": 98,
+            "brace_from_teammates": 26
+          },
+          "reasons": {
+            "win:foe_decked": 15,
+            "win:foe_empty": 37,
+            "loss:prizes": 17,
+            "win:prizes": 125,
+            "loss:empty": 6
+          }
+        },
+        "b": {
+          "wins": 172,
+          "games": 200,
+          "wr": 0.86,
+          "events": {
+            "colorful_whip": 1086,
+            "colorful_whip_with_hilda": 34,
+            "kecleon_brace_attach": 165,
+            "kecleon_brace_blocker_attach": 15,
+            "kecleon_brace_save": 104,
+            "kecleon_brace_whip": 91,
+            "kecleon_brace_whip_ko": 29,
+            "kecleon_brace_blocker_save": 13,
+            "kecleon_brace_blocker_whip": 5,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 92,
+            "brace_from_teammates": 31
+          },
+          "reasons": {
+            "win:foe_empty": 38,
+            "win:prizes": 119,
+            "win:foe_decked": 15,
+            "loss:prizes": 21,
+            "loss:empty": 7
+          }
+        }
+      },
+      "thorns": {
+        "a": {
+          "wins": 180,
+          "games": 200,
+          "wr": 0.9,
+          "events": {
+            "colorful_whip": 822,
+            "colorful_whip_with_hilda": 20,
+            "kecleon_brace_attach": 156,
+            "kecleon_brace_blocker_attach": 2,
+            "kecleon_brace_save": 56,
+            "kecleon_brace_whip": 40,
+            "kecleon_brace_whip_ko": 24,
+            "kecleon_brace_blocker_save": 2,
+            "kecleon_brace_blocker_whip": 0,
+            "kecleon_brace_blocker_whip_ko": 0,
+            "brace_from_arven": 93,
+            "brace_from_teammates": 8
+          },
+          "reasons": {
+            "win:prizes": 106,
+            "loss:prizes": 16,
+            "win:foe_empty": 61,
+            "win:foe_decked": 8,
+            "win:foe_no_basic": 5,
+            "loss:empty": 4
+          }
+        },
+        "b": {
+          "wins": 189,
+          "games": 200,
+          "wr": 0.945,
+          "events": {
+            "colorful_whip": 903,
+            "colorful_whip_with_hilda": 24,
+            "kecleon_brace_attach": 163,
+            "kecleon_brace_blocker_attach": 3,
+            "kecleon_brace_save": 52,
+            "kecleon_brace_whip": 42,
+            "kecleon_brace_whip_ko": 26,
+            "kecleon_brace_blocker_save": 3,
+            "kecleon_brace_blocker_whip": 1,
+            "kecleon_brace_blocker_whip_ko": 1,
+            "brace_from_arven": 111,
+            "brace_from_teammates": 10
+          },
+          "reasons": {
+            "win:foe_empty": 55,
+            "win:prizes": 128,
+            "loss:prizes": 9,
+            "win:foe_no_basic": 4,
+            "win:foe_decked": 2,
+            "loss:empty": 2
+          }
+        }
+      },
+      "m60": {
+        "a": {
+          "wins": 96,
+          "games": 200,
+          "wr": 0.48,
+          "events": {
+            "colorful_whip": 754,
+            "colorful_whip_with_hilda": 27,
+            "kecleon_brace_attach": 165,
+            "kecleon_brace_blocker_attach": 30,
+            "kecleon_brace_save": 106,
+            "kecleon_brace_whip": 84,
+            "kecleon_brace_whip_ko": 63,
+            "kecleon_brace_blocker_save": 30,
+            "kecleon_brace_blocker_whip": 20,
+            "kecleon_brace_blocker_whip_ko": 10,
+            "brace_from_arven": 77,
+            "brace_from_teammates": 44
+          },
+          "reasons": {
+            "win:prizes": 89,
+            "loss:prizes": 79,
+            "win:foe_empty": 7,
+            "loss:empty": 25
+          }
+        },
+        "b": {
+          "wins": 92,
+          "games": 200,
+          "wr": 0.46,
+          "events": {
+            "colorful_whip": 759,
+            "colorful_whip_with_hilda": 27,
+            "kecleon_brace_attach": 155,
+            "kecleon_brace_blocker_attach": 25,
+            "kecleon_brace_save": 99,
+            "kecleon_brace_whip": 82,
+            "kecleon_brace_whip_ko": 57,
+            "kecleon_brace_blocker_save": 25,
+            "kecleon_brace_blocker_whip": 17,
+            "kecleon_brace_blocker_whip_ko": 7,
+            "brace_from_arven": 71,
+            "brace_from_teammates": 41
+          },
+          "reasons": {
+            "win:prizes": 88,
+            "loss:empty": 31,
+            "loss:prizes": 77,
+            "win:foe_empty": 4
+          }
+        }
+      }
+    },
+    "weighted": 0.6851864264767491,
+    "weighted_se": 0.008010205476403713,
+    "forward": {
+      "delta": 0.017196271470465013,
+      "se": 0.009837764695761156,
+      "ratio": 1.747985645344257,
+      "moves": {
+        "m60": {
+          "delta": 0.011249999999999982,
+          "part": 0.0021491411813992427
+        },
+        "kecleon": {
+          "delta": 0.13,
+          "part": 0.02178466694595727
+        },
+        "doll": {
+          "delta": -0.025000000000000022,
+          "part": -0.004126518642647679
+        },
+        "mill": {
+          "delta": 0.0012499999999999734,
+          "part": 0.00010735232509425827
+        },
+        "two-forest": {
+          "delta": -0.03249999999999997,
+          "part": -0.0022465437788018417
+        },
+        "celebi": {
+          "delta": -0.020000000000000018,
+          "part": -0.0010892333472978643
+        },
+        "c60": {
+          "delta": 0.07500000000000007,
+          "part": 0.0033619606200251395
+        },
+        "starmie": {
+          "delta": -0.04125000000000001,
+          "part": -0.0016935483870967754
+        },
+        "t-meta": {
+          "delta": -0.025000000000000022,
+          "part": -0.0009949727691663185
+        },
+        "l60": {
+          "delta": -0.0024999999999999467,
+          "part": -9.635525764557817e-05
+        },
+        "thorns": {
+          "delta": 0.0012499999999999734,
+          "part": 4.03225806451604e-05
+        }
+      }
+    },
+    "reverse": {
+      "active": [
+        "m60",
+        "doll",
+        "kecleon",
+        "mill",
+        "two-forest",
+        "celebi",
+        "t-meta",
+        "starmie",
+        "l60",
+        "c60",
+        "thorns"
+      ],
+      "parked": [
+        "d60",
+        "t60",
+        "g",
+        "t-unl",
+        "s60",
+        "h",
+        "g30"
+      ],
+      "weights": {
+        "d60": 0.021604938271604947,
+        "t60": 0.019400352733686083,
+        "g": 0.014550264550264553,
+        "t-unl": 0.009700176366843023,
+        "s60": 0.006172839506172825,
+        "h": 0.0017636684303350986,
+        "g30": 0.0008818342151675297,
+        "kecleon": 0.12169312169312169,
+        "doll": 0.1781305114638448,
+        "mill": 0.08112874779541446,
+        "two-forest": 0.07583774250440917,
+        "celebi": 0.06790123456790123,
+        "c60": 0.033509700176366834,
+        "starmie": 0.05026455026455025,
+        "t-meta": 0.05820105820105821,
+        "l60": 0.04497354497354496,
+        "thorns": 0.02733686067019401,
+        "m60": 0.1869488536155203
+      },
+      "missing": [],
+      "finished": true,
+      "paradox": false,
+      "candidate_rate": 0.6897630070546736,
+      "candidate_se": 0.007746602007569844,
+      "undo_rate": 0.6811078042328041,
+      "undo_se": 0.005485865967167073,
+      "gap": {
+        "delta": -0.008655202821869485,
+        "se": 0.009484710734532002,
+        "ratio": -0.9125426240314911,
+        "moves": {
+          "m60": {
+            "delta": -0.011249999999999982,
+            "part": -0.0021031746031746
+          },
+          "doll": {
+            "delta": 0.025000000000000022,
+            "part": 0.004453262786596124
+          },
+          "kecleon": {
+            "delta": -0.13,
+            "part": -0.01582010582010582
+          },
+          "mill": {
+            "delta": -0.0012499999999999734,
+            "part": -0.00010141093474426591
+          },
+          "two-forest": {
+            "delta": 0.03249999999999997,
+            "part": 0.0024647266313932957
+          },
+          "celebi": {
+            "delta": 0.020000000000000018,
+            "part": 0.0013580246913580257
+          },
+          "t-meta": {
+            "delta": 0.025000000000000022,
+            "part": 0.0014550264550264565
+          },
+          "starmie": {
+            "delta": 0.04125000000000001,
+            "part": 0.002073412698412698
+          },
+          "l60": {
+            "delta": 0.0024999999999999467,
+            "part": 0.00011243386243385999
+          },
+          "c60": {
+            "delta": -0.07500000000000007,
+            "part": -0.002513227513227515
+          },
+          "thorns": {
+            "delta": -0.0012499999999999734,
+            "part": -3.417107583774178e-05
+          }
+        }
+      },
+      "net": 0.025851474292334496
+    }
+  }
+}
