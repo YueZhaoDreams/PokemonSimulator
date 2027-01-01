@@ -1,0 +1,115 @@
+from random import Random
+
+import pytest
+
+from app.engine.effects import parse_trainer_effects
+from app.engine.game import Game, Pokemon
+from app.engine.models import standard_60_rules
+from app.engine.strategies import StrategySpec
+from app.seed_data import build_fallback_deck, fallback_named
+
+
+HILDA = (
+    "Search your deck for an Evolution Pokémon and an Energy card, reveal them, "
+    "and put them into your hand. Then, shuffle your deck."
+)
+
+
+def _board(*, seat="a", hand, deck, active="Kecleon", bench=()):
+    own_names = [active, *bench, *hand, *deck]
+    own = build_fallback_deck(own_names + ["Psychic Energy"] * (60 - len(own_names)))
+    opponent = build_fallback_deck(["Mew ex"] + ["Psychic Energy"] * 59)
+    kecleon, balanced = map(StrategySpec.from_dict, ("kecleon", "balanced"))
+    other = "b" if seat == "a" else "a"
+    cards = (own, opponent) if seat == "a" else (opponent, own)
+    pilots = (kecleon, balanced) if seat == "a" else (balanced, kecleon)
+    game = Game(*cards, standard_60_rules(), *pilots, Random(1), first=other)
+    game.turn = 2
+    me, foe = game.players[seat], game.players[other]
+    me.active = Pokemon(0)
+    me.bench = [Pokemon(i) for i in range(1, len(bench) + 1)]
+    start = len(bench) + 1
+    me.hand = list(range(start, start + len(hand)))
+    me.deck = list(range(start + len(hand), len(own_names)))
+    me.prizes, me.discard = list(range(54, 60)), []
+    foe.active, foe.bench, foe.hand = Pokemon(0), [], []
+    return game, me, foe
+
+
+def _names(me, indexes):
+    return [me.card(i).name for i in indexes]
+
+
+@pytest.mark.parametrize(("seat", "energy"), [("a", "Double Colorless Energy"), ("b", "Twin Energy")])
+def test_printed_hilda_can_supply_a_60_damage_whip_in_one_turn(seat, energy, monkeypatch):
+    assert fallback_named("Hilda").text == HILDA
+    assert parse_trainer_effects(HILDA) == [{"kind": "search_evolution_and_energy"}]
+    game, me, foe = _board(
+        seat=seat, hand=["Hilda"], deck=["Volcanion-EX", "M Steelix-EX", energy, "Prism Energy", "Psychic Energy"],
+    )
+    shuffles = []
+    original_shuffle = game.rng.shuffle
+
+    def shuffle(cards):
+        shuffles.append(_names(me, cards))
+        original_shuffle(cards)
+
+    monkeypatch.setattr(game.rng, "shuffle", shuffle)
+    game._take_turn(seat)
+
+    assert _names(me, me.hand) == ["Psychic Energy", "M Steelix-EX"]
+    assert _names(me, me.active.energy) == [energy]
+    assert shuffles == [["Volcanion-EX", "Prism Energy"]]
+    assert foe.active.damage == 60
+    assert me.supporter_used and me.energy_attached
+    assert game.events[f"hilda_{seat}"] == 1
+    assert game.events[f"tutor_{seat}:{energy}:hilda"] == 1
+    assert game.events[f"colorful_whip_with_hilda_{seat}"] == 1
+    assert game.events[f"colorful_whip_with_hilda_damage_{seat}"] == 60
+
+
+def test_hilda_selects_new_types_not_a_duplicate_type_pair():
+    game, me, foe = _board(
+        hand=["Hilda", "M Gardevoir-EX"],
+        deck=["M Gardevoir-EX", "M Sceptile-EX", "M Steelix-EX", "Twin Energy", "Double Colorless Energy"],
+    )
+    game._play_trainers(me, foe, "a")
+    assert _names(me, me.hand) == ["M Gardevoir-EX", "M Steelix-EX", "Double Colorless Energy"]
+
+
+def test_hilda_can_take_just_the_energy_but_never_volcanion_ex_as_an_evolution():
+    game, me, foe = _board(hand=["Hilda"], deck=["Volcanion-EX", "Twin Energy"])
+    assert game._commit_trainer(me, foe, "a", me.hand[0])
+    assert _names(me, me.hand) == ["Twin Energy"]
+    assert _names(me, me.deck) == ["Volcanion-EX"]
+    assert game.events["energy_from_hilda_a"] == 1
+    assert "evo_from_hilda_a" not in game.events
+
+
+def test_hilda_can_enable_the_benched_whip_with_skyliner():
+    game, me, foe = _board(
+        active="Latias ex", bench=["Kecleon"], hand=["Hilda"],
+        deck=["Twin Energy", "M Gardevoir-EX", "Psychic Energy"],
+    )
+    game._take_turn("a")
+    assert me.card(me.active.card_i).name == "Kecleon"
+    assert _names(me, me.active.energy) == ["Twin Energy"]
+    assert game.events["colorful_whip_with_hilda_a"] == 1
+    assert foe.active.damage == 60
+
+
+def test_stellar_guidance_prefers_hilda_for_the_two_part_line():
+    game, me, foe = _board(
+        hand=["Jirachi-EX"],
+        deck=["Hilda", "Twin Energy", "M Steelix-EX", "Colress's Tenacity", "Neutralization Zone", "Psychic Energy"],
+    )
+    game._take_turn("a")
+    assert game.events["tutor_a:Hilda:bench supporter search"] == 1
+    assert game.events["colorful_whip_with_hilda_a"] == 1
+    assert foe.active.damage == 60
+
+
+def test_hilda_does_not_replace_a_live_teammates():
+    game, me, _ = _board(hand=["Hilda", "Teammates"], deck=["Twin Energy", "M Steelix-EX"])
+    me.ko_since_opp_turn = True
+    assert me.card(game._pick_trainer(me)).name == "Teammates"
