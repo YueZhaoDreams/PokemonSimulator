@@ -97,7 +97,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert "Neutralization Zone" not in SET_KECLEON_NAMES
     assert "Special Charge" not in SET_KECLEON_NAMES
     assert SET_KECLEON_NAMES.count("Arven") == 3
-    assert SET_KECLEON_NAMES.count("Prism Energy") == 3
+    assert SET_KECLEON_NAMES.count("Prism Energy") == 4
+    assert SET_KECLEON_NAMES.count("Psychic Energy") == 2
     assert SET_KECLEON_NAMES.count("Survival Brace") == 1
     assert SET_KECLEON_NAMES.count("Parallel City") == 4
     assert SET_KECLEON_NAMES.count("Hilda") == 1

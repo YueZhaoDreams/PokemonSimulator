@@ -6136,8 +6136,8 @@ _register(
 _register(_trn("Teammates", "supporter", _TEAMMATES, catalog_id="xy5-141"))
 _register(_trn("Poké Radar", "item", _POKE_RADAR, catalog_id="dp6-133"))
 
-# The tested four-Parallel City list with Survival Brace. Keep the order from
-# the seeded trial in data/lab/kecleon-parallel-city-counts.json.
+# Matches the "4 Parallel City / Psychic Energy" row in
+# data/lab/kecleon-parallel-city-counts.json, including card order.
 SET_KECLEON_NAMES = (
     ["Kecleon"] * 4
     + ["Hoopa-EX"] * 2
@@ -6152,8 +6152,8 @@ SET_KECLEON_NAMES = (
     + ["M Tyranitar-EX"]
     + ["M Latios-EX"]
     + ["Double Colorless Energy"] * 4
-    + ["Prism Energy"] * 3
-    + ["Psychic Energy"] * 3
+    + ["Prism Energy"] * 4
+    + ["Psychic Energy"] * 2
     + ["Arven"] * 3
     + ["Teammates"] * 4
     + ["Boss's Orders"]

@@ -34165,12 +34165,12 @@
         "traits": []
       },
       {
-        "catalog_id": "swsh12.5-156",
-        "name": "Psychic Energy",
+        "catalog_id": "sv10.5b-086",
+        "name": "Prism Energy",
         "category": "Energy",
-        "stage": "Basic",
+        "stage": "Special",
         "types": [
-          "Psychic"
+          "Colorless"
         ],
         "hp": 0,
         "attacks": [],
@@ -34180,10 +34180,10 @@
         "retreat": 0,
         "evolves_from": null,
         "trainer_kind": null,
-        "energy_type": "Psychic",
-        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/156/low.webp",
-        "set_name": "Crown Zenith",
-        "text": "",
+        "energy_type": "Colorless",
+        "image": "https://assets.tcgdex.net/en/sv/sv10.5b/086/low.webp",
+        "set_name": "White Flare",
+        "text": "As long as this card is attached to a Pok\u00e9mon, it provides {C} Energy.\n\nIf this card is attached to a Basic Pok\u00e9mon, this card provides every type of Energy but provides only 1 Energy at a time.",
         "dex_id": null,
         "traits": []
       },
