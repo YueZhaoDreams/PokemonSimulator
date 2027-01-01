@@ -1073,8 +1073,10 @@ STRATEGY_LIBRARY = {
             "Colress's Tenacity says search your deck for a Stadium card and an Energy "
             "card, reveal them, and put them into your hand. Then, shuffle your deck. "
             "It finds Neutralization Zone, the one ACE SPEC Stadium, and the Energy "
-            "that pays Colorful Whip: Double Colorless Energy while that attack is "
-            "unpaid, then Counter Energy, then Prism Energy. Jirachi-EX searches "
+            "for Colorful Whip: Double Colorless Energy, then Twin Energy, then Counter Energy, "
+            "then Prism Energy. Twin Energy gives Kecleon two Colorless at any Prize count; "
+            "it gives only one to a Pokémon V or Pokémon-GX and cannot pay a typed cost. "
+            "Jirachi-EX searches "
             "Colress's Tenacity while that Stadium or that Energy is still missing. "
             "Against Doll, once a Pokémon already in play can Knock Out the Active, "
             "the turn attaches and attacks without playing another card. "
@@ -1105,6 +1107,7 @@ STRATEGY_LIBRARY = {
             "Druddigon",
             "Fezandipiti ex",
             "Double Colorless Energy",
+            "Twin Energy",
             "Counter Energy",
             "Rescue Scarf",
             "Counter Gain",

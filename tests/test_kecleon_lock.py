@@ -16,7 +16,7 @@ from app.engine.game import ST_ASLEEP, ST_PARALYZED, Game, Pokemon
 from app.engine.legality import copy_violations
 from app.engine.models import standard_60_rules
 from app.engine.strategies import StrategySpec
-from app.seed import load_seed_deck
+from app.seed import load_seed_payload
 from app.seed_data import (
     SET_KECLEON_NAMES,
     build_doll_deck,
@@ -66,7 +66,10 @@ def test_kecleon_list_is_sixty_and_named():
     assert SET_KECLEON_NAMES.count("Boss's Orders") == 1
     assert SET_KECLEON_NAMES.count("Poké Radar") == 3
     assert SET_KECLEON_NAMES.count("Scoop Up Net") == 1
-    assert SET_KECLEON_NAMES.count("Fire Energy") == 1
+    assert SET_KECLEON_NAMES.count("Twin Energy") == 4
+    assert SET_KECLEON_NAMES.count("M Tyranitar-EX") == 1
+    assert "Counter Energy" not in SET_KECLEON_NAMES
+    assert "Fire Energy" not in SET_KECLEON_NAMES
     assert SET_KECLEON_NAMES.count("Night Stretcher") == 1
     assert SET_KECLEON_NAMES.count("Colress's Tenacity") == 1
     assert SET_KECLEON_NAMES.count("Energy Loto") == 0
@@ -85,10 +88,10 @@ def test_kecleon_list_is_sixty_and_named():
     colress = fallback_named("Colress's Tenacity")
     assert colress.catalog_id == "sv06.5-057"
     assert colress.image == "https://assets.tcgdex.net/en/sv/sv06.5/057/low.webp"
-    locked = load_seed_deck("kecleon")
+    locked = load_seed_payload(repair=False)["kecleon"]
     assert locked["name"] == "Kecleon"
     assert locked["id"] == "seed-kecleon"
-    assert [c["name"] for c in locked["cards"]] == list(SET_KECLEON_NAMES)
+    assert locked["cards"] == [card.to_dict() for card in deck]
     pictures = {c["name"]: c for c in locked["cards"]}
     assert pictures["Kecleon"]["catalog_id"] == "me06-083"
     assert pictures["Kecleon"]["image"] == kecleon.image
@@ -100,7 +103,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert pictures["Colress's Tenacity"]["image"] == colress.image
     assert "Energy Loto" not in pictures
     net = fallback_named("Scoop Up Net")
-    assert pictures["Scoop Up Net"]["catalog_id"] == "swsh5-165"
+    assert pictures["Scoop Up Net"]["catalog_id"] == "swsh2-165"
+    assert net.image == "https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp"
     assert pictures["Scoop Up Net"]["image"] == net.image
     stretcher = fallback_named("Night Stretcher")
     assert stretcher.catalog_id == "sv06.5-061"
@@ -225,7 +229,7 @@ def test_poke_radar_takes_every_pokemon_from_the_printed_look():
     radar = _idx(me, "Poké Radar")
     top = [
         _idx(me, "Kecleon"),
-        _idx(me, "Fire Energy"),
+        _idx(me, "Twin Energy"),
         _idx(me, "Fezandipiti ex"),
         _idx(me, "Colress's Tenacity"),
         _idx(me, "Psychic Energy"),
@@ -237,7 +241,7 @@ def test_poke_radar_takes_every_pokemon_from_the_printed_look():
     game._resolve_trainer(me, game.players["b"], card, who="a", card_i=radar)
     assert _idx(me, "Kecleon") in me.hand
     assert _idx(me, "Fezandipiti ex") in me.hand
-    assert _idx(me, "Fire Energy") not in me.hand
+    assert _idx(me, "Twin Energy") not in me.hand
     assert game.events.get("poke_radar") == 2
 
 
@@ -610,7 +614,8 @@ def test_kecleon_attaches_counter_energy_before_prism_when_counter_pays_whip():
     foe = game.players["b"]
     kecleon = _idx(me, "Kecleon")
     prism = _idx(me, "Prism Energy")
-    counter = _idx(me, "Counter Energy")
+    counter = _idx(me, "Twin Energy")
+    me.cards[counter] = fallback_named("Counter Energy")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
     me.hand = [prism, counter]
     me.deck = [i for i in range(len(me.cards)) if i not in {kecleon, prism, counter}]
@@ -801,6 +806,32 @@ def test_wrong_kecleon_prints_keep_appletun_off_energy_loto():
     assert "sv10.5w/071" in druddigon["image"]
 
 
+def test_scoop_up_net_art_repairs_saved_card_without_remapping_victini():
+    from app.catalog import fill_missing_card_image
+
+    old_art = "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp"
+    net = fill_missing_card_image({"name": "Scoop Up Net", "catalog_id": "swsh5-165", "image": old_art})
+    assert net["catalog_id"] == "swsh2-165"
+    assert net["image"] == "https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp"
+    assert fill_missing_card_image({**net, "image": old_art}) == net
+    victini = {"name": "Victini VMAX", "catalog_id": "swsh5-165", "image": old_art}
+    assert fill_missing_card_image(victini) == victini
+
+
+def test_existing_kecleon_seed_updates_energy_line_to_the_new_lock(tmp_path, monkeypatch):
+    monkeypatch.setattr("app.db.DB_PATH", tmp_path / "app.db")
+    from app.db import connect, get_deck, init_db
+
+    init_db()
+    old_energy = ["Counter Energy"] * 3 + ["Fire Energy"]
+    old_cards = [card.to_dict() for card in build_kecleon_deck() if card.name != "Twin Energy"]
+    old_cards.extend(fallback_named(name).to_dict() for name in old_energy)
+    with connect() as conn:
+        conn.execute("UPDATE decks SET cards_json=? WHERE id='seed-kecleon'", (json.dumps(old_cards),))
+    init_db()
+    assert get_deck("seed-kecleon")["cards"] == [card.to_dict() for card in build_kecleon_deck()]
+
+
 def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
     monkeypatch.setattr("app.db.DB_PATH", tmp_path / "app.db")
     from app.db import connect, init_db
@@ -819,6 +850,9 @@ def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
             elif card.get("name") == "Colress's Tenacity":
                 card["catalog_id"] = "sv01-084"
                 card["image"] = "https://assets.tcgdex.net/en/sv/sv01/084/low.webp"
+            elif card.get("name") == "Scoop Up Net":
+                card["catalog_id"] = "swsh5-165"
+                card["image"] = "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp"
         conn.execute(
             "UPDATE decks SET cards_json=? WHERE id='seed-kecleon'",
             (json.dumps(cards),),
@@ -831,6 +865,7 @@ def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
     kecleon = next(c for c in stored if c.get("name") == "Kecleon")
     luxury = next(c for c in stored if c.get("name") == "Luxury Ball")
     colress = next(c for c in stored if c.get("name") == "Colress's Tenacity")
+    net = next(c for c in stored if c.get("name") == "Scoop Up Net")
     assert kecleon["catalog_id"] == "me06-083"
     assert "me06/083" in kecleon["image"]
     assert "Colorful Whip" in kecleon["attacks"][0]["name"]
@@ -840,6 +875,8 @@ def test_existing_kecleon_seed_replaces_wrong_art(tmp_path, monkeypatch):
     assert colress["catalog_id"] == "sv06.5-057"
     assert "sv06.5/057" in colress["image"]
     assert "sv01/084" not in colress["image"]
+    assert net["catalog_id"] == "swsh2-165"
+    assert net["image"] == fallback_named("Scoop Up Net").image
 
 
 def _doll_game():
@@ -1256,7 +1293,7 @@ def test_kecleon_teammates_can_search_scoop_up_net():
     teammates = _idx(me, "Teammates")
     net = _idx(me, "Scoop Up Net")
     dce = _idx(me, "Double Colorless Energy")
-    counter = _idx(me, "Counter Energy")
+    twin = _idx(me, "Twin Energy")
     prism = _idx(me, "Prism Energy")
     latias = _idx(me, "Latias ex")
     jirachi = _idx(me, "Jirachi-EX")
@@ -1268,7 +1305,7 @@ def test_kecleon_teammates_can_search_scoop_up_net():
     me.deck = [i for i in range(len(me.cards)) if i not in used]
     me.ko_since_opp_turn = True
     assert net in me.deck
-    assert counter in me.deck and prism in me.deck
+    assert twin in me.deck and prism in me.deck
     assert "Scoop Up Net" in game._kecleon_teammates_prefer(me)
     game._search_if_ko_last_turn(me, teammates, 2)
     assert net in me.hand
@@ -1792,14 +1829,14 @@ def test_night_stretcher_sentence_takes_a_pokemon_or_basic_energy_and_skips_spec
     kecleon = _idx(me, "Kecleon")
     psychic = _idx(me, "Psychic Energy")
     dce = _idx(me, "Double Colorless Energy")
-    fire = _idx(me, "Fire Energy")
+    twin = _idx(me, "Twin Energy")
     me.hand = []
     me.deck = []
-    me.discard = [dce, fire, psychic, kecleon]
+    me.discard = [dce, twin, psychic, kecleon]
     game._night_stretcher(me, "a")
     assert kecleon in me.hand
     assert dce in me.discard
-    assert fire in me.discard
+    assert twin in me.discard
     assert psychic in me.discard
     assert game.events.get("night_stretcher") == 1
     me.hand = []
@@ -1808,9 +1845,9 @@ def test_night_stretcher_sentence_takes_a_pokemon_or_basic_energy_and_skips_spec
     assert psychic in me.hand
     assert dce in me.discard
     me.hand = []
-    me.discard = [dce]
+    me.discard = [dce, twin]
     game._night_stretcher(me, "a")
-    assert dce in me.discard
+    assert me.discard == [dce, twin]
     assert me.hand == []
 
 
@@ -2079,19 +2116,19 @@ def test_colress_tenacity_still_takes_double_colorless_when_one_copy_is_in_hand(
     attached = _idx(me, "Double Colorless Energy")
     held = _idx(me, "Double Colorless Energy", skip=1)
     deck_dce = _idx(me, "Double Colorless Energy", skip=2)
-    counter = _idx(me, "Counter Energy")
+    twin = _idx(me, "Twin Energy")
     colress = _idx(me, "Colress's Tenacity")
     zone = _idx(me, "Neutralization Zone")
     me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[attached])
     me.hand = [colress, held]
-    used = {kecleon, attached, held, deck_dce, counter, colress, zone}
-    me.deck = [zone, deck_dce, counter] + [i for i in range(len(me.cards)) if i not in used]
+    used = {kecleon, attached, held, deck_dce, twin, colress, zone}
+    me.deck = [zone, deck_dce, twin] + [i for i in range(len(me.cards)) if i not in used]
     assert not game._kecleon_energy_search_needed(me)
     assert game._kecleon_zone_missing(me)
     game._play_trainers(me, game.players["b"], "a")
     assert colress in me.discard
     assert deck_dce in me.hand
-    assert counter not in me.hand
+    assert twin not in me.hand
     assert game.events.get("colress") == 1
 
 
@@ -2273,13 +2310,13 @@ def test_teammates_leaves_colress_tenacity_in_the_deck():
     teammates = _idx(me, "Teammates")
     colress = _idx(me, "Colress's Tenacity")
     dce = _idx(me, "Double Colorless Energy")
-    counters = [i for i, card in enumerate(me.cards) if card.name == "Counter Energy"]
+    twins = [i for i, card in enumerate(me.cards) if card.name == "Twin Energy"]
     prisms = [i for i, card in enumerate(me.cards) if card.name == "Prism Energy"]
     mega = _idx(me, "M Gardevoir-EX")
     me.active = Pokemon(card_i=kecleon, played_turn=0, energy=[dce])
-    me.hand = [teammates, *counters, *prisms]
+    me.hand = [teammates, *twins, *prisms]
     me.ko_since_opp_turn = True
-    used = {kecleon, teammates, colress, dce, mega, *counters, *prisms}
+    used = {kecleon, teammates, colress, dce, mega, *twins, *prisms}
     me.deck = [colress, mega] + [i for i in range(len(me.cards)) if i not in used]
     assert not game._kecleon_energy_search_needed(me)
     assert game._kecleon_colress_ready(me) is False
@@ -2398,7 +2435,8 @@ def test_teammates_takes_counter_energy_after_double_colorless_is_gone():
     foe = game.players["b"]
     kecleon = _idx(me, "Kecleon")
     teammates = _idx(me, "Teammates")
-    counter = _idx(me, "Counter Energy")
+    counter = _idx(me, "Twin Energy")
+    me.cards[counter] = fallback_named("Counter Energy")
     volcanion = _idx(me, "Volcanion-EX")
     me.active = Pokemon(card_i=kecleon, played_turn=0)
     me.hand = [teammates]
@@ -2411,7 +2449,7 @@ def test_teammates_takes_counter_energy_after_double_colorless_is_gone():
     me.deck = [volcanion, counter] + [
         i
         for i in range(len(me.cards))
-        if i not in used and me.card(i).name != "Double Colorless Energy"
+        if i not in used and me.card(i).name not in {"Double Colorless Energy", "Twin Energy"}
     ]
     game.stadium_name = "Neutralization Zone"
     whip = game._kecleon_whip_attack(me, me.active)
@@ -2443,7 +2481,7 @@ def test_teammates_takes_prism_energy_when_one_energy_already_pays_half_of_whip(
         i
         for i in range(len(me.cards))
         if i not in used
-        and me.card(i).name not in {"Double Colorless Energy", "Counter Energy"}
+        and me.card(i).name not in {"Double Colorless Energy", "Twin Energy", "Counter Energy"}
     ]
     game.stadium_name = "Neutralization Zone"
     whip = game._kecleon_whip_attack(me, me.active)
@@ -2494,7 +2532,7 @@ def test_colress_tenacity_does_not_search_prism_for_a_healthy_unpaid_active():
         i
         for i in range(len(me.cards))
         if i not in {active, bench, latias, charged, deck_prism}
-        and me.card(i).name not in {"Double Colorless Energy", "Counter Energy"}
+        and me.card(i).name not in {"Double Colorless Energy", "Twin Energy", "Counter Energy"}
     ]
     game.stadium_name = "Neutralization Zone"
     game.players["b"].prizes = list(me.prizes)
@@ -2721,8 +2759,7 @@ def test_colress_tenacity_searches_energy_when_low_hp_retreats_into_unpaid_kecle
     attached = _idx(me, "Double Colorless Energy")
     prism = _idx(me, "Prism Energy")
     deck_dce = _idx(me, "Double Colorless Energy", skip=1)
-    # Two Energy cards pay Kecleon's retreat cost of 2. One Double Colorless
-    # Energy pays Colorful Whip and still leaves the retreat unpaid.
+    # Double Colorless Energy pays retreat, so the search can fuel the Bench.
     me.active = Pokemon(card_i=active, energy=[attached, prism], damage=60, played_turn=0)
     me.bench = [Pokemon(card_i=bench, played_turn=0)]
     me.hand = []
@@ -2832,7 +2869,7 @@ def test_colress_tenacity_still_searches_when_unpaid_low_hp_kecleon_cannot_retre
     assert game._kecleon_energy_search_needed(me)
 
 
-def test_colress_tenacity_does_not_search_when_low_hp_kecleon_cannot_retreat():
+def test_colress_tenacity_searches_for_the_bench_when_one_double_colorless_pays_retreat():
     game = _game()
     me = game.players["a"]
     active = _idx(me, "Kecleon")
@@ -2848,8 +2885,8 @@ def test_colress_tenacity_does_not_search_when_low_hp_kecleon_cannot_retreat():
     game.stadium_name = "Neutralization Zone"
     assert game._max_hp(me, me.active) - me.active.damage <= 30
     assert game._retreat_cost(me, me.active) == 2
-    assert not game._kecleon_can_retreat(me)
-    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_search_needed(me)
 
 
 def test_low_hp_kecleon_stays_when_the_second_energy_pays_whip_and_retreat():
@@ -2889,7 +2926,7 @@ def test_colress_tenacity_does_not_search_energy_for_an_asleep_active_kecleon():
     assert not game._kecleon_energy_search_needed(me)
 
 
-def test_colress_tenacity_does_not_treat_double_colorless_as_two_retreat_cards():
+def test_colress_tenacity_counts_the_retreat_units_of_double_colorless_on_hoopa():
     game = _game()
     me = game.players["a"]
     hoopa = _idx(me, "Hoopa-EX")
@@ -2904,6 +2941,6 @@ def test_colress_tenacity_does_not_treat_double_colorless_as_two_retreat_cards()
     ]
     game.stadium_name = "Neutralization Zone"
     assert game._retreat_cost(me, me.active) == 2
-    assert not game._kecleon_can_retreat(me)
-    assert not game._kecleon_energy_search_needed(me)
+    assert game._kecleon_can_retreat(me)
+    assert game._kecleon_energy_search_needed(me)
 

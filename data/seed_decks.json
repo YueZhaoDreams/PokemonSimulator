@@ -22500,7 +22500,7 @@
         "dex_id": null
       },
       {
-        "catalog_id": "swsh5-165",
+        "catalog_id": "swsh2-165",
         "name": "Scoop Up Net",
         "category": "Trainer",
         "stage": "Item",
@@ -22514,13 +22514,13 @@
         "evolves_from": null,
         "trainer_kind": "item",
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp",
         "set_name": null,
         "text": "Put 1 of your Pok\u00e9mon that isn't a Pok\u00e9mon V or a Pok\u00e9mon-GX into your hand. (Discard all attached cards.)",
         "dex_id": null
       },
       {
-        "catalog_id": "swsh5-165",
+        "catalog_id": "swsh2-165",
         "name": "Scoop Up Net",
         "category": "Trainer",
         "stage": "Item",
@@ -22534,7 +22534,7 @@
         "evolves_from": null,
         "trainer_kind": "item",
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp",
         "set_name": null,
         "text": "Put 1 of your Pok\u00e9mon that isn't a Pok\u00e9mon V or a Pok\u00e9mon-GX into your hand. (Discard all attached cards.)",
         "dex_id": null
@@ -34188,75 +34188,6 @@
         "traits": []
       },
       {
-        "catalog_id": "sm4-100",
-        "name": "Counter Energy",
-        "category": "Energy",
-        "stage": "Special",
-        "types": [
-          "Colorless"
-        ],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": "Colorless",
-        "image": null,
-        "set_name": "Crimson Invasion",
-        "text": "This card provides Colorless Energy. If you have more Prize cards remaining than your opponent, and if this card is attached to a Pok\u00e9mon that isn't a Pok\u00e9mon-GX or Pok\u00e9mon-EX, this card provides every type of Energy but provides only 2 Energy at a time.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "sm4-100",
-        "name": "Counter Energy",
-        "category": "Energy",
-        "stage": "Special",
-        "types": [
-          "Colorless"
-        ],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": "Colorless",
-        "image": null,
-        "set_name": "Crimson Invasion",
-        "text": "This card provides Colorless Energy. If you have more Prize cards remaining than your opponent, and if this card is attached to a Pok\u00e9mon that isn't a Pok\u00e9mon-GX or Pok\u00e9mon-EX, this card provides every type of Energy but provides only 2 Energy at a time.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "sm4-100",
-        "name": "Counter Energy",
-        "category": "Energy",
-        "stage": "Special",
-        "types": [
-          "Colorless"
-        ],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": "Colorless",
-        "image": null,
-        "set_name": "Crimson Invasion",
-        "text": "This card provides Colorless Energy. If you have more Prize cards remaining than your opponent, and if this card is attached to a Pok\u00e9mon that isn't a Pok\u00e9mon-GX or Pok\u00e9mon-EX, this card provides every type of Energy but provides only 2 Energy at a time.",
-        "dex_id": null,
-        "traits": []
-      },
-      {
         "catalog_id": "swsh12.5-156",
         "name": "Psychic Energy",
         "category": "Energy",
@@ -34320,29 +34251,6 @@
         "trainer_kind": null,
         "energy_type": "Psychic",
         "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/156/low.webp",
-        "set_name": "Crown Zenith",
-        "text": "",
-        "dex_id": null,
-        "traits": []
-      },
-      {
-        "catalog_id": "swsh12.5-153",
-        "name": "Fire Energy",
-        "category": "Energy",
-        "stage": "Basic",
-        "types": [
-          "Fire"
-        ],
-        "hp": 0,
-        "attacks": [],
-        "abilities": [],
-        "weaknesses": [],
-        "resistances": [],
-        "retreat": 0,
-        "evolves_from": null,
-        "trainer_kind": null,
-        "energy_type": "Fire",
-        "image": "https://assets.tcgdex.net/en/swsh/swsh12.5/153/low.webp",
         "set_name": "Crown Zenith",
         "text": "",
         "dex_id": null,
@@ -34748,7 +34656,7 @@
         "traits": []
       },
       {
-        "catalog_id": "swsh5-165",
+        "catalog_id": "swsh2-165",
         "name": "Scoop Up Net",
         "category": "Trainer",
         "stage": "Item",
@@ -34762,7 +34670,7 @@
         "evolves_from": null,
         "trainer_kind": "item",
         "energy_type": null,
-        "image": "https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp",
         "set_name": null,
         "text": "Put 1 of your Pok\u00e9mon that isn't a Pok\u00e9mon V or a Pok\u00e9mon-GX into your hand. (Discard all attached cards.)",
         "dex_id": null,
@@ -34937,6 +34845,98 @@
         "traits": [
           "ace spec"
         ]
+      },
+      {
+        "catalog_id": "swsh2-174",
+        "name": "Twin Energy",
+        "category": "Energy",
+        "stage": "Special",
+        "types": [
+          "Colorless"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Colorless",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/174/low.webp",
+        "set_name": "Rebel Clash",
+        "text": "As long as this card is attached to a Pok\u00e9mon that isn\u2019t a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides ColorlessColorless Energy. If this card is attached to a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides Colorless Energy instead.",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh2-174",
+        "name": "Twin Energy",
+        "category": "Energy",
+        "stage": "Special",
+        "types": [
+          "Colorless"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Colorless",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/174/low.webp",
+        "set_name": "Rebel Clash",
+        "text": "As long as this card is attached to a Pok\u00e9mon that isn\u2019t a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides ColorlessColorless Energy. If this card is attached to a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides Colorless Energy instead.",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh2-174",
+        "name": "Twin Energy",
+        "category": "Energy",
+        "stage": "Special",
+        "types": [
+          "Colorless"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Colorless",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/174/low.webp",
+        "set_name": "Rebel Clash",
+        "text": "As long as this card is attached to a Pok\u00e9mon that isn\u2019t a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides ColorlessColorless Energy. If this card is attached to a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides Colorless Energy instead.",
+        "dex_id": null,
+        "traits": []
+      },
+      {
+        "catalog_id": "swsh2-174",
+        "name": "Twin Energy",
+        "category": "Energy",
+        "stage": "Special",
+        "types": [
+          "Colorless"
+        ],
+        "hp": 0,
+        "attacks": [],
+        "abilities": [],
+        "weaknesses": [],
+        "resistances": [],
+        "retreat": 0,
+        "evolves_from": null,
+        "trainer_kind": null,
+        "energy_type": "Colorless",
+        "image": "https://assets.tcgdex.net/en/swsh/swsh2/174/low.webp",
+        "set_name": "Rebel Clash",
+        "text": "As long as this card is attached to a Pok\u00e9mon that isn\u2019t a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides ColorlessColorless Energy. If this card is attached to a Pok\u00e9mon V or a Pok\u00e9mon-GX, it provides Colorless Energy instead.",
+        "dex_id": null,
+        "traits": []
       }
     ]
   }

@@ -4373,8 +4373,8 @@ _register(
         "Scoop Up Net",
         "item",
         _NET_TEXT,
-        catalog_id="swsh5-165",
-        image="https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
+        catalog_id="swsh2-165",
+        image="https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp",
     )
 )
 _register(
@@ -5378,6 +5378,11 @@ _COUNTER_ENERGY = (
     "and if this card is attached to a Pokémon that isn't a Pokémon-GX or Pokémon-EX, this card provides "
     "every type of Energy but provides only 2 Energy at a time."
 )
+_TWIN_ENERGY = (
+    "As long as this card is attached to a Pokémon that isn’t a Pokémon V or a Pokémon-GX, "
+    "it provides ColorlessColorless Energy. "
+    "If this card is attached to a Pokémon V or a Pokémon-GX, it provides Colorless Energy instead."
+)
 _REVERSAL_ENERGY = (
     "As long as this card is attached to a Pokémon, it provides Colorless Energy. If you have more Prize "
     "cards remaining than your opponent, and if this card is attached to an Evolution Pokémon that doesn't "
@@ -5592,6 +5597,20 @@ _register(
         energy_type="Colorless",
         text=_COUNTER_ENERGY,
         set_name="Crimson Invasion",
+        retreat=0,
+    )
+)
+_register(
+    Card(
+        catalog_id="swsh2-174",
+        name="Twin Energy",
+        category="Energy",
+        stage="Special",
+        types=["Colorless"],
+        energy_type="Colorless",
+        text=_TWIN_ENERGY,
+        image="https://assets.tcgdex.net/en/swsh/swsh2/174/low.webp",
+        set_name="Rebel Clash",
         retreat=0,
     )
 )
@@ -6109,9 +6128,7 @@ SET_KECLEON_NAMES = (
     + ["M Latios-EX"]
     + ["Double Colorless Energy"] * 4
     + ["Prism Energy"] * 4
-    + ["Counter Energy"] * 3
     + ["Psychic Energy"] * 3
-    + ["Fire Energy"]
     + ["Arven"] * 4
     + ["Teammates"] * 4
     + ["Penny"] * 2
@@ -6126,6 +6143,7 @@ SET_KECLEON_NAMES = (
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]
     + ["Neutralization Zone"]
+    + ["Twin Energy"] * 4
 )
 
 

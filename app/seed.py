@@ -156,9 +156,12 @@ def load_seed_deck(which: str) -> dict:
     return decks[key]
 
 
-def load_seed_payload() -> dict:
-    if SEED_PATH.exists():
+def load_seed_payload(*, repair: bool = True) -> dict:
+    """Load the seed registry. A lab can read the stored lock without migrating it."""
+    if SEED_PATH.exists() or not repair:
         data = json.loads(SEED_PATH.read_text())
+        if not repair:
+            return data
         dirty = False
         extra = {**_cd_payload(enrich=False), **_spare_payload(enrich=False)}
         for key, blob in extra.items():
