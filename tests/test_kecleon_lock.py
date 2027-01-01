@@ -44,6 +44,29 @@ TEAMMATES = (
     "Search your deck for up to 2 cards and put them into your hand. Shuffle your deck afterward."
 )
 
+# The Hilda lock supplies Penny, Special Charge and Neutralization Zone in the
+# scripted pilot scenarios below. Its order also fixes the seeded prize draws.
+_PRE_BRACE_NAMES = (
+    ["Kecleon"] * 4
+    + ["Hoopa-EX"] * 2
+    + ["Fezandipiti ex"] * 2
+    + ["Jirachi-EX", "Latias ex", "Volcanion-EX"]
+    + ["M Gardevoir-EX", "M Steelix-EX", "M Sceptile-EX", "M Manectric-EX", "M Tyranitar-EX", "M Latios-EX"]
+    + ["Double Colorless Energy"] * 4
+    + ["Prism Energy"] * 4
+    + ["Psychic Energy"] * 3
+    + ["Arven"] * 4
+    + ["Teammates"] * 4
+    + ["Penny", "Hilda", "Boss's Orders"]
+    + ["Poké Radar"] * 3
+    + ["Nest Ball"] * 2
+    + ["Rescue Scarf"] * 2
+    + ["Colress's Tenacity", "Scoop Up Net", "Night Stretcher", "Special Charge"]
+    + ["Dual Ball"] * 4
+    + ["Luxury Ball", "Neutralization Zone"]
+    + ["Twin Energy"] * 4
+)
+
 
 def test_printed_sentences_parse_their_numbers():
     whip = parse_effects(WHIP, "30×")
@@ -70,7 +93,13 @@ def test_kecleon_list_is_sixty_and_named():
     assert SET_KECLEON_NAMES.count("M Tyranitar-EX") == 1
     assert "Counter Energy" not in SET_KECLEON_NAMES
     assert "Fire Energy" not in SET_KECLEON_NAMES
-    assert SET_KECLEON_NAMES.count("Penny") == 1
+    assert "Penny" not in SET_KECLEON_NAMES
+    assert "Neutralization Zone" not in SET_KECLEON_NAMES
+    assert "Special Charge" not in SET_KECLEON_NAMES
+    assert SET_KECLEON_NAMES.count("Arven") == 3
+    assert SET_KECLEON_NAMES.count("Prism Energy") == 3
+    assert SET_KECLEON_NAMES.count("Survival Brace") == 1
+    assert SET_KECLEON_NAMES.count("Parallel City") == 4
     assert SET_KECLEON_NAMES.count("Hilda") == 1
     assert SET_KECLEON_NAMES.count("Night Stretcher") == 1
     assert SET_KECLEON_NAMES.count("Colress's Tenacity") == 1
@@ -117,12 +146,16 @@ def test_kecleon_list_is_sixty_and_named():
     ball = fallback_named("Dual Ball")
     assert pictures["Dual Ball"]["catalog_id"] == "ex11-89"
     assert pictures["Dual Ball"]["image"] == ball.image
+    assert pictures["Survival Brace"]["catalog_id"] == "sv06-164"
+    assert pictures["Survival Brace"]["image"] == "https://assets.tcgdex.net/en/sv/sv06/164/low.webp"
+    assert pictures["Parallel City"]["catalog_id"] == "xy8-145"
+    assert pictures["Parallel City"]["image"] == "https://assets.tcgdex.net/en/xy/xy8/145/low.webp"
 
 
 def _game(*, trace: bool = False):
     foe = build_fallback_deck(["Starly"] + ["Hop"] * 4 + ["Psychic Energy"] * 4 + ["Cubone"] * 51)
     return Game(
-        build_kecleon_deck(),
+        build_fallback_deck(_PRE_BRACE_NAMES),
         foe,
         standard_60_rules(),
         StrategySpec.from_dict("kecleon"),
@@ -820,14 +853,14 @@ def test_scoop_up_net_art_repairs_saved_card_without_remapping_victini():
     assert fill_missing_card_image(victini) == victini
 
 
-def test_existing_kecleon_seed_updates_energy_line_to_the_new_lock(tmp_path, monkeypatch):
+def test_existing_kecleon_seed_updates_to_the_new_lock(tmp_path, monkeypatch):
     monkeypatch.setattr("app.db.DB_PATH", tmp_path / "app.db")
     from app.db import connect, get_deck, init_db
 
     init_db()
-    old_energy = ["Counter Energy"] * 3 + ["Fire Energy"]
-    old_cards = [card.to_dict() for card in build_kecleon_deck() if card.name != "Twin Energy"]
-    old_cards.extend(fallback_named(name).to_dict() for name in old_energy)
+    old_names = [name for name in _PRE_BRACE_NAMES if name != "Twin Energy"]
+    old_names.extend(["Counter Energy"] * 3 + ["Fire Energy"])
+    old_cards = [card.to_dict() for card in build_fallback_deck(old_names)]
     with connect() as conn:
         conn.execute("UPDATE decks SET cards_json=? WHERE id='seed-kecleon'", (json.dumps(old_cards),))
     init_db()
@@ -1647,7 +1680,7 @@ def test_kecleon_vs_seeker_fetches_boss_when_life_dew_cuts_the_active_prize():
     dce = _idx(me, "Double Colorless Energy")
     boss = _idx(me, "Boss's Orders")
     arven = _idx(me, "Arven")
-    vs_seeker = _idx(me, "Special Charge")
+    vs_seeker = _idx(me, "Scoop Up Net")
     me.cards[vs_seeker] = fallback_named("VS Seeker")
     fuel = [
         _idx(me, "M Gardevoir-EX"),

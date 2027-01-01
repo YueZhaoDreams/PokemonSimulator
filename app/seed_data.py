@@ -6136,10 +6136,8 @@ _register(
 _register(_trn("Teammates", "supporter", _TEAMMATES, catalog_id="xy5-141"))
 _register(_trn("Poké Radar", "item", _POKE_RADAR, catalog_id="dp6-133"))
 
-# Boss's Orders replaces one Poké Radar. Seed 20261122, 400 games each seat.
-# 60.20% against the 0-copy list at 60.50% (-0.30 pp, gap SE 0.66 pp, -0.45
-# combined). The 0-copy list is higher. This lock keeps the one copy. Copies 2
-# and 3 are lower, and the copy-4 pass was stopped. See data/lab/kecleon-boss.md.
+# The tested four-Parallel City list with Survival Brace. Keep the order from
+# the seeded trial in data/lab/kecleon-parallel-city-counts.json.
 SET_KECLEON_NAMES = (
     ["Kecleon"] * 4
     + ["Hoopa-EX"] * 2
@@ -6154,12 +6152,10 @@ SET_KECLEON_NAMES = (
     + ["M Tyranitar-EX"]
     + ["M Latios-EX"]
     + ["Double Colorless Energy"] * 4
-    + ["Prism Energy"] * 4
+    + ["Prism Energy"] * 3
     + ["Psychic Energy"] * 3
-    + ["Arven"] * 4
+    + ["Arven"] * 3
     + ["Teammates"] * 4
-    + ["Penny"]
-    + ["Hilda"]
     + ["Boss's Orders"]
     + ["Poké Radar"] * 3
     + ["Nest Ball"] * 2
@@ -6167,11 +6163,12 @@ SET_KECLEON_NAMES = (
     + ["Colress's Tenacity"]
     + ["Scoop Up Net"]
     + ["Night Stretcher"]
-    + ["Special Charge"]
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]
-    + ["Neutralization Zone"]
+    + ["Survival Brace"]
     + ["Twin Energy"] * 4
+    + ["Hilda"]
+    + ["Parallel City"] * 4
 )
 
 
