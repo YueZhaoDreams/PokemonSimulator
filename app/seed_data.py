@@ -4373,8 +4373,8 @@ _register(
         "Scoop Up Net",
         "item",
         _NET_TEXT,
-        catalog_id="swsh5-165",
-        image="https://assets.tcgdex.net/en/swsh/swsh5/165/low.webp",
+        catalog_id="swsh2-165",
+        image="https://assets.tcgdex.net/en/swsh/swsh2/165/low.webp",
     )
 )
 _register(
@@ -6128,9 +6128,7 @@ SET_KECLEON_NAMES = (
     + ["M Latios-EX"]
     + ["Double Colorless Energy"] * 4
     + ["Prism Energy"] * 4
-    + ["Counter Energy"] * 3
     + ["Psychic Energy"] * 3
-    + ["Fire Energy"]
     + ["Arven"] * 4
     + ["Teammates"] * 4
     + ["Penny"] * 2
@@ -6145,6 +6143,7 @@ SET_KECLEON_NAMES = (
     + ["Dual Ball"] * 4
     + ["Luxury Ball"]
     + ["Neutralization Zone"]
+    + ["Twin Energy"] * 4
 )
 
 

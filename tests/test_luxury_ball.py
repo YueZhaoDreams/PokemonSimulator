@@ -78,7 +78,7 @@ def test_takes_latios_and_leaves_lv_x_in_the_deck():
     me = game.players["a"]
     _board(game)
     latios = _idx(me, "M Latios-EX")
-    energy = _idx(me, "Fire Energy")
+    energy = _idx(me, "Psychic Energy")
     lv_x = _add(
         me,
         Card(
@@ -93,7 +93,7 @@ def test_takes_latios_and_leaves_lv_x_in_the_deck():
     me.deck = [lv_x, energy, latios]
     game._resolve_trainer(me, game.players["b"], fallback_named("Luxury Ball"), who="a")
     assert [me.card(i).name for i in me.hand] == ["M Latios-EX"]
-    assert {me.card(i).name for i in me.deck} == {"Pikachu LV.X", "Fire Energy"}
+    assert {me.card(i).name for i in me.deck} == {"Pikachu LV.X", "Psychic Energy"}
     assert game.events["luxury_ball"] == 1
     assert game.events["luxury_ball_a"] == 1
     assert game.rng.shuffles >= 1
@@ -103,7 +103,7 @@ def test_lv_x_alone_is_not_taken_and_the_deck_is_shuffled():
     game = _game()
     me = game.players["a"]
     _board(game)
-    energy = _idx(me, "Fire Energy")
+    energy = _idx(me, "Psychic Energy")
     lv_x = _add(
         me,
         Card(
@@ -118,7 +118,7 @@ def test_lv_x_alone_is_not_taken_and_the_deck_is_shuffled():
     me.deck = [lv_x, energy]
     game._resolve_trainer(me, game.players["b"], fallback_named("Luxury Ball"), who="a")
     assert me.hand == []
-    assert {me.card(i).name for i in me.deck} == {"Pikachu LV.X", "Fire Energy"}
+    assert {me.card(i).name for i in me.deck} == {"Pikachu LV.X", "Psychic Energy"}
     assert game.events["luxury_ball_miss"] == 1
     assert game.events.get("luxury_ball") is None
     assert game.rng.shuffles == 1

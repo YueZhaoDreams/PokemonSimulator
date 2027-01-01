@@ -324,10 +324,12 @@ SEEKER_ART = "https://assets.tcgdex.net/en/hgss/hgss4/88/low.webp"
 # me6-83 404s; Delta Reign Colorful Whip is me06-083.
 # rsv10pt5-71 is not an id; White Flare Shred / Ambush is sv10.5w-071.
 # sv08-140 is Appletun; Astral Radiance Energy Loto is swsh10-140.
+# swsh5-165 is Victini VMAX; Rebel Clash Scoop Up Net is swsh2-165.
 WRONG_PRINT_IDS = {
     ("Kecleon", "me6-83"): "me06-083",
     ("Druddigon", "rsv10pt5-71"): "sv10.5w-071",
     ("Energy Loto", "sv08-140"): "swsh10-140",
+    ("Scoop Up Net", "swsh5-165"): "swsh2-165",
 }
 
 

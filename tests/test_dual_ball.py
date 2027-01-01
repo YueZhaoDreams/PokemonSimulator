@@ -110,7 +110,7 @@ def test_two_heads_take_kecleon_then_hoopa_and_leave_the_mega():
     kecleon = _idx(me, "Kecleon")
     hoopa = _idx(me, "Hoopa-EX")
     latias = _idx(me, "Latias ex")
-    energy = _idx(me, "Fire Energy")
+    energy = _idx(me, "Psychic Energy")
     assert me.card(mega).is_basic is False
     me.hand = []
     me.deck = [mega, kecleon, hoopa, latias, energy]
@@ -121,7 +121,7 @@ def test_two_heads_take_kecleon_then_hoopa_and_leave_the_mega():
     game.rng = rolls
     game._resolve_trainer(me, game.players["b"], fallback_named("Dual Ball"), who="a")
     assert [me.card(i).name for i in me.hand] == ["Kecleon", "Hoopa-EX"]
-    assert {me.card(i).name for i in me.deck} == {"M Gardevoir-EX", "Latias ex", "Fire Energy"}
+    assert {me.card(i).name for i in me.deck} == {"M Gardevoir-EX", "Latias ex", "Psychic Energy"}
     assert game.events["dual_ball"] == 1
     assert game.events["dual_ball_basic"] == 2
     assert rolls.shuffles >= 1
@@ -131,7 +131,7 @@ def test_tails_and_a_mega_only_deck_do_not_take_a_card():
     game = _game()
     me = game.players["a"]
     mega = _idx(me, "M Gardevoir-EX")
-    energy = _idx(me, "Fire Energy")
+    energy = _idx(me, "Psychic Energy")
     me.hand = []
     me.deck = [mega, energy]
     me.discard = []
@@ -141,7 +141,7 @@ def test_tails_and_a_mega_only_deck_do_not_take_a_card():
     game.rng = rolls
     game._resolve_trainer(me, game.players["b"], fallback_named("Dual Ball"), who="a")
     assert me.hand == []
-    assert {me.card(i).name for i in me.deck} == {"M Gardevoir-EX", "Fire Energy"}
+    assert {me.card(i).name for i in me.deck} == {"M Gardevoir-EX", "Psychic Energy"}
     assert game.events["dual_ball"] == 1
     assert game.events.get("dual_ball_basic") is None
     assert rolls.shuffles == 1
