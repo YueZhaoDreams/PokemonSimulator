@@ -87,7 +87,8 @@ def test_printed_sentences_parse_their_numbers():
 def test_kecleon_list_is_sixty_and_named():
     assert len(SET_KECLEON_NAMES) == 60
     assert SET_KECLEON_NAMES.count("Boss's Orders") == 1
-    assert SET_KECLEON_NAMES.count("Poké Radar") == 3
+    assert SET_KECLEON_NAMES.count("Poké Radar") == 2
+    assert SET_KECLEON_NAMES.count("Junk Arm") == 1
     assert SET_KECLEON_NAMES.count("Scoop Up Net") == 1
     assert SET_KECLEON_NAMES.count("Twin Energy") == 4
     assert SET_KECLEON_NAMES.count("M Tyranitar-EX") == 1
@@ -151,6 +152,8 @@ def test_kecleon_list_is_sixty_and_named():
     assert pictures["Survival Brace"]["image"] == "https://assets.tcgdex.net/en/sv/sv06/164/low.webp"
     assert pictures["Parallel City"]["catalog_id"] == "xy8-145"
     assert pictures["Parallel City"]["image"] == "https://assets.tcgdex.net/en/xy/xy8/145/low.webp"
+    assert pictures["Junk Arm"]["catalog_id"] == "hgss4-87"
+    assert pictures["Junk Arm"]["image"] == "https://assets.tcgdex.net/en/hgss/hgss4/87/low.webp"
 
 
 def _game(*, trace: bool = False):

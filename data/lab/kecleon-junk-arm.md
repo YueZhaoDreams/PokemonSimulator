@@ -1,5 +1,7 @@
 # One Junk Arm on Kecleon
 
+The lock uses the Poké Radar cut below. To reproduce these games, run `data/lab/kecleon_junk_arm.py` at the revision with the sampled pilot and the zero-copy lock. [Experiment revision](https://github.com/YueZhaoDreams/PokemonSimulator/commit/074bcd5ce900bfdc6d0afb4a4e4f29b92302734f)
+
 Start with four Parallel City, four Prism Energy, two Psychic Energy and one Survival Brace. Every candidate swaps one card for one Junk Arm. The Kecleon opponent uses the starting 60.
 
 “Discard 2 cards from your hand. Search your discard pile for a Trainer card, show it to your opponent, and put it in your hand. You can't choose Junk Arm with this effect.” In the simulator's mixed-era rules, Trainer includes Pokémon Tools and Supporters. The pilot pays with spare cards and values lines that remain playable after payment.
