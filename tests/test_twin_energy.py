@@ -194,13 +194,18 @@ def test_one_double_colorless_attachment_pays_retreat_and_is_discarded_once(ener
     assert not outgoing.energy
 
 
-def test_kecleon_does_not_plan_a_retreat_using_energy_it_would_not_attach():
+def test_kecleon_retreats_hoopa_with_twin_even_when_psychic_is_also_in_hand():
     game, me, _ = _board()
     me.cards[0] = fallback_named("Hoopa-EX")
     me.cards[1] = fallback_named("Kecleon")
     me.cards[2] = fallback_named("Double Colorless Energy")
     me.bench = [Pokemon(card_i=1, energy=[2])]
-    me.hand = [3, 52]  # Twin or a Psychic for Hyperspace Fury
+    me.hand = [3, 52]  # Twin pays Hoopa-EX's retreat; Psychic would not.
+    assert me.card(3).name == "Twin Energy"
+    assert me.card(52).name == "Psychic Energy"
+    assert game._choose_energy_card(me, me.active, game.strats["a"]) == 3
+    assert game._kecleon_retreat_payable(me)
+    me.hand = [52]
     assert not game._kecleon_retreat_payable(me)
     me.hand = [3]
     assert game._kecleon_retreat_payable(me)

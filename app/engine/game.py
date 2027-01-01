@@ -5384,6 +5384,22 @@ class Game:
             return False
         return can_pay_energy(self._energy_pool(me, mon), self._attack_cost(me, mon, whip))
 
+    def _kecleon_retreat_into_paid_whip(self, me: Player) -> bool:
+        """Active cannot Whip, retreat still costs Energy, and a Bench body is already paid."""
+        if not me.active or not me.bench:
+            return False
+        if self._kecleon_whip_attack(me, me.active) is not None:
+            return False
+        if me.active.status & (ST_PARALYZED | ST_ASLEEP) or me.active.retreat_locked:
+            return False
+        if self._proxy_cant_retreat(me.card(me.active.card_i)):
+            return False
+        if self.rules.one_retreat_per_turn and me.retreated:
+            return False
+        if self._kecleon_can_retreat(me):
+            return False
+        return any(self._kecleon_whip_paid(me, mon) for mon in me.bench)
+
     def _kecleon_whip_this_turn(self, me: Player, mon: Pokemon, deck: bool = False) -> bool:
         """Colorful Whip is paid, or this turn's attach can still pay it."""
         if self._kecleon_whip_paid(me, mon):
@@ -5573,6 +5589,10 @@ class Game:
             # The attach lands on the Kecleon that attacks this turn.
             return attacker
         if me.active in unpaid:
+            return me.active
+        if self._kecleon_retreat_into_paid_whip(me):
+            # A charged Whip body is already on the Bench. Energy on an unpaid
+            # Bench Kecleon or a waiting Fezandipiti cannot retreat this Active.
             return me.active
         if unpaid:
             return unpaid[0]
@@ -8443,6 +8463,9 @@ class Game:
             chosen = self._kecleon_energy_card(me, target)
             if chosen is not None:
                 return chosen
+            chosen = self._kecleon_retreat_energy_card(me, target)
+            if chosen is not None:
+                return chosen
         if strat.name in {"mew_baby", "baby"} and "radiant charizard" not in me.card(target.card_i).name.lower():
             counters = self._attacker_counter_energies(me)
             if counters:
@@ -8539,6 +8562,32 @@ class Game:
                 continue
             extra = energy_provided(card, prizes_behind=behind, host=host)
             if not can_pay_energy([*pool, *extra], cost):
+                continue
+            name = card.name.lower()
+            rank = prefer.index(name) if name in prefer else len(prefer)
+            ranked.append((rank, idx))
+        if not ranked:
+            return None
+        ranked.sort()
+        return ranked[0][1]
+
+    def _kecleon_retreat_energy_card(self, me: Player, target: Pokemon) -> int | None:
+        """Pay this Active's retreat so a charged Bench Whip body can attack."""
+        if target is not me.active or not self._kecleon_retreat_into_paid_whip(me):
+            return None
+        cost = self._retreat_cost(me, target)
+        missing = cost - len(self._energy_pool(me, target))
+        if missing <= 0:
+            return None
+        behind, host = self._energy_context(me, target)
+        prefer = _KECLEON_WHIP_ENERGY_KEYS
+        ranked: list[tuple[int, int]] = []
+        for idx in me.hand:
+            card = me.card(idx)
+            if not card.is_energy or card.is_pokemon:
+                continue
+            extra = energy_provided(card, prizes_behind=behind, host=host)
+            if len(extra) < missing:
                 continue
             name = card.name.lower()
             rank = prefer.index(name) if name in prefer else len(prefer)

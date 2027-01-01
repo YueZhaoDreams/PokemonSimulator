@@ -98,6 +98,41 @@ def test_hilda_can_enable_the_benched_whip_with_skyliner():
     assert foe.active.damage == 60
 
 
+def test_hilda_retreat_still_uses_fetched_energy_after_night_stretcher_recovers_psychic():
+    game, me, foe = _board(
+        active="Hoopa-EX", bench=["Kecleon"], hand=["Hilda", "Night Stretcher", "Twin Energy"],
+        deck=["Double Colorless Energy", "M Steelix-EX", "Prism Energy", "Psychic Energy"],
+    )
+    me.bench[0].energy.append(me.hand.pop())
+    psychic = next(i for i in me.deck if me.card(i).name == "Psychic Energy")
+    me.deck.remove(psychic)
+    me.discard = [psychic]
+    game._take_turn("a")
+    assert me.card(me.active.card_i).name == "Kecleon"
+    assert _names(me, me.active.energy) == ["Twin Energy"]
+    assert "Double Colorless Energy" in _names(me, me.discard)
+    assert "Psychic Energy" in _names(me, me.hand)
+    assert game.events["tutor_a:Double Colorless Energy:hilda"] == 1
+    assert game.events["night_stretcher_a"] == 1
+    assert foe.active.damage == 60
+
+
+def test_hilda_retreat_attaches_to_hoopa_after_night_stretcher_recovers_a_kecleon():
+    game, me, foe = _board(
+        active="Hoopa-EX", bench=["Kecleon"], hand=["Hilda", "Night Stretcher", "Twin Energy"],
+        deck=["Double Colorless Energy", "M Steelix-EX", "Kecleon"],
+    )
+    me.bench[0].energy.append(me.hand.pop())
+    recovered = next(i for i in me.deck if me.card(i).name == "Kecleon")
+    me.deck.remove(recovered)
+    me.discard = [recovered]
+    game._take_turn("a")
+    assert me.card(me.active.card_i).name == "Kecleon"
+    assert _names(me, me.active.energy) == ["Twin Energy"]
+    assert "Double Colorless Energy" in _names(me, me.discard)
+    assert foe.active.damage == 60
+
+
 def test_hilda_can_pay_hoopas_retreat_into_a_charged_kecleon():
     game, me, foe = _board(
         active="Hoopa-EX", bench=["Kecleon"], hand=["Hilda", "Twin Energy"],

@@ -1076,6 +1076,8 @@ STRATEGY_LIBRARY = {
             "Double Colorless Energy, then Twin Energy when both are available. "
             "The Evolution stays in hand; two distinct types give 60 base damage. "
             "The Energy can also pay retreat into a Kecleon that is already powered. "
+            "That attach stays on the Active even if Night Stretcher or Flip the Script "
+            "later puts a Basic Energy into the hand. "
             "Take the two-part line ahead of setup when it enables this turn's attack. "
             "A prize-improving Boss's Orders and an eligible Teammates, even through VS Seeker, stay ahead. "
             "Colress's Tenacity says search your deck for a Stadium card and an Energy "
